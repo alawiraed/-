@@ -16,6 +16,7 @@
   const VALID_TONES = new Set(["deep_horn", "classic_low", "warm_mid", "chime_dual", "arcade_sharp", "crystal_bell"]);
   const VALID_STATUSES = new Set(["waiting", "ready", "playing", "finished"]);
   const VALID_PHASES = new Set(["pick_cell", "question", "buzz_open", "answering", "resolved", "win"]);
+  const VALID_SKIP_STATUSES = new Set(["", "pending", "rejected"]);
   const VALID_QUICK_MSG_KEYS = new Set(["", "ready", "gl", "nice", "hurry", "clap", "wow", "laugh", "gg"]);
   const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -167,6 +168,9 @@
       winnerTeam: (onlineRoom && onlineRoom.winnerTeam) || "",
       winningPath: (onlineRoom && Array.isArray(onlineRoom.winningPath)) ? onlineRoom.winningPath : [],
       matchStartedAtMs: (onlineRoom && Number(onlineRoom.matchStartedAtMs)) || 0,
+      questionStartedAtMs: (onlineRoom && Number(onlineRoom.questionStartedAtMs)) || 0,
+      skipRequestStatus: (onlineRoom && onlineRoom.skipRequestStatus) || "",
+      skipRequestBy: (onlineRoom && onlineRoom.skipRequestBy) || "",
       quickMsgId: (onlineRoom && onlineRoom.quickMsgId) || "",
       quickMsgKey: (onlineRoom && onlineRoom.quickMsgKey) || "",
       quickMsgSender: (onlineRoom && onlineRoom.quickMsgSender) || "",
@@ -651,6 +655,9 @@
           winnerTeam: "",
           winningPath: [],
           matchStartedAtMs: 0,
+          questionStartedAtMs: 0,
+          skipRequestStatus: "",
+          skipRequestBy: "",
           quickMsgId: "",
           quickMsgKey: "",
           quickMsgSender: "",
@@ -809,6 +816,11 @@
         const wp = takeArr("winningPath", 81);
         if (wp) payload.winningPath = wp;
         if ("matchStartedAtMs" in json) payload.matchStartedAtMs = Math.max(0, Number(json.matchStartedAtMs) || 0);
+        if ("questionStartedAtMs" in json) payload.questionStartedAtMs = Math.max(0, Number(json.questionStartedAtMs) || 0);
+        const srs = takeStr("skipRequestStatus", 16);
+        if (srs !== null && VALID_SKIP_STATUSES.has(srs)) payload.skipRequestStatus = srs;
+        const srb = takeStr("skipRequestBy", 10);
+        if (srb === "" || srb === "red" || srb === "blue") payload.skipRequestBy = srb;
 
         const qid = takeStr("quickMsgId", 40);
         if (qid !== null) payload.quickMsgId = qid;

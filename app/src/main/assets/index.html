@@ -827,6 +827,27 @@
       font-weight: 800;
       text-align: center;
     }
+    .online-skip-approval {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      text-align: center;
+    }
+    .online-skip-approval-title {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+    .online-skip-approval-actions {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     .submitted-answer-box {
       padding: 8px 12px;
       border-radius: 12px;
@@ -2753,6 +2774,14 @@
           <button type="button" class="btn btn-primary" id="btnSubmitOnlineAnswer">✔ إرسال</button>
         </div>
         <div class="online-wait-hint hidden" id="onlineWaitAnswerHint"></div>
+        <div class="online-wait-hint hidden" id="onlineSkipWaitHint"></div>
+        <div class="online-skip-approval hidden" id="onlineSkipApprovalBox">
+          <div class="online-skip-approval-title">⏭ يطلب المضيف تخطي هذا السؤال — هل توافق؟</div>
+          <div class="online-skip-approval-actions">
+            <button type="button" class="btn btn-sm btn-success" id="btnApproveSkip">✔ موافقة على التخطي</button>
+            <button type="button" class="btn btn-sm btn-danger" id="btnRejectSkip">✘ رفض</button>
+          </div>
+        </div>
 
         <div class="host-controls" id="hostControls">
           <button type="button" class="btn btn-sm btn-warn hidden" id="btnOpenBuzzNow">🔔 افتح الجرس</button>
@@ -3200,7 +3229,10 @@
         lastQuestionId: "",
         lastWinKey: "",
         lastQuickMsgId: "",
-        submittedAnswer: ""
+        submittedAnswer: "",
+        questionStartedAtMs: 0,
+        skipRequestStatus: "",
+        skipRequestBy: ""
       },
       matchStartedAt: 0,
       paused: false,
@@ -3245,6 +3277,7 @@
       preOpenTimerId: null,
       answerTimerId: null,
       questionRevealId: null,
+      skipUnlockTimerId: null,
       questionWords: [],
       revealedWordCount: 0,
       questionFullyRevealed: false,
@@ -3803,9 +3836,11 @@
       clearTimeout(state.preOpenTimerId);
       clearInterval(state.answerTimerId);
       clearInterval(state.questionRevealId);
+      clearInterval(state.skipUnlockTimerId);
       state.preOpenTimerId = null;
       state.answerTimerId = null;
       state.questionRevealId = null;
+      state.skipUnlockTimerId = null;
     }
 
     function renderQuestionWords(text, revealedCount) {
@@ -4011,6 +4046,20 @@
       }
       if (state.online.active) {
         const serialized = serializeOnlineBoard();
+        const size = state.board.length || serialized.size || 5;
+        const firstR = Math.floor(Math.random() * size);
+        const firstC = Math.floor(Math.random() * size);
+        const firstCell = state.board[firstR][firstC];
+        const firstQ = pickQuestionForLetter(firstCell.letter);
+        const qStartMs = Date.now();
+        state.selectedCell = { r: firstR, c: firstC };
+        state.currentQuestion = firstQ;
+        state.phase = "question";
+        state.online.lastQuestionId = firstQ.id;
+        state.online.questionStartedAtMs = qStartMs;
+        state.online.skipRequestStatus = "";
+        state.online.skipRequestBy = "";
+        startQuestionReveal(firstQ.question);
         syncOnlineRoomPayload({
           status: "playing",
           redName: state.config.redName,
@@ -4024,17 +4073,17 @@
           currentRound: state.round.current,
           redRoundWins: state.round.redWins,
           blueRoundWins: state.round.blueWins,
-          gamePhase: "pick_cell",
+          gamePhase: "question",
           turn: state.turn,
           boardLetters: serialized.letters,
           boardOwners: serialized.owners,
-          selectedR: -1,
-          selectedC: -1,
-          questionId: "",
-          questionLetter: "",
-          questionType: "",
-          questionText: "",
-          questionAnswer: "",
+          selectedR: firstR,
+          selectedC: firstC,
+          questionId: String(firstQ.id || ""),
+          questionLetter: String(firstQ.letter || firstCell.letter),
+          questionType: String(firstQ.type || "مباشر"),
+          questionText: String(firstQ.question || "").slice(0, 400),
+          questionAnswer: String(firstQ.answer || "").slice(0, 160),
           buzzWinner: "",
           buzzOpenedAtMs: 0,
           lockedRed: false,
@@ -4047,8 +4096,19 @@
           submittedAnswer: "",
           winnerTeam: "",
           winningPath: [],
-          matchStartedAtMs: state.matchStartedAt
+          matchStartedAtMs: state.matchStartedAt,
+          questionStartedAtMs: qStartMs,
+          skipRequestStatus: "",
+          skipRequestBy: ""
         });
+        updateUI();
+        showToast(`🎲 اختار النظام أول حرف عشوائياً: (${firstCell.letter})`);
+        state.preOpenTimerId = setTimeout(() => {
+          if (state.phase === "question" && !state.paused) {
+            openBuzzer();
+          }
+        }, 1500);
+        return;
       }
       updateUI();
     }
@@ -4076,8 +4136,12 @@
       state.winnerBuzzTeam = null;
       state.lockedOut = { red: false, blue: false };
       state.phase = "question";
+      const qStartMs = Date.now();
       state.online.lastQuestionId = state.currentQuestion.id;
       state.online.submittedAnswer = "";
+      state.online.questionStartedAtMs = qStartMs;
+      state.online.skipRequestStatus = "";
+      state.online.skipRequestBy = "";
       clearTimers();
       startQuestionReveal(state.currentQuestion.question);
       if (state.online.active) {
@@ -4095,7 +4159,10 @@
           lockedRed: false,
           lockedBlue: false,
           answerRevealed: false,
-          submittedAnswer: ""
+          submittedAnswer: "",
+          questionStartedAtMs: qStartMs,
+          skipRequestStatus: "",
+          skipRequestBy: ""
         });
       }
       updateUI();
@@ -4318,6 +4385,9 @@
           state.round.blueWins = Math.min(5, (Number(state.round.blueWins) || 0) + (team === "blue" ? 1 : 0));
           state.round.seriesFinished = state.round.current >= totalRounds;
           if (state.online.active) {
+            state.online.skipRequestStatus = "";
+            state.online.skipRequestBy = "";
+            state.online.questionStartedAtMs = 0;
             const serialized = serializeOnlineBoard();
             syncOnlineRoomPayload({
               gamePhase: "win",
@@ -4331,7 +4401,10 @@
               redRoundWins: state.round.redWins,
               blueRoundWins: state.round.blueWins,
               winnerTeam: team,
-              winningPath: Array.from(winPath)
+              winningPath: Array.from(winPath),
+              questionStartedAtMs: 0,
+              skipRequestStatus: "",
+              skipRequestBy: ""
             });
           }
           SoundFX.win();
@@ -4340,10 +4413,15 @@
           return;
         }
 
-        // الدور التالي للفريق الذي لم يحصل على الخلية
-        state.turn = team === "red" ? "blue" : "red";
+        // في الأونلاين: من يجيب على السؤال يختار الحرف التالي الذي يريده
+        state.turn = state.online.active
+          ? team
+          : (team === "red" ? "blue" : "red");
         state.phase = "resolved";
         if (state.online.active) {
+          state.online.skipRequestStatus = "";
+          state.online.skipRequestBy = "";
+          state.online.questionStartedAtMs = 0;
           const serialized = serializeOnlineBoard();
           syncOnlineRoomPayload({
             gamePhase: "resolved",
@@ -4352,7 +4430,10 @@
             redCorrect: state.stats.red.correct,
             blueCorrect: state.stats.blue.correct,
             answerRevealed: true,
-            submittedAnswer: syncedSubmitted
+            submittedAnswer: syncedSubmitted,
+            questionStartedAtMs: 0,
+            skipRequestStatus: "",
+            skipRequestBy: ""
           });
         }
         updateUI();
@@ -4389,13 +4470,19 @@
           state.turn = state.turn === "red" ? "blue" : "red";
           state.phase = "resolved";
           if (state.online.active) {
+            state.online.skipRequestStatus = "";
+            state.online.skipRequestBy = "";
+            state.online.questionStartedAtMs = 0;
             syncOnlineRoomPayload({
               gamePhase: "resolved",
               turn: state.turn,
               lockedRed: state.lockedOut.red,
               lockedBlue: state.lockedOut.blue,
               answerRevealed: true,
-              submittedAnswer: syncedSubmitted
+              submittedAnswer: syncedSubmitted,
+              questionStartedAtMs: 0,
+              skipRequestStatus: "",
+              skipRequestBy: ""
             });
           }
           updateUI();
@@ -4403,28 +4490,21 @@
       }
     }
 
-    function skipCurrentQuestion() {
-      if (!state.selectedCell) return;
-      if (state.phase === "pick_cell" || state.phase === "resolved" || state.phase === "win") return;
-      const skipper = state.winnerBuzzTeam || state.turn;
-      if (state.online.active && state.online.mySlot && state.online.mySlot !== skipper) {
-        showToast("التخطي متاح فقط للفريق صاحب الدور أو الجرس");
-        return;
-      }
-      if (state.skipsLeft[skipper] <= 0) {
-        showToast("نفدت التخطيات المتاحة لهذا الفريق!");
-        return;
-      }
+    function performQuestionSkip(skipperTeam) {
       clearTimers();
-      state.skipsLeft[skipper] -= 1;
+      state.skipsLeft[skipperTeam] = Math.max(0, (state.skipsLeft[skipperTeam] || 0) - 1);
       const { r, c } = state.selectedCell;
       state.currentQuestion = pickQuestionForLetter(state.board[r][c].letter);
       state.answerRevealed = false;
       state.winnerBuzzTeam = null;
       state.lockedOut = { red: false, blue: false };
       state.phase = "question";
+      const qStartMs = Date.now();
       state.online.lastQuestionId = state.currentQuestion.id;
       state.online.submittedAnswer = "";
+      state.online.questionStartedAtMs = qStartMs;
+      state.online.skipRequestStatus = "";
+      state.online.skipRequestBy = "";
       startQuestionReveal(state.currentQuestion.question);
       if (state.online.active) {
         syncOnlineRoomPayload({
@@ -4441,13 +4521,78 @@
           redSkips: state.skipsLeft.red,
           blueSkips: state.skipsLeft.blue,
           answerRevealed: false,
-          submittedAnswer: ""
+          submittedAnswer: "",
+          questionStartedAtMs: qStartMs,
+          skipRequestStatus: "",
+          skipRequestBy: ""
         });
       }
       updateUI();
       state.preOpenTimerId = setTimeout(() => {
         if (state.phase === "question" && !state.paused) openBuzzer();
       }, 1500);
+    }
+
+    function skipCurrentQuestion() {
+      if (!state.selectedCell) return;
+      if (state.phase === "pick_cell" || state.phase === "resolved" || state.phase === "win") return;
+      if (state.online.active) {
+        if (!state.online.isHost) {
+          showToast("زر تخطي السؤال متاح للمستضيف فقط");
+          return;
+        }
+        const elapsedMs = state.online.questionStartedAtMs > 0
+          ? (Date.now() - state.online.questionStartedAtMs)
+          : 0;
+        if (elapsedMs < 30000) {
+          const left = Math.max(1, Math.ceil((30000 - elapsedMs) / 1000));
+          showToast(`يتاح تخطي السؤال بعد ${left} ثانية`);
+          return;
+        }
+        if ((state.skipsLeft.red || 0) <= 0) {
+          showToast("نفدت التخطيات المتاحة!");
+          return;
+        }
+        if (state.online.skipRequestStatus === "pending") {
+          showToast("بانتظار موافقة اللاعب الآخر على التخطي...");
+          return;
+        }
+        state.online.skipRequestStatus = "pending";
+        state.online.skipRequestBy = state.online.mySlot || "red";
+        syncOnlineRoomPayload({
+          skipRequestStatus: "pending",
+          skipRequestBy: state.online.skipRequestBy
+        });
+        updateUI();
+        showToast("تم إرسال طلب تخطي السؤال للاعب الآخر");
+        return;
+      }
+
+      const skipper = state.winnerBuzzTeam || state.turn;
+      if (state.skipsLeft[skipper] <= 0) {
+        showToast("نفدت التخطيات المتاحة لهذا الفريق!");
+        return;
+      }
+      performQuestionSkip(skipper);
+    }
+
+    function respondOnlineSkipRequest(approved) {
+      if (!state.online.active || state.online.isHost) return;
+      if (state.online.skipRequestStatus !== "pending") return;
+      if (!state.selectedCell) return;
+      if (approved) {
+        showToast("تمت الموافقة على تخطي السؤال");
+        performQuestionSkip("red");
+      } else {
+        state.online.skipRequestStatus = "rejected";
+        state.online.skipRequestBy = "";
+        syncOnlineRoomPayload({
+          skipRequestStatus: "rejected",
+          skipRequestBy: ""
+        });
+        updateUI();
+        showToast("تم رفض طلب تخطي السؤال");
+      }
     }
 
     function proceedNextTurn() {
@@ -4463,6 +4608,9 @@
       state.winnerBuzzTeam = null;
       state.lockedOut = { red: false, blue: false };
       state.online.submittedAnswer = "";
+      state.online.questionStartedAtMs = 0;
+      state.online.skipRequestStatus = "";
+      state.online.skipRequestBy = "";
       state.phase = "pick_cell";
       if (state.online.active) {
         syncOnlineRoomPayload({
@@ -4479,7 +4627,10 @@
           lockedRed: false,
           lockedBlue: false,
           answerRevealed: false,
-          submittedAnswer: ""
+          submittedAnswer: "",
+          questionStartedAtMs: 0,
+          skipRequestStatus: "",
+          skipRequestBy: ""
         });
       }
       updateUI();
@@ -4732,12 +4883,18 @@
       document.getElementById("btnJudgeCorrect").classList.toggle("hidden", state.phase !== "answering" || !showManualJudge);
       document.getElementById("btnJudgeWrong").classList.toggle("hidden", state.phase !== "answering" || !showManualJudge);
       document.getElementById("btnRevealAnswer").classList.toggle("hidden", !(q && !state.answerRevealed && state.phase !== "pick_cell" && showManualJudge));
-      const activeSkipTeam = state.winnerBuzzTeam || state.turn;
-      const canSkipOnline = !state.online.active || !state.online.mySlot || state.online.mySlot === activeSkipTeam;
-      document.getElementById("btnSkipQuestion").classList.toggle("hidden",
-        !(q && (state.phase === "question" || state.phase === "buzz_open" || state.phase === "answering") && state.skipsLeft[activeSkipTeam] > 0 && canSkipOnline)
-      );
-      document.getElementById("btnNextTurn").classList.toggle("hidden", state.phase !== "resolved");
+
+      updateSkipControlsUI();
+      syncSkipUnlockTicker();
+
+      const nextTurnBtn = document.getElementById("btnNextTurn");
+      if (nextTurnBtn) {
+        const canProceedOnline = !state.online.active || !state.online.mySlot || state.online.mySlot === state.turn || state.online.isHost;
+        nextTurnBtn.classList.toggle("hidden", state.phase !== "resolved" || !canProceedOnline);
+        nextTurnBtn.textContent = state.online.active && state.online.mySlot === state.turn
+          ? "🎯 اختر الحرف التالي"
+          : "◀ متابعة اللعب";
+      }
       const undoBtn = document.getElementById("btnUndo");
       if (undoBtn) undoBtn.classList.toggle("hidden", state.online.active);
       const qmBtn = document.getElementById("btnQuickMsgGame");
@@ -4747,6 +4904,81 @@
 
       updateTimerDOM();
       renderBoard();
+    }
+
+    function updateSkipControlsUI() {
+      const q = state.currentQuestion;
+      const inQuestion = Boolean(q && (state.phase === "question" || state.phase === "buzz_open" || state.phase === "answering"));
+      const skipBtn = document.getElementById("btnSkipQuestion");
+      const skipWaitEl = document.getElementById("onlineSkipWaitHint");
+      const skipApprovalEl = document.getElementById("onlineSkipApprovalBox");
+
+      if (!state.online.active) {
+        const activeSkipTeam = state.winnerBuzzTeam || state.turn;
+        if (skipBtn) {
+          skipBtn.classList.toggle("hidden", !(inQuestion && state.skipsLeft[activeSkipTeam] > 0));
+          skipBtn.disabled = false;
+          skipBtn.textContent = "⏭ تخطّي السؤال";
+        }
+        if (skipWaitEl) skipWaitEl.classList.add("hidden");
+        if (skipApprovalEl) skipApprovalEl.classList.add("hidden");
+        return;
+      }
+
+      const elapsedMs = state.online.questionStartedAtMs > 0
+        ? (Date.now() - state.online.questionStartedAtMs)
+        : 0;
+      const after30s = elapsedMs >= 30000;
+      const hostHasSkips = (state.skipsLeft.red || 0) > 0;
+      const reqStatus = state.online.skipRequestStatus || "";
+
+      if (skipBtn) {
+        const showHostSkip = inQuestion && state.online.isHost && after30s && hostHasSkips;
+        skipBtn.classList.toggle("hidden", !showHostSkip);
+        skipBtn.disabled = reqStatus === "pending";
+        skipBtn.textContent = reqStatus === "pending" ? "⏳ بانتظار موافقة اللاعب الآخر..." : "⏭ تخطّي السؤال";
+      }
+
+      if (skipWaitEl) {
+        const showWait = inQuestion && state.online.isHost && (reqStatus === "pending" || reqStatus === "rejected");
+        skipWaitEl.classList.toggle("hidden", !showWait);
+        if (showWait) {
+          skipWaitEl.textContent = reqStatus === "pending"
+            ? "⏳ تم إرسال طلب تخطي السؤال — بانتظار موافقة اللاعب الآخر..."
+            : "❌ رفض اللاعب الآخر تخطي السؤال";
+        }
+      }
+
+      if (skipApprovalEl) {
+        const showApproval = inQuestion && !state.online.isHost && reqStatus === "pending";
+        skipApprovalEl.classList.toggle("hidden", !showApproval);
+      }
+    }
+
+    function syncSkipUnlockTicker() {
+      const inQuestion = Boolean(
+        state.online.active &&
+        state.currentQuestion &&
+        (state.phase === "question" || state.phase === "buzz_open" || state.phase === "answering") &&
+        state.online.questionStartedAtMs > 0
+      );
+      if (!inQuestion || (Date.now() - state.online.questionStartedAtMs) >= 30000) {
+        if (state.skipUnlockTimerId) {
+          clearInterval(state.skipUnlockTimerId);
+          state.skipUnlockTimerId = null;
+        }
+        return;
+      }
+      if (!state.skipUnlockTimerId) {
+        state.skipUnlockTimerId = setInterval(() => {
+          updateSkipControlsUI();
+          if (!state.online.active || !state.online.questionStartedAtMs || (Date.now() - state.online.questionStartedAtMs) >= 30000 ||
+              (state.phase !== "question" && state.phase !== "buzz_open" && state.phase !== "answering")) {
+            clearInterval(state.skipUnlockTimerId);
+            state.skipUnlockTimerId = null;
+          }
+        }, 1000);
+      }
     }
 
     /* ================= احتفال الفوز + الكونفيتي بالـ Canvas ================= */
@@ -5718,6 +5950,7 @@
 
           const prevPhase = state.phase;
           const prevWinner = state.winnerBuzzTeam;
+          const prevSkipStatus = state.online.skipRequestStatus;
           state.turn = room.turn === "blue" ? "blue" : "red";
           state.round.current = Math.min(state.config.totalRounds, Math.max(1, Number(room.currentRound) || 1));
           state.round.redWins = Math.max(0, Number(room.redRoundWins) || 0);
@@ -5735,9 +5968,20 @@
           };
           state.answerRevealed = Boolean(room.answerRevealed);
           state.online.submittedAnswer = room.submittedAnswer || "";
+          state.online.questionStartedAtMs = Number.isFinite(Number(room.questionStartedAtMs)) ? Number(room.questionStartedAtMs) : 0;
+          state.online.skipRequestStatus = room.skipRequestStatus || "";
+          state.online.skipRequestBy = room.skipRequestBy || "";
           state.winnerBuzzTeam = room.buzzWinner === "red" || room.buzzWinner === "blue" ? room.buzzWinner : null;
           state.winningPath = new Set(Array.isArray(room.winningPath) ? room.winningPath : []);
           if (room.matchStartedAtMs) state.matchStartedAt = Number(room.matchStartedAtMs);
+
+          if (state.online.skipRequestStatus !== prevSkipStatus) {
+            if (state.online.skipRequestStatus === "pending" && !state.online.isHost) {
+              showToast("⏭ طلب المضيف تخطي هذا السؤال");
+            } else if (state.online.skipRequestStatus === "rejected" && state.online.isHost) {
+              showToast("رفض اللاعب الآخر تخطي السؤال");
+            }
+          }
 
           const selR = Number(room.selectedR);
           const selC = Number(room.selectedC);
@@ -5773,6 +6017,9 @@
             document.getElementById("historyScreen").classList.add("hidden");
             document.getElementById("setupScreen").classList.add("hidden");
             document.getElementById("gameScreen").classList.remove("hidden");
+            if (nextPhase === "question" && room.questionLetter) {
+              showToast(`🎲 اختار النظام أول حرف عشوائياً: (${room.questionLetter})`);
+            }
           }
 
           state.phase = nextPhase;
@@ -5782,10 +6029,19 @@
             state.confettiActive = false;
             document.getElementById("confettiCanvas").style.display = "none";
             state.online.lastQuestionId = "";
+            state.online.questionStartedAtMs = 0;
           } else if (nextPhase === "question" && state.currentQuestion && state.online.lastQuestionId !== state.currentQuestion.id) {
+            document.getElementById("winModal").classList.add("hidden");
+            document.getElementById("pauseModal").classList.add("hidden");
+            state.confettiActive = false;
+            document.getElementById("confettiCanvas").style.display = "none";
             state.online.lastQuestionId = state.currentQuestion.id;
+            if (!state.online.questionStartedAtMs) state.online.questionStartedAtMs = Date.now();
             clearTimers();
             startQuestionReveal(state.currentQuestion.question);
+            if (inGameScreen && prevPhase === "win" && room.questionLetter) {
+              showToast(`🎲 اختار النظام أول حرف عشوائياً: (${room.questionLetter})`);
+            }
           } else if (nextPhase === "buzz_open" && prevPhase !== "buzz_open") {
             clearTimeout(state.preOpenTimerId);
             clearInterval(state.answerTimerId);
@@ -6215,6 +6471,8 @@
         updateUI();
       });
       document.getElementById("btnSkipQuestion").addEventListener("click", skipCurrentQuestion);
+      document.getElementById("btnApproveSkip").addEventListener("click", () => respondOnlineSkipRequest(true));
+      document.getElementById("btnRejectSkip").addEventListener("click", () => respondOnlineSkipRequest(false));
       document.getElementById("btnNextTurn").addEventListener("click", proceedNextTurn);
       document.getElementById("btnSubmitOnlineAnswer").addEventListener("click", submitOnlineAnswer);
       document.getElementById("onlineAnswerInput").addEventListener("keydown", (e) => {

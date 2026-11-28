@@ -126,7 +126,10 @@ service cloud.firestore {
              data.answerRevealed is bool &&
              data.winnerTeam in ['', 'red', 'blue'] &&
              data.winningPath is list && data.winningPath.size() <= 81 &&
-             data.matchStartedAtMs is int && data.matchStartedAtMs >= 0;
+             data.matchStartedAtMs is int && data.matchStartedAtMs >= 0 &&
+             data.questionStartedAtMs is int && data.questionStartedAtMs >= 0 &&
+             data.skipRequestStatus in ['', 'pending', 'rejected'] &&
+             data.skipRequestBy in ['', 'red', 'blue'];
     }
 
     match /users/{userId} {
@@ -197,7 +200,8 @@ service cloud.firestore {
                          'questionId', 'questionLetter', 'questionType', 'questionText', 'questionAnswer',
                          'buzzWinner', 'buzzOpenedAtMs', 'lockedRed', 'lockedBlue', 'redSkips', 'blueSkips',
                          'redCorrect', 'blueCorrect', 'answerRevealed', 'winnerTeam', 'winningPath',
-                         'matchStartedAtMs', 'quickMsgId', 'quickMsgKey', 'quickMsgSender', 'quickMsgText',
+                         'matchStartedAtMs', 'questionStartedAtMs', 'skipRequestStatus', 'skipRequestBy',
+                         'quickMsgId', 'quickMsgKey', 'quickMsgSender', 'quickMsgText',
                          'submittedAnswer', 'createdAt', 'updatedAt'
                        ]) &&
                        request.resource.data.keys().hasOnly([
@@ -208,7 +212,8 @@ service cloud.firestore {
                          'questionId', 'questionLetter', 'questionType', 'questionText', 'questionAnswer',
                          'buzzWinner', 'buzzOpenedAtMs', 'lockedRed', 'lockedBlue', 'redSkips', 'blueSkips',
                          'redCorrect', 'blueCorrect', 'answerRevealed', 'winnerTeam', 'winningPath',
-                         'matchStartedAtMs', 'quickMsgId', 'quickMsgKey', 'quickMsgSender', 'quickMsgText',
+                         'matchStartedAtMs', 'questionStartedAtMs', 'skipRequestStatus', 'skipRequestBy',
+                         'quickMsgId', 'quickMsgKey', 'quickMsgSender', 'quickMsgText',
                          'submittedAnswer', 'createdAt', 'updatedAt'
                        ]) &&
                        isValidRoomMeta(request.resource.data) &&
@@ -259,7 +264,8 @@ service cloud.firestore {
                              'questionId', 'questionLetter', 'questionType', 'questionText', 'questionAnswer',
                              'buzzWinner', 'buzzOpenedAtMs', 'lockedRed', 'lockedBlue', 'redSkips', 'blueSkips',
                              'redCorrect', 'blueCorrect', 'answerRevealed', 'winnerTeam', 'winningPath',
-                             'matchStartedAtMs', 'quickMsgId', 'quickMsgKey', 'quickMsgSender', 'quickMsgText',
+                             'matchStartedAtMs', 'questionStartedAtMs', 'skipRequestStatus', 'skipRequestBy',
+                             'quickMsgId', 'quickMsgKey', 'quickMsgSender', 'quickMsgText',
                              'submittedAnswer', 'updatedAt'
                            ]) &&
                            isValidRoomSettings(request.resource.data) &&

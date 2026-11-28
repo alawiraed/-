@@ -409,6 +409,9 @@ data class OnlineRoom(
   val winnerTeam: String = "",
   val winningPath: List<String> = emptyList(),
   val matchStartedAtMs: Long = 0L,
+  val questionStartedAtMs: Long = 0L,
+  val skipRequestStatus: String = "",
+  val skipRequestBy: String = "",
   val quickMsgId: String = "",
   val quickMsgKey: String = "",
   val quickMsgSender: String = "",
@@ -437,6 +440,7 @@ class OnlineRoomRepository(
     private val VALID_TONES = setOf("deep_horn", "classic_low", "warm_mid", "chime_dual", "arcade_sharp", "crystal_bell")
     private val VALID_STATUSES = setOf("waiting", "ready", "playing", "finished")
     private val VALID_PHASES = setOf("pick_cell", "question", "buzz_open", "answering", "resolved", "win")
+    private val VALID_SKIP_STATUSES = setOf("", "pending", "rejected")
     private val VALID_QUICK_MSG_KEYS = setOf("", "ready", "gl", "nice", "hurry", "clap", "wow", "laugh", "gg")
 
     fun extractRoomCode(rawInput: String?): String? {
@@ -571,6 +575,9 @@ class OnlineRoomRepository(
         "winnerTeam" to "",
         "winningPath" to emptyList<String>(),
         "matchStartedAtMs" to 0L,
+        "questionStartedAtMs" to 0L,
+        "skipRequestStatus" to "",
+        "skipRequestBy" to "",
         "quickMsgId" to "",
         "quickMsgKey" to "",
         "quickMsgSender" to "",
@@ -684,6 +691,9 @@ class OnlineRoomRepository(
       str("winnerTeam", 10)?.takeIf { it == "" || it == "red" || it == "blue" }?.let { payload["winnerTeam"] = it }
       strList("winningPath", 81)?.let { payload["winningPath"] = it }
       if (json.has("matchStartedAtMs")) payload["matchStartedAtMs"] = maxOf(0L, json.getLong("matchStartedAtMs"))
+      if (json.has("questionStartedAtMs")) payload["questionStartedAtMs"] = maxOf(0L, json.getLong("questionStartedAtMs"))
+      str("skipRequestStatus", 16)?.takeIf { it in VALID_SKIP_STATUSES }?.let { payload["skipRequestStatus"] = it }
+      str("skipRequestBy", 10)?.takeIf { it == "" || it == "red" || it == "blue" }?.let { payload["skipRequestBy"] = it }
       str("quickMsgId", 40)?.let { payload["quickMsgId"] = it }
       str("quickMsgKey", 32)?.takeIf { it in VALID_QUICK_MSG_KEYS }?.let { payload["quickMsgKey"] = it }
       str("quickMsgSender", 10)?.takeIf { it == "" || it == "red" || it == "blue" }?.let { payload["quickMsgSender"] = it }
