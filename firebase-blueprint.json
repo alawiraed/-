@@ -1,0 +1,219 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile storing display metadata and match count.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the signed-in user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display name from Google Sign-In."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Optional user email visible only to the profile owner."
+        },
+        "photoUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "Optional Google profile photo URL."
+        },
+        "matchesPlayed": {
+          "type": "integer",
+          "description": "Total matches started while signed in."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Completed match result and elapsed duration stored under a user's history.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "winnerTeam": {
+          "type": "string",
+          "enum": ["red", "blue"],
+          "description": "Winning team slot (red = first team, blue = second team)."
+        },
+        "winnerName": {
+          "type": "string",
+          "description": "Display name of the winning team."
+        },
+        "redName": {
+          "type": "string",
+          "description": "First team name."
+        },
+        "blueName": {
+          "type": "string",
+          "description": "Second team name."
+        },
+        "boardSize": {
+          "type": "integer",
+          "description": "Hex board grid dimension (3..9)."
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "description": "Elapsed match duration in seconds."
+        },
+        "redCorrect": {
+          "type": "integer",
+          "description": "Correct answers count for the first team."
+        },
+        "blueCorrect": {
+          "type": "integer",
+          "description": "Correct answers count for the second team."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Completion server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "winnerTeam",
+        "winnerName",
+        "redName",
+        "blueName",
+        "boardSize",
+        "durationSeconds",
+        "redCorrect",
+        "blueCorrect",
+        "createdAt"
+      ]
+    },
+    "OnlineRoom": {
+      "title": "OnlineRoom",
+      "description": "Real-time 2-player online match room synchronized via Firestore.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "description": "6-character uppercase alphanumeric room code matching document ID."
+        },
+        "hostUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the room creator (Player 1 / red slot)."
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Display name of the host player."
+        },
+        "guestUid": {
+          "type": "string",
+          "description": "Optional Firebase Auth UID of the joining player (Player 2 / blue slot)."
+        },
+        "guestName": {
+          "type": "string",
+          "description": "Optional display name of the second player."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list (1..2) of authenticated participant UIDs."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "ready", "playing", "finished"],
+          "description": "Room lifecycle state."
+        },
+        "redName": { "type": "string" },
+        "blueName": { "type": "string" },
+        "redColor": { "type": "string" },
+        "blueColor": { "type": "string" },
+        "redTone": { "type": "string" },
+        "blueTone": { "type": "string" },
+        "boardSize": { "type": "integer" },
+        "totalRounds": { "type": "integer" },
+        "currentRound": { "type": "integer" },
+        "redRoundWins": { "type": "integer" },
+        "blueRoundWins": { "type": "integer" },
+        "gamePhase": { "type": "string" },
+        "turn": { "type": "string" },
+        "boardLetters": { "type": "array" },
+        "boardOwners": { "type": "array" },
+        "selectedR": { "type": "integer" },
+        "selectedC": { "type": "integer" },
+        "questionId": { "type": "string" },
+        "questionLetter": { "type": "string" },
+        "questionType": { "type": "string" },
+        "questionText": { "type": "string" },
+        "questionAnswer": { "type": "string" },
+        "buzzWinner": { "type": "string" },
+        "buzzOpenedAtMs": { "type": "integer" },
+        "lockedRed": { "type": "boolean" },
+        "lockedBlue": { "type": "boolean" },
+        "redSkips": { "type": "integer" },
+        "blueSkips": { "type": "integer" },
+        "redCorrect": { "type": "integer" },
+        "blueCorrect": { "type": "integer" },
+        "answerRevealed": { "type": "boolean" },
+        "winnerTeam": { "type": "string" },
+        "winningPath": { "type": "array" },
+        "matchStartedAtMs": { "type": "integer" },
+        "quickMsgId": { "type": "string" },
+        "quickMsgKey": { "type": "string" },
+        "quickMsgSender": { "type": "string" },
+        "quickMsgText": { "type": "string" },
+        "submittedAnswer": { "type": "string" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomCode", "hostUid", "hostName", "memberUids", "status",
+        "redName", "blueName", "redColor", "blueColor", "redTone", "blueTone", "boardSize",
+        "totalRounds", "currentRound", "redRoundWins", "blueRoundWins",
+        "gamePhase", "turn", "boardLetters", "boardOwners", "selectedR", "selectedC",
+        "questionId", "questionLetter", "questionType", "questionText", "questionAnswer",
+        "buzzWinner", "buzzOpenedAtMs", "lockedRed", "lockedBlue", "redSkips", "blueSkips",
+        "redCorrect", "blueCorrect", "answerRevealed", "winnerTeam", "winningPath",
+        "matchStartedAtMs", "quickMsgId", "quickMsgKey", "quickMsgSender", "quickMsgText",
+        "submittedAnswer", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private user profile document keyed by authenticated user UID."
+    },
+    "/users/{userId}/matches/{matchId}": {
+      "schema": {
+        "$ref": "#/entities/MatchRecord"
+      },
+      "description": "Completed match history subcollection owned by the authenticated user."
+    },
+    "/rooms/{roomId}": {
+      "schema": {
+        "$ref": "#/entities/OnlineRoom"
+      },
+      "description": "Real-time multiplayer game room keyed by 6-character uppercase room code."
+    }
+  }
+}

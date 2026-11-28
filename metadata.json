@@ -1,0 +1,6 @@
+{
+  "name": "خلية الحروف",
+  "description": "لعبة جماعية تفاعلية على لوحة سداسية بحروف عربية، تدعم الجرسين المتزامنين وبنك أسئلة ضخم يعمل بدون إنترنت.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

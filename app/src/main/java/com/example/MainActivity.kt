@@ -1,0 +1,921 @@
+package com.example
+
+import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.view.ViewGroup
+import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.GoogleAuthHelper
+import com.example.data.MatchRecord
+import com.example.data.OnlineRoom
+import com.example.data.OnlineRoomRepository
+import com.example.data.UserProfile
+import com.example.data.UserProfileRepository
+import com.example.data.authStateFlow
+import com.example.ui.theme.MyApplicationTheme
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+
+class MainActivity : ComponentActivity() {
+
+  private var pendingExportJson: String? = null
+  private var incomingRoomInvite by mutableStateOf<String?>(null)
+
+  private val createJsonLauncher =
+    registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+      val payload = pendingExportJson
+      pendingExportJson = null
+      if (uri != null && payload != null) {
+        runCatching {
+          contentResolver.openOutputStream(uri)?.use { stream ->
+            stream.write(payload.toByteArray(Charsets.UTF_8))
+          }
+        }
+      }
+    }
+
+  private fun parseRoomInviteFromIntent(intent: Intent?) {
+    val dataStr = intent?.dataString ?: return
+    val extracted = OnlineRoomRepository.extractRoomCode(dataStr)
+    if (extracted != null) {
+      incomingRoomInvite = extracted
+    }
+  }
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    applySystemBarTheme(isDark = true)
+    parseRoomInviteFromIntent(intent)
+
+    setContent {
+      var isDarkTheme by remember { mutableStateOf(true) }
+      MyApplicationTheme(darkTheme = isDarkTheme, dynamicColor = false) {
+        LetterHiveScreen(
+          isDarkTheme = isDarkTheme,
+          pendingRoomInvite = incomingRoomInvite,
+          onConsumeRoomInvite = { incomingRoomInvite = null },
+          onThemeChanged = { dark ->
+            isDarkTheme = dark
+            applySystemBarTheme(dark)
+          },
+          onToggleImmersive = { enabled -> setImmersiveMode(enabled) },
+          onExportJson = { filename, jsonContent ->
+            pendingExportJson = jsonContent
+            createJsonLauncher.launch(filename)
+          },
+          onShareInvite = { roomCode, shareLink ->
+            val shareText = "تعال نلعب خلية الحروف أونلاين!\nرمز الغرفة: $roomCode\nرابط الانضمام: $shareLink"
+            val sendIntent =
+              Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "دعوة لمباراة خلية الحروف ($roomCode)")
+                putExtra(Intent.EXTRA_TEXT, shareText)
+              }
+            startActivity(Intent.createChooser(sendIntent, "مشاركة دعوة الغرفة"))
+          },
+          onCopyToClipboard = { text ->
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cm?.setPrimaryClip(ClipData.newPlainText("LetterHiveRoom", text))
+          },
+          onExitApp = { finish() },
+        )
+      }
+    }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    parseRoomInviteFromIntent(intent)
+  }
+
+  private fun applySystemBarTheme(isDark: Boolean) {
+    runOnUiThread {
+      if (isDark) {
+        enableEdgeToEdge(
+          statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+          navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+      } else {
+        enableEdgeToEdge(
+          statusBarStyle = SystemBarStyle.light(
+            android.graphics.Color.TRANSPARENT,
+            android.graphics.Color.TRANSPARENT,
+          ),
+          navigationBarStyle = SystemBarStyle.light(
+            android.graphics.Color.TRANSPARENT,
+            android.graphics.Color.TRANSPARENT,
+          ),
+        )
+      }
+    }
+  }
+
+  private fun setImmersiveMode(enabled: Boolean) {
+    runOnUiThread {
+      val controller = WindowCompat.getInsetsController(window, window.decorView)
+      controller.systemBarsBehavior =
+        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+      if (enabled) {
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+      } else {
+        controller.show(WindowInsetsCompat.Type.systemBars())
+      }
+    }
+  }
+}
+
+private fun buildAuthStateJson(
+  user: FirebaseUser?,
+  profile: UserProfile?,
+  matchHistory: List<MatchRecord>,
+  isLoading: Boolean,
+  error: String?,
+): String {
+  val name =
+    profile?.displayName?.takeIf { it.isNotBlank() }
+      ?: user?.displayName?.takeIf { it.isNotBlank() }
+      ?: user?.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
+      ?: ""
+  val totalDuration = matchHistory.sumOf { it.durationSeconds }
+  val avgDuration = if (matchHistory.isNotEmpty()) totalDuration / matchHistory.size else 0L
+  val redWins = matchHistory.count { it.winnerTeam == "red" }
+  val blueWins = matchHistory.count { it.winnerTeam == "blue" }
+  val matchesArray = JSONArray()
+  matchHistory.forEach { m ->
+    matchesArray.put(
+      JSONObject().apply {
+        put("id", m.id)
+        put("winnerTeam", m.winnerTeam)
+        put("winnerName", m.winnerName)
+        put("redName", m.redName)
+        put("blueName", m.blueName)
+        put("boardSize", m.boardSize)
+        put("durationSeconds", m.durationSeconds)
+        put("redCorrect", m.redCorrect)
+        put("blueCorrect", m.blueCorrect)
+        put("createdAtMs", m.createdAt?.toDate()?.time ?: 0L)
+      }
+    )
+  }
+  return JSONObject()
+    .apply {
+      put("signedIn", user != null)
+      put("uid", user?.uid ?: "")
+      put("displayName", name)
+      put("email", profile?.email ?: user?.email ?: "")
+      put("matchesPlayed", profile?.matchesPlayed ?: 0L)
+      put("winsCount", matchHistory.size)
+      put("redWins", redWins)
+      put("blueWins", blueWins)
+      put("totalDurationSeconds", totalDuration)
+      put("avgDurationSeconds", avgDuration)
+      put("matches", matchesArray)
+      put("isLoading", isLoading)
+      put("error", error ?: "")
+    }
+    .toString()
+}
+
+private fun buildRoomStateJson(
+  user: FirebaseUser?,
+  room: OnlineRoom?,
+  activeRoomCode: String?,
+  isLoading: Boolean,
+  error: String?,
+): String {
+  val code = room?.roomCode?.takeIf { it.isNotBlank() } ?: activeRoomCode ?: ""
+  val uid = user?.uid ?: ""
+  val mySlot =
+    when {
+      room == null || uid.isBlank() -> ""
+      room.hostUid == uid -> "red"
+      room.guestUid == uid -> "blue"
+      else -> ""
+    }
+  val shareLink =
+    if (code.isNotBlank()) {
+      "https://ais-pre-tppf6vs7wj6lbzsmexruka-68197029196.europe-west2.run.app/?room=$code"
+    } else ""
+  val deepLink = if (code.isNotBlank()) "letterhive://room/$code" else ""
+
+  return JSONObject()
+    .apply {
+      put("active", room != null && room.status != "finished")
+      put("roomCode", code)
+      put("shareLink", shareLink)
+      put("deepLink", deepLink)
+      put("mySlot", mySlot)
+      put("isHost", room != null && uid.isNotBlank() && room.hostUid == uid)
+      put("hostUid", room?.hostUid ?: "")
+      put("hostName", room?.hostName ?: "")
+      put("guestUid", room?.guestUid ?: "")
+      put("guestName", room?.guestName ?: "")
+      put("status", room?.status ?: "")
+      put("redName", room?.redName ?: "")
+      put("blueName", room?.blueName ?: "")
+      put("redColor", room?.redColor ?: "red")
+      put("blueColor", room?.blueColor ?: "blue")
+      put("redTone", room?.redTone ?: "classic_low")
+      put("blueTone", room?.blueTone ?: "crystal_bell")
+      put("boardSize", room?.boardSize ?: 5)
+      put("totalRounds", room?.totalRounds ?: 1)
+      put("currentRound", room?.currentRound ?: 1)
+      put("redRoundWins", room?.redRoundWins ?: 0)
+      put("blueRoundWins", room?.blueRoundWins ?: 0)
+      put("gamePhase", room?.gamePhase ?: "pick_cell")
+      put("turn", room?.turn ?: "red")
+      put("boardLetters", JSONArray(room?.boardLetters ?: emptyList<String>()))
+      put("boardOwners", JSONArray(room?.boardOwners ?: emptyList<String>()))
+      put("selectedR", room?.selectedR ?: -1)
+      put("selectedC", room?.selectedC ?: -1)
+      put("questionId", room?.questionId ?: "")
+      put("questionLetter", room?.questionLetter ?: "")
+      put("questionType", room?.questionType ?: "")
+      put("questionText", room?.questionText ?: "")
+      put("questionAnswer", room?.questionAnswer ?: "")
+      put("buzzWinner", room?.buzzWinner ?: "")
+      put("buzzOpenedAtMs", room?.buzzOpenedAtMs ?: 0L)
+      put("lockedRed", room?.lockedRed ?: false)
+      put("lockedBlue", room?.lockedBlue ?: false)
+      put("redSkips", room?.redSkips ?: 2)
+      put("blueSkips", room?.blueSkips ?: 2)
+      put("redCorrect", room?.redCorrect ?: 0)
+      put("blueCorrect", room?.blueCorrect ?: 0)
+      put("answerRevealed", room?.answerRevealed ?: false)
+      put("winnerTeam", room?.winnerTeam ?: "")
+      put("winningPath", JSONArray(room?.winningPath ?: emptyList<String>()))
+      put("matchStartedAtMs", room?.matchStartedAtMs ?: 0L)
+      put("quickMsgId", room?.quickMsgId ?: "")
+      put("quickMsgKey", room?.quickMsgKey ?: "")
+      put("quickMsgSender", room?.quickMsgSender ?: "")
+      put("quickMsgText", room?.quickMsgText ?: "")
+      put("submittedAnswer", room?.submittedAnswer ?: "")
+      put("isLoading", isLoading)
+      put("error", error ?: "")
+    }
+    .toString()
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun LetterHiveScreen(
+  isDarkTheme: Boolean,
+  pendingRoomInvite: String?,
+  onConsumeRoomInvite: () -> Unit,
+  onThemeChanged: (Boolean) -> Unit,
+  onToggleImmersive: (Boolean) -> Unit,
+  onExportJson: (String, String) -> Unit,
+  onShareInvite: (String, String) -> Unit,
+  onCopyToClipboard: (String) -> Unit,
+  onExitApp: () -> Unit,
+) {
+  val context = LocalContext.current
+  val coroutineScope = rememberCoroutineScope()
+  val credentialManager = remember(context) { CredentialManager.create(context) }
+  val userProfileRepository = remember(context) { UserProfileRepository(context.applicationContext) }
+  val onlineRoomRepository = remember(context) { OnlineRoomRepository(context.applicationContext) }
+
+  val currentUser by Firebase.auth.authStateFlow().collectAsStateWithLifecycle(
+    initialValue = Firebase.auth.currentUser
+  )
+  var userProfile by remember { mutableStateOf<UserProfile?>(null) }
+  var matchHistory by remember { mutableStateOf<List<MatchRecord>>(emptyList()) }
+  var isAuthLoading by remember { mutableStateOf(false) }
+  var authError by remember { mutableStateOf<String?>(null) }
+
+  var activeRoomCode by remember { mutableStateOf<String?>(null) }
+  var onlineRoom by remember { mutableStateOf<OnlineRoom?>(null) }
+  var isRoomLoading by remember { mutableStateOf(false) }
+  var roomError by remember { mutableStateOf<String?>(null) }
+
+  var isImmersive by remember { mutableStateOf(false) }
+  var webViewRef by remember { mutableStateOf<WebView?>(null) }
+  var filePathCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
+
+  LaunchedEffect(Unit) {
+    GoogleAuthHelper.attemptAutoSignIn(
+      context = context,
+      credentialManager = credentialManager,
+      onAuthSuccess = { authError = null },
+      onUnauthenticated = {},
+      scope = coroutineScope,
+    )
+  }
+
+  LaunchedEffect(currentUser?.uid) {
+    val user = currentUser
+    if (user != null) {
+      authError = null
+      userProfileRepository.upsertSignedInProfile(user)
+    } else {
+      userProfile = null
+      matchHistory = emptyList()
+      activeRoomCode = null
+      onlineRoom = null
+      roomError = null
+    }
+  }
+
+  key(currentUser?.uid) {
+    val uid = currentUser?.uid
+    if (uid != null) {
+      LaunchedEffect(uid) {
+        userProfileRepository
+          .observeProfile(uid)
+          .catch { error ->
+            val isFirestoreError =
+              generateSequence(error) { it.cause }.any { it is FirebaseFirestoreException }
+            if (!isFirestoreError && error is CancellationException) throw error
+            authError = error.localizedMessage ?: "تعذّر تحميل بيانات الحساب"
+          }
+          .collect { profile ->
+            userProfile = profile
+          }
+      }
+      LaunchedEffect("history_$uid") {
+        userProfileRepository
+          .observeMatchHistory(uid)
+          .catch { error ->
+            val isFirestoreError =
+              generateSequence(error) { it.cause }.any { it is FirebaseFirestoreException }
+            if (!isFirestoreError && error is CancellationException) throw error
+            authError = error.localizedMessage ?: "تعذّر تحميل سجل المباريات"
+          }
+          .collect { list ->
+            matchHistory = list
+          }
+      }
+    }
+  }
+
+  key(currentUser?.uid, activeRoomCode) {
+    val uid = currentUser?.uid
+    val code = activeRoomCode
+    if (uid != null && !code.isNullOrBlank()) {
+      LaunchedEffect("room_${uid}_$code") {
+        onlineRoomRepository
+          .observeRoom(code)
+          .catch { error ->
+            val isFirestoreError =
+              generateSequence(error) { it.cause }.any { it is FirebaseFirestoreException }
+            if (!isFirestoreError && error is CancellationException) throw error
+            roomError = error.localizedMessage ?: "تعذّر الاتصال بالغرفة"
+          }
+          .collect { room ->
+            onlineRoom = room
+            if (room == null || room.status == "finished") {
+              activeRoomCode = null
+            }
+          }
+      }
+    }
+  }
+
+  val authStateJson = remember(currentUser, userProfile, matchHistory, isAuthLoading, authError) {
+    buildAuthStateJson(currentUser, userProfile, matchHistory, isAuthLoading, authError)
+  }
+  val latestAuthStateJson by rememberUpdatedState(authStateJson)
+
+  val roomStateJson = remember(currentUser, onlineRoom, activeRoomCode, isRoomLoading, roomError) {
+    buildRoomStateJson(currentUser, onlineRoom, activeRoomCode, isRoomLoading, roomError)
+  }
+  val latestRoomStateJson by rememberUpdatedState(roomStateJson)
+  val latestPendingInvite by rememberUpdatedState(pendingRoomInvite)
+
+  LaunchedEffect(authStateJson, webViewRef) {
+    webViewRef?.evaluateJavascript(
+      "window.onAndroidAuthState && window.onAndroidAuthState($authStateJson)",
+      null,
+    )
+  }
+
+  LaunchedEffect(roomStateJson, webViewRef) {
+    webViewRef?.evaluateJavascript(
+      "window.onAndroidRoomState && window.onAndroidRoomState($roomStateJson)",
+      null,
+    )
+  }
+
+  LaunchedEffect(pendingRoomInvite, webViewRef) {
+    val invite = pendingRoomInvite
+    if (!invite.isNullOrBlank() && webViewRef != null) {
+      val quoted = JSONObject.quote(invite)
+      webViewRef?.evaluateJavascript(
+        "window.onAndroidRoomInvite && window.onAndroidRoomInvite($quoted)",
+        null,
+      )
+    }
+  }
+
+  val openJsonLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+      val callback = filePathCallback
+      filePathCallback = null
+      if (callback != null) {
+        if (uri != null) {
+          callback.onReceiveValue(arrayOf(uri))
+        } else {
+          callback.onReceiveValue(null)
+        }
+      }
+    }
+
+  BackHandler {
+    val wv = webViewRef
+    if (wv != null) {
+      wv.evaluateJavascript("(window.handleAndroidBack ? window.handleAndroidBack() : 'exit')") { result ->
+        if (result == "\"exit\"" || result == "null") {
+          onExitApp()
+        }
+      }
+    } else {
+      onExitApp()
+    }
+  }
+
+  val containerBgColor = if (isDarkTheme) Color(0xFF18122B) else Color(0xFFF9F8FC)
+  val webViewBgInt = android.graphics.Color.parseColor(if (isDarkTheme) "#18122B" else "#F9F8FC")
+
+  val containerModifier =
+    if (isImmersive) {
+      Modifier.fillMaxSize().background(containerBgColor)
+    } else {
+      Modifier.fillMaxSize().background(containerBgColor).windowInsetsPadding(WindowInsets.safeDrawing)
+    }
+
+  Box(modifier = containerModifier) {
+    AndroidView(
+      modifier = Modifier.fillMaxSize(),
+      factory = { ctx ->
+        WebView(ctx).apply {
+          layoutParams =
+            ViewGroup.LayoutParams(
+              ViewGroup.LayoutParams.MATCH_PARENT,
+              ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+          setBackgroundColor(webViewBgInt)
+          overScrollMode = WebView.OVER_SCROLL_NEVER
+          isVerticalScrollBarEnabled = false
+          isHorizontalScrollBarEnabled = false
+
+          settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = false
+            allowFileAccess = true
+            @Suppress("DEPRECATION")
+            allowFileAccessFromFileURLs = true
+            mediaPlaybackRequiresUserGesture = false
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            cacheMode = WebSettings.LOAD_NO_CACHE
+          }
+
+          addJavascriptInterface(
+            AndroidHiveBridge(
+              context = ctx,
+              onSetFullscreen = { enabled ->
+                isImmersive = enabled
+                onToggleImmersive(enabled)
+              },
+              onSetTheme = { theme ->
+                onThemeChanged(theme != "light")
+              },
+              onExportJson = onExportJson,
+              onRequestGoogleSignIn = {
+                coroutineScope.launch(Dispatchers.Main) {
+                  isAuthLoading = true
+                  authError = null
+                  GoogleAuthHelper.onGoogleSignInClicked(
+                    context = ctx,
+                    credentialManager = credentialManager,
+                    onAuthSuccess = {
+                      isAuthLoading = false
+                      authError = null
+                    },
+                    onAuthError = { msg ->
+                      isAuthLoading = false
+                      authError = msg
+                    },
+                    onAuthCancelled = {
+                      isAuthLoading = false
+                    },
+                    scope = coroutineScope,
+                  )
+                }
+              },
+              onRequestSignOut = {
+                coroutineScope.launch(Dispatchers.Main) {
+                  isAuthLoading = true
+                  authError = null
+                  GoogleAuthHelper.signOut(
+                    credentialManager = credentialManager,
+                    scope = coroutineScope,
+                    onSignOutComplete = {
+                      isAuthLoading = false
+                    },
+                  )
+                }
+              },
+              onRequestDeleteAccount = {
+                coroutineScope.launch(Dispatchers.Main) {
+                  isAuthLoading = true
+                  authError = null
+                  val res =
+                    GoogleAuthHelper.deleteSignedInAccount(
+                      context = ctx,
+                      credentialManager = credentialManager,
+                      activeRoomCode = activeRoomCode,
+                      userProfileRepository = userProfileRepository,
+                      onlineRoomRepository = onlineRoomRepository,
+                    )
+                  isAuthLoading = false
+                  res.onSuccess {
+                    activeRoomCode = null
+                    onlineRoom = null
+                    roomError = null
+                    userProfile = null
+                    matchHistory = emptyList()
+                    webViewRef?.evaluateJavascript(
+                      "window.onAndroidAccountDeleted && window.onAndroidAccountDeleted()",
+                      null,
+                    )
+                  }
+                  res.onFailure { err ->
+                    authError = err.localizedMessage ?: "تعذّر حذف الحساب حالياً، حاول مجدداً"
+                  }
+                }
+              },
+              onGetAuthStateJson = { latestAuthStateJson },
+              onRecordMatchStarted = {
+                val uid = Firebase.auth.currentUser?.uid
+                if (uid != null) {
+                  coroutineScope.launch {
+                    userProfileRepository.incrementMatchesPlayed(uid)
+                  }
+                }
+              },
+              onRecordMatchResult = { winnerTeam, winnerName, redName, blueName, boardSize, durationSeconds, redCorrect, blueCorrect ->
+                val uid = Firebase.auth.currentUser?.uid
+                if (uid != null) {
+                  coroutineScope.launch {
+                    userProfileRepository.addMatchRecord(
+                      userId = uid,
+                      winnerTeam = winnerTeam,
+                      winnerName = winnerName,
+                      redName = redName,
+                      blueName = blueName,
+                      boardSize = boardSize,
+                      durationSeconds = durationSeconds,
+                      redCorrect = redCorrect,
+                      blueCorrect = blueCorrect,
+                    )
+                  }
+                }
+              },
+              onDeleteMatchRecord = { matchId ->
+                val uid = Firebase.auth.currentUser?.uid
+                if (uid != null) {
+                  coroutineScope.launch {
+                    userProfileRepository.deleteMatchRecord(uid, matchId)
+                  }
+                }
+              },
+              onCreateOnlineRoom = { redColor, blueColor, redTone, blueTone, boardSize, totalRounds ->
+                val user = Firebase.auth.currentUser
+                if (user != null) {
+                  coroutineScope.launch(Dispatchers.Main) {
+                    isRoomLoading = true
+                    roomError = null
+                    val res =
+                      onlineRoomRepository.createRoom(
+                        user = user,
+                        redColor = redColor,
+                        blueColor = blueColor,
+                        redTone = redTone,
+                        blueTone = blueTone,
+                        boardSize = boardSize,
+                        totalRounds = totalRounds,
+                      )
+                    isRoomLoading = false
+                    res.onSuccess { code -> activeRoomCode = code }
+                    res.onFailure { err -> roomError = err.localizedMessage ?: "تعذّر إنشاء الغرفة" }
+                  }
+                } else {
+                  roomError = "سجّل الدخول بحساب Google أولاً لإنشاء غرفة أونلاين"
+                }
+              },
+              onJoinOnlineRoom = { codeOrLink ->
+                val user = Firebase.auth.currentUser
+                if (user != null) {
+                  coroutineScope.launch(Dispatchers.Main) {
+                    isRoomLoading = true
+                    roomError = null
+                    val res = onlineRoomRepository.joinRoom(user, codeOrLink)
+                    isRoomLoading = false
+                    res.onSuccess { code -> activeRoomCode = code }
+                    res.onFailure { err -> roomError = err.localizedMessage ?: "تعذّر الانضمام للغرفة" }
+                  }
+                } else {
+                  roomError = "سجّل الدخول بحساب Google أولاً للانضمام للغرفة"
+                }
+              },
+              onLeaveOnlineRoom = {
+                val code = activeRoomCode
+                activeRoomCode = null
+                onlineRoom = null
+                roomError = null
+                if (!code.isNullOrBlank()) {
+                  coroutineScope.launch {
+                    onlineRoomRepository.closeOrDeleteRoom(code)
+                  }
+                }
+              },
+              onSyncOnlineRoomJson = { updatesJson ->
+                val code = activeRoomCode
+                if (!code.isNullOrBlank()) {
+                  coroutineScope.launch {
+                    val res = onlineRoomRepository.syncRoomUpdates(code, updatesJson)
+                    res.onFailure { err -> roomError = err.localizedMessage ?: "تعذّر مزامنة الغرفة" }
+                  }
+                }
+              },
+              onGetRoomStateJson = { latestRoomStateJson },
+              onConsumePendingInvite = {
+                val inv = latestPendingInvite ?: ""
+                if (inv.isNotEmpty()) onConsumeRoomInvite()
+                inv
+              },
+              onShareInvite = { code, link -> onShareInvite(code, link) },
+              onCopyToClipboard = { text -> onCopyToClipboard(text) },
+            ),
+            "AndroidBridge",
+          )
+
+          webViewClient =
+            object : WebViewClient() {
+              override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                val snapshot = latestAuthStateJson
+                val roomSnapshot = latestRoomStateJson
+                view?.evaluateJavascript(
+                  "window.onAndroidAuthState && window.onAndroidAuthState($snapshot)",
+                  null,
+                )
+                view?.evaluateJavascript(
+                  "window.onAndroidRoomState && window.onAndroidRoomState($roomSnapshot)",
+                  null,
+                )
+                val invite = latestPendingInvite
+                if (!invite.isNullOrBlank()) {
+                  val quoted = JSONObject.quote(invite)
+                  view?.evaluateJavascript(
+                    "window.onAndroidRoomInvite && window.onAndroidRoomInvite($quoted)",
+                    null,
+                  )
+                }
+              }
+            }
+          webChromeClient =
+            object : WebChromeClient() {
+              override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallbackParam: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?,
+              ): Boolean {
+                filePathCallback?.onReceiveValue(null)
+                filePathCallback = filePathCallbackParam
+                openJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                return true
+              }
+            }
+
+          loadUrl("file:///android_asset/index.html")
+          webViewRef = this
+        }
+      },
+      update = { webView ->
+        webViewRef = webView
+        webView.setBackgroundColor(webViewBgInt)
+      },
+    )
+  }
+}
+
+class AndroidHiveBridge(
+  private val context: Context,
+  private val onSetFullscreen: (Boolean) -> Unit,
+  private val onSetTheme: (String) -> Unit,
+  private val onExportJson: (String, String) -> Unit,
+  private val onRequestGoogleSignIn: () -> Unit,
+  private val onRequestSignOut: () -> Unit,
+  private val onRequestDeleteAccount: () -> Unit,
+  private val onGetAuthStateJson: () -> String,
+  private val onRecordMatchStarted: () -> Unit,
+  private val onRecordMatchResult: (String, String, String, String, Int, Long, Int, Int) -> Unit,
+  private val onDeleteMatchRecord: (String) -> Unit,
+  private val onCreateOnlineRoom: (String, String, String, String, Int, Int) -> Unit,
+  private val onJoinOnlineRoom: (String) -> Unit,
+  private val onLeaveOnlineRoom: () -> Unit,
+  private val onSyncOnlineRoomJson: (String) -> Unit,
+  private val onGetRoomStateJson: () -> String,
+  private val onConsumePendingInvite: () -> String,
+  private val onShareInvite: (String, String) -> Unit,
+  private val onCopyToClipboard: (String) -> Unit,
+) {
+  @JavascriptInterface
+  fun vibrate(durationMs: Long) {
+    val safeDuration = durationMs.coerceIn(10L, 400L)
+    runCatching {
+      val vibrator =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+          val manager =
+            context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+          manager?.defaultVibrator
+        } else {
+          @Suppress("DEPRECATION")
+          context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+      if (vibrator?.hasVibrator() == true) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+          vibrator.vibrate(
+            VibrationEffect.createOneShot(safeDuration, VibrationEffect.DEFAULT_AMPLITUDE)
+          )
+        } else {
+          @Suppress("DEPRECATION")
+          vibrator.vibrate(safeDuration)
+        }
+      }
+    }
+  }
+
+  @JavascriptInterface
+  fun setFullscreen(enabled: Boolean) {
+    onSetFullscreen(enabled)
+  }
+
+  @JavascriptInterface
+  fun setTheme(theme: String) {
+    onSetTheme(theme)
+  }
+
+  @JavascriptInterface
+  fun exportJson(filename: String, jsonContent: String) {
+    onExportJson(filename, jsonContent)
+  }
+
+  @JavascriptInterface
+  fun requestGoogleSignIn() {
+    onRequestGoogleSignIn()
+  }
+
+  @JavascriptInterface
+  fun requestSignOut() {
+    onRequestSignOut()
+  }
+
+  @JavascriptInterface
+  fun requestDeleteAccount() {
+    onRequestDeleteAccount()
+  }
+
+  @JavascriptInterface
+  fun getAuthStateJson(): String {
+    return onGetAuthStateJson()
+  }
+
+  @JavascriptInterface
+  fun recordMatchStarted() {
+    onRecordMatchStarted()
+  }
+
+  @JavascriptInterface
+  fun recordMatchResult(
+    winnerTeam: String,
+    winnerName: String,
+    redName: String,
+    blueName: String,
+    boardSize: Int,
+    durationSeconds: Long,
+    redCorrect: Int,
+    blueCorrect: Int,
+  ) {
+    onRecordMatchResult(
+      winnerTeam,
+      winnerName,
+      redName,
+      blueName,
+      boardSize,
+      durationSeconds,
+      redCorrect,
+      blueCorrect,
+    )
+  }
+
+  @JavascriptInterface
+  fun deleteMatchRecord(matchId: String) {
+    onDeleteMatchRecord(matchId)
+  }
+
+  @JavascriptInterface
+  fun createOnlineRoom(
+    redColor: String,
+    blueColor: String,
+    redTone: String,
+    blueTone: String,
+    boardSize: Int,
+    totalRounds: Int,
+  ) {
+    onCreateOnlineRoom(redColor, blueColor, redTone, blueTone, boardSize, totalRounds)
+  }
+
+  @JavascriptInterface
+  fun joinOnlineRoom(codeOrLink: String) {
+    onJoinOnlineRoom(codeOrLink)
+  }
+
+  @JavascriptInterface
+  fun leaveOnlineRoom() {
+    onLeaveOnlineRoom()
+  }
+
+  @JavascriptInterface
+  fun syncOnlineRoomJson(updatesJson: String) {
+    onSyncOnlineRoomJson(updatesJson)
+  }
+
+  @JavascriptInterface
+  fun getRoomStateJson(): String {
+    return onGetRoomStateJson()
+  }
+
+  @JavascriptInterface
+  fun consumePendingRoomInvite(): String {
+    return onConsumePendingInvite()
+  }
+
+  @JavascriptInterface
+  fun shareRoomInvite(roomCode: String, shareLink: String) {
+    onShareInvite(roomCode, shareLink)
+  }
+
+  @JavascriptInterface
+  fun copyToClipboard(text: String) {
+    onCopyToClipboard(text)
+  }
+}

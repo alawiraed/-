@@ -1,0 +1,415 @@
+const {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds,
+} = require("@firebase/rules-unit-testing");
+const { test, before, after, beforeEach } = require("node:test");
+const fs = require("node:fs");
+
+let testEnv;
+const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
+const ALICE_UID = "alice_123";
+const BOB_UID = "bob_456";
+
+const [emulatorHost, emulatorPortStr] = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085").split(":");
+const emulatorPort = parseInt(emulatorPortStr, 10);
+
+before(async () => {
+  const rules = fs.readFileSync("./firestore.rules", "utf8");
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules,
+      host: emulatorHost,
+      port: emulatorPort,
+    },
+  });
+});
+
+after(async () => {
+  if (testEnv) {
+    await testEnv.cleanup();
+  }
+});
+
+beforeEach(async () => {
+  if (testEnv) {
+    await testEnv.clearFirestore();
+  }
+});
+
+test("Unauthenticated user: cannot read or write /users profiles", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  await assertFails(unauthDb.collection("users").doc(ALICE_UID).get());
+  await assertFails(unauthDb.collection("users").get());
+  await assertFails(
+    unauthDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Alice",
+      matchesPlayed: 0,
+      createdAt: new Date(Date.now() - 1000),
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+});
+
+test("Authenticated owner: valid create, partial update, and delete succeed", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const created = new Date(Date.now() - 10000);
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "أحمد",
+      email: "alice@example.com",
+      matchesPlayed: 0,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).get()
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      displayName: "أحمد المطيري",
+      matchesPlayed: 1,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject immutable createdAt mutation
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      createdAt: new Date(Date.now() - 500),
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Reject shadow/ghost field injection on fresh doc
+  await assertFails(
+    aliceDb.collection("users").doc("alice_shadow").set({
+      userId: "alice_shadow",
+      displayName: "Alice",
+      isAdmin: true,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).delete());
+});
+
+test("Authenticated user: cannot read, list, or modify another user's profile", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().collection("users").doc(BOB_UID).set({
+      userId: BOB_UID,
+      displayName: "Bob",
+      matchesPlayed: 3,
+      createdAt: new Date(Date.now() - 10000),
+      updatedAt: new Date(Date.now() - 10000),
+    });
+  });
+
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  await assertFails(aliceDb.collection("users").doc(BOB_UID).get());
+  await assertFails(aliceDb.collection("users").get());
+  await assertFails(
+    aliceDb.collection("users").doc(BOB_UID).update({
+      displayName: "Hijacked",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+});
+
+test("Validation bounds: rejects mismatched userId, oversized displayName, and future timestamps", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const nowPast = new Date(Date.now() - 1000);
+
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).set({
+      userId: BOB_UID,
+      displayName: "Alice",
+      createdAt: nowPast,
+      updatedAt: nowPast,
+    })
+  );
+
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "A".repeat(100),
+      createdAt: nowPast,
+      updatedAt: nowPast,
+    })
+  );
+
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Alice",
+      createdAt: new Date(Date.now() + 60000),
+      updatedAt: nowPast,
+    })
+  );
+});
+
+test("Match history (/users/{uid}/matches): owner create/list/delete succeed, update & unauth/cross-user fail", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const nowPast = new Date(Date.now() - 2000);
+
+  const validMatch = {
+    userId: ALICE_UID,
+    winnerTeam: "red",
+    winnerName: "الفريق الأحمر",
+    redName: "الفريق الأحمر",
+    blueName: "الفريق الأزرق",
+    boardSize: 5,
+    durationSeconds: 135,
+    redCorrect: 6,
+    blueCorrect: 3,
+    createdAt: nowPast,
+  };
+
+  // Unauthenticated cannot read or write match history
+  await assertFails(unauthDb.collection("users").doc(ALICE_UID).collection("matches").get());
+  await assertFails(unauthDb.collection("users").doc(ALICE_UID).collection("matches").doc("m1").set(validMatch));
+
+  // Owner can create, list, get, and delete match record
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("matches").doc("m1").set(validMatch));
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("matches").orderBy("createdAt", "desc").limit(50).get());
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("matches").doc("m1").get());
+
+  // Match records are immutable (update rejected)
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("matches").doc("m1").update({
+      durationSeconds: 10,
+    })
+  );
+
+  // Another user (Bob) cannot read, list, create, or delete Alice's match records
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("matches").get());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("matches").doc("m1").get());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("matches").doc("m2").set(validMatch));
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("matches").doc("m1").delete());
+
+  // Owner can delete own match record
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("matches").doc("m1").delete());
+});
+
+test("Match history validation bounds: rejects invalid winnerTeam, boardSize, durationSeconds, and extra fields", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const nowPast = new Date(Date.now() - 2000);
+  const base = {
+    userId: ALICE_UID,
+    winnerTeam: "blue",
+    winnerName: "الفريق الأزرق",
+    redName: "الفريق الأحمر",
+    blueName: "الفريق الأزرق",
+    boardSize: 5,
+    durationSeconds: 90,
+    redCorrect: 2,
+    blueCorrect: 5,
+    createdAt: nowPast,
+  };
+
+  await assertFails(aliceDb.collection("users").doc(ALICE_UID).collection("matches").doc("bad_team").set({
+    ...base,
+    winnerTeam: "green",
+  }));
+
+  await assertFails(aliceDb.collection("users").doc(ALICE_UID).collection("matches").doc("bad_size").set({
+    ...base,
+    boardSize: 2,
+  }));
+
+  await assertFails(aliceDb.collection("users").doc(ALICE_UID).collection("matches").doc("bad_dur").set({
+    ...base,
+    durationSeconds: -5,
+  }));
+
+  await assertFails(aliceDb.collection("users").doc(ALICE_UID).collection("matches").doc("extra").set({
+    ...base,
+    injected: true,
+  }));
+});
+
+test("Online rooms (/rooms/{roomCode}): host creates, guest joins, both edit settings, outsiders blocked, finished locked", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const charlieDb = testEnv.authenticatedContext("charlie_789").firestore();
+  const nowPast = new Date(Date.now() - 2000);
+  const roomRefAlice = aliceDb.collection("rooms").doc("H7K2M9");
+  const roomRefBob = bobDb.collection("rooms").doc("H7K2M9");
+  const roomRefCharlie = charlieDb.collection("rooms").doc("H7K2M9");
+
+  const validRoom = {
+    roomCode: "H7K2M9",
+    hostUid: ALICE_UID,
+    hostName: "أحمد",
+    memberUids: [ALICE_UID],
+    status: "waiting",
+    redName: "أحمد",
+    blueName: "الفريق الأزرق",
+    redColor: "red",
+    blueColor: "blue",
+    redTone: "classic_low",
+    blueTone: "crystal_bell",
+    boardSize: 5,
+    totalRounds: 1,
+    currentRound: 1,
+    redRoundWins: 0,
+    blueRoundWins: 0,
+    gamePhase: "pick_cell",
+    turn: "red",
+    boardLetters: ["أ", "ب", "ت"],
+    boardOwners: ["", "", ""],
+    selectedR: -1,
+    selectedC: -1,
+    questionId: "",
+    questionLetter: "",
+    questionType: "",
+    questionText: "",
+    questionAnswer: "",
+    buzzWinner: "",
+    buzzOpenedAtMs: 0,
+    lockedRed: false,
+    lockedBlue: false,
+    redSkips: 2,
+    blueSkips: 2,
+    redCorrect: 0,
+    blueCorrect: 0,
+    answerRevealed: false,
+    winnerTeam: "",
+    winningPath: [],
+    matchStartedAtMs: 0,
+    quickMsgId: "",
+    quickMsgKey: "",
+    quickMsgSender: "",
+    quickMsgText: "",
+    submittedAnswer: "",
+    createdAt: nowPast,
+    updatedAt: nowPast,
+  };
+
+  // Unauthenticated cannot read or create rooms
+  await assertFails(unauthDb.collection("rooms").doc("H7K2M9").get());
+  await assertFails(unauthDb.collection("rooms").doc("H7K2M9").set(validRoom));
+
+  // Host creates waiting room
+  await assertSucceeds(roomRefAlice.set(validRoom));
+
+  // Guest can inspect waiting room by exact code, then join
+  await assertSucceeds(roomRefBob.get());
+  await assertSucceeds(
+    roomRefBob.update({
+      guestUid: BOB_UID,
+      guestName: "سارة",
+      memberUids: [ALICE_UID, BOB_UID],
+      status: "ready",
+      blueName: "سارة",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Outsider (Charlie) cannot read active/ready room, list rooms, or update room
+  await assertFails(roomRefCharlie.get());
+  await assertFails(charlieDb.collection("rooms").get());
+  await assertFails(roomRefCharlie.update({ boardSize: 7, updatedAt: new Date(Date.now() - 500) }));
+
+  // Scoped list query for member succeeds
+  await assertSucceeds(bobDb.collection("rooms").where("memberUids", "array-contains", BOB_UID).get());
+
+  // Both Host and Guest can edit match settings freely
+  await assertSucceeds(
+    roomRefBob.update({
+      boardSize: 7,
+      totalRounds: 3,
+      blueColor: "teal",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  await assertFails(
+    roomRefBob.update({
+      totalRounds: 6,
+      updatedAt: new Date(Date.now() - 450),
+    })
+  );
+  await assertSucceeds(
+    roomRefAlice.update({
+      redColor: "purple",
+      status: "playing",
+      currentRound: 2,
+      redRoundWins: 1,
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+
+  // Members can send valid quick messages, invalid quickMsgKey is rejected
+  await assertSucceeds(
+    roomRefBob.update({
+      quickMsgId: "qm_1",
+      quickMsgKey: "nice",
+      quickMsgSender: "blue",
+      quickMsgText: "👏 أحسنت!",
+      updatedAt: new Date(Date.now() - 350),
+    })
+  );
+  await assertFails(
+    roomRefBob.update({
+      quickMsgId: "qm_bad",
+      quickMsgKey: "invalid_key",
+      quickMsgSender: "blue",
+      quickMsgText: "bad",
+      updatedAt: new Date(Date.now() - 340),
+    })
+  );
+
+  // Members can submit typed answer during online gameplay, oversized answer is rejected
+  await assertSucceeds(
+    roomRefBob.update({
+      submittedAnswer: "القاهرة",
+      answerRevealed: true,
+      updatedAt: new Date(Date.now() - 320),
+    })
+  );
+  await assertFails(
+    roomRefBob.update({
+      submittedAnswer: "أ".repeat(161),
+      updatedAt: new Date(Date.now() - 310),
+    })
+  );
+
+  // Reject membership hijacking or extra shadow fields
+  await assertFails(
+    roomRefBob.update({
+      memberUids: [BOB_UID],
+      updatedAt: new Date(Date.now() - 300),
+    })
+  );
+
+  // Terminal state lock: once status reaches 'finished', no further updates allowed
+  await assertSucceeds(
+    roomRefAlice.update({
+      status: "finished",
+      winnerTeam: "red",
+      updatedAt: new Date(Date.now() - 200),
+    })
+  );
+  await assertFails(
+    roomRefBob.update({
+      boardSize: 3,
+      updatedAt: new Date(Date.now() - 100),
+    })
+  );
+
+  // Only host can delete room
+  await assertFails(roomRefBob.delete());
+  await assertSucceeds(roomRefAlice.delete());
+});
+
