@@ -8,7 +8,6 @@
     projectId: "gen-lang-client-0003633829",
     storageBucket: "gen-lang-client-0003633829.firebasestorage.app",
     messagingSenderId: "780220880208",
-    appId: "1:780220880208:android:6bedaeb0224123ee540855",
   };
   const DATABASE_ID = "ai-studio-android-47db4346-63d0-4a86-8473-e79459844bfe";
   const SDK_VER = "10.14.1";
@@ -197,14 +196,20 @@
       const host = window.location.hostname || "هذا النطاق";
       return `النطاق (${host}) غير مضاف في Authorized domains داخل Firebase Authentication.`;
     }
+    if (code === "auth/popup-blocked") {
+      return "المتصفح حظر نافذة تسجيل الدخول. اسمح بالنوافذ المنبثقة (Pop-ups) لهذا الموقع ثم أعد المحاولة.";
+    }
     if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
-      return "";
+      return "تم إغلاق نافذة تسجيل الدخول قبل إتمام الربط. إذا كنت تستخدم متصفحاً داخل تطبيق (مثل واتساب/تيليجرام)، افتح الرابط في Chrome أو Safari.";
     }
     if (code === "auth/network-request-failed") {
       return "تعذّر الاتصال بالإنترنت أثناء تسجيل الدخول.";
     }
     if (code === "auth/operation-not-allowed") {
       return "تسجيل الدخول عبر Google غير مفعّل في Firebase Authentication.";
+    }
+    if (msg && msg.toLowerCase().includes("referer")) {
+      return "مفتاح API مقيد ضد هذا النطاق في Google Cloud Console.";
     }
     return msg ? `تعذّر تسجيل الدخول: ${msg}` : "تعذّر تسجيل الدخول بحساب Google، حاول مجدداً.";
   }
@@ -228,11 +233,24 @@
         provider = new authMod.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: "select_account" });
 
+        let hadPendingRedirect = false;
         try {
-          await authMod.getRedirectResult(auth);
+          hadPendingRedirect = sessionStorage.getItem("lh_pending_redirect") === "1";
+          if (hadPendingRedirect) sessionStorage.removeItem("lh_pending_redirect");
+        } catch (_) {}
+
+        try {
+          const redirectCred = await authMod.getRedirectResult(auth);
+          if (hadPendingRedirect && !redirectCred && !auth.currentUser) {
+            authError = "حظر المتصفح جلسة إعادة التوجيه. فعّل النوافذ المنبثقة (Pop-ups) لهذا الموقع ثم اضغط تسجيل الدخول مجدداً.";
+            pushAuthState();
+          }
         } catch (e) {
           const formatted = formatWebAuthError(e);
-          if (formatted) authError = formatted;
+          if (formatted) {
+            authError = formatted;
+            pushAuthState();
+          }
         }
 
         authMod.onAuthStateChanged(auth, async (user) => {
@@ -398,29 +416,63 @@
 
     setTheme() {},
 
-    async requestGoogleSignIn() {
+    requestGoogleSignIn() {
+      if (sdk && auth && provider) {
+        // Call signInWithPopup synchronously inside the user's click event so browsers don't block the popup
+        let popupPromise;
+        try {
+          popupPromise = sdk.signInWithPopup(auth, provider);
+        } catch (syncErr) {
+          authError = formatWebAuthError(syncErr);
+          isAuthLoading = false;
+          pushAuthState();
+          return;
+        }
+        isAuthLoading = true;
+        authError = "";
+        pushAuthState();
+        popupPromise
+          .then((cred) => {
+            if (cred && cred.user) {
+              currentUser = cred.user;
+              authError = "";
+            }
+          })
+          .catch(async (popupErr) => {
+            if (popupErr && popupErr.code === "auth/popup-blocked") {
+              try {
+                try { sessionStorage.setItem("lh_pending_redirect", "1"); } catch (_) {}
+                await sdk.signInWithRedirect(auth, provider);
+                return;
+              } catch (redirErr) {
+                authError = formatWebAuthError(redirErr);
+              }
+            } else {
+              const msg = formatWebAuthError(popupErr);
+              if (msg) authError = msg;
+            }
+          })
+          .finally(() => {
+            isAuthLoading = false;
+            pushAuthState();
+          });
+        return;
+      }
+
       isAuthLoading = true;
       authError = "";
       pushAuthState();
-      try {
-        await ensureFirebase();
-        try {
-          await sdk.signInWithPopup(auth, provider);
-          authError = "";
-        } catch (popupErr) {
-          if (popupErr && popupErr.code === "auth/popup-blocked") {
-            await sdk.signInWithRedirect(auth, provider);
-            return;
-          }
-          throw popupErr;
-        }
-      } catch (err) {
-        const msg = formatWebAuthError(err);
-        if (msg) authError = msg;
-      } finally {
-        isAuthLoading = false;
-        pushAuthState();
-      }
+      ensureFirebase()
+        .then(() => {
+          isAuthLoading = false;
+          authError = "تم تجهيز الاتصال السحابي — اضغط «تسجيل الدخول بحساب Google» مرة أخرى الآن.";
+          pushAuthState();
+        })
+        .catch((err) => {
+          isAuthLoading = false;
+          authError = formatWebAuthError(err);
+          pushAuthState();
+        });
     },
 
     async requestSignOut() {

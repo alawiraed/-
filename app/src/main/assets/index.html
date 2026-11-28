@@ -2472,6 +2472,7 @@
           </span>
           <span>تسجيل الدخول بحساب Google</span>
         </button>
+        <div id="historyAuthError" class="hidden" style="font-size:0.84rem; font-weight:700; color:var(--red-main); max-width:440px; line-height:1.5;"></div>
       </div>
 
       <div id="historyContent">
@@ -2529,6 +2530,7 @@
           </span>
           <span>تسجيل الدخول بحساب Google</span>
         </button>
+        <div id="onlineAuthError" class="hidden" style="font-size:0.84rem; font-weight:700; color:var(--red-main); max-width:440px; line-height:1.5;"></div>
       </div>
 
       <div id="onlineLobbyContent">
@@ -3406,12 +3408,13 @@
       }
     }
 
-    function showToast(msg) {
+    function showToast(msg, durationMs) {
       const el = document.getElementById("toastMsg");
       el.textContent = msg;
       el.classList.remove("hidden");
       clearTimeout(el._tid);
-      el._tid = setTimeout(() => el.classList.add("hidden"), 2200);
+      const ms = Number(durationMs) || (String(msg || "").length > 48 ? 4500 : 2500);
+      el._tid = setTimeout(() => el.classList.add("hidden"), ms);
     }
 
     /* ================= منطق اللوحة السداسية وخوارزمية BFS ================= */
@@ -5251,10 +5254,15 @@
       const avgTimeEl = document.getElementById("histAvgTime");
       const listEl = document.getElementById("historyList");
       const histSignInBtn = document.getElementById("btnHistorySignIn");
+      const histAuthErrEl = document.getElementById("historyAuthError");
       if (!guestCard || !content || !listEl) return;
 
       if (histSignInBtn) {
         histSignInBtn.disabled = Boolean(auth.isLoading);
+      }
+      if (histAuthErrEl) {
+        histAuthErrEl.textContent = auth.error || "";
+        histAuthErrEl.classList.toggle("hidden", !auth.error);
       }
 
       if (!auth.signedIn) {
@@ -5446,11 +5454,20 @@
     function renderOnlineLobbyUI() {
       const signedIn = Boolean(state.auth.signedIn);
       const guestPrompt = document.getElementById("onlineGuestPrompt");
+      const onlineAuthErrEl = document.getElementById("onlineAuthError");
+      const onlineSignInBtn = document.getElementById("btnOnlineSignIn");
       const content = document.getElementById("onlineLobbyContent");
       const statusBanner = document.getElementById("onlineLobbyStatus");
       const createBtn = document.getElementById("btnCreateOnlineRoom");
       const joinBtn = document.getElementById("btnJoinOnlineRoom");
       if (guestPrompt) guestPrompt.classList.toggle("hidden", signedIn);
+      if (onlineAuthErrEl) {
+        onlineAuthErrEl.textContent = (!signedIn && state.auth.error) ? state.auth.error : "";
+        onlineAuthErrEl.classList.toggle("hidden", signedIn || !state.auth.error);
+      }
+      if (onlineSignInBtn) {
+        onlineSignInBtn.disabled = Boolean(state.auth.isLoading);
+      }
       if (content) content.classList.toggle("hidden", !signedIn);
       if (createBtn) {
         createBtn.disabled = Boolean(state.online.isLoading);
