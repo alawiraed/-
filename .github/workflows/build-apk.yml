@@ -20,9 +20,13 @@ jobs:
           java-version: '21'
 
       - name: Ensure debug keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           if [ ! -f debug.keystore ]; then
-            if [ -f debug.keystore.base64 ]; then
+            if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+              printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > debug.keystore
+            elif [ -f debug.keystore.base64 ]; then
               tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
             else
               keytool -genkeypair -v \
@@ -34,6 +38,8 @@ jobs:
                 -dname "CN=Android Debug,O=Android,C=US"
             fi
           fi
+          echo "### APK Signing Fingerprints" >> "$GITHUB_STEP_SUMMARY"
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Ensure google-services.json
         env:

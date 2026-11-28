@@ -2,6 +2,7 @@ package com.example.data
 
 import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.util.Log
 import androidx.annotation.Keep
 import androidx.credentials.ClearCredentialStateRequest
@@ -9,6 +10,9 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -733,6 +737,13 @@ internal fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
   awaitClose { removeAuthStateListener(listener) }
 }
 
+private tailrec fun Context.findActivity(): Activity? =
+  when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+  }
+
 object GoogleAuthHelper {
   fun attemptAutoSignIn(
     context: Context,
@@ -775,6 +786,32 @@ object GoogleAuthHelper {
     }
   }
 
+  private fun formatCredentialError(e: Throwable): String {
+    val raw = buildString {
+      append(e.message ?: "")
+      if (e is GetCredentialException && !e.errorMessage.isNullOrBlank()) {
+        append(" ")
+        append(e.errorMessage)
+      }
+    }.trim()
+    val lower = raw.lowercase()
+    return when {
+      "16" in lower || "10" in lower || "28444" in lower || "developer" in lower ||
+        "authorized" in lower || "sha" in lower || "signature" in lower ||
+        e is GetCredentialProviderConfigurationException -> {
+        "تعذّر التحقق من بصمة التطبيق (SHA-1) مع Firebase. تأكد من مطابقة debug.keystore أو تسجيل بصمة SHA-1 في Firebase Console."
+      }
+      e is NoCredentialException || "matching credential" in lower -> {
+        "لم يتم العثور على حساب Google متاح أو أن إعدادات OAuth في Firebase غير مطابقة لبصمة التطبيق (SHA-1)."
+      }
+      "network" in lower -> {
+        "تعذّر الاتصال بالإنترنت أثناء تسجيل الدخول بحساب Google."
+      }
+      raw.isNotBlank() -> "تعذّر تسجيل الدخول بحساب Google: $raw"
+      else -> "تعذّر تسجيل الدخول بحساب Google، حاول مجدداً."
+    }
+  }
+
   fun onGoogleSignInClicked(
     context: Context,
     credentialManager: CredentialManager,
@@ -783,16 +820,16 @@ object GoogleAuthHelper {
     scope: CoroutineScope,
     onAuthCancelled: () -> Unit = {},
   ) {
-    val activity = context as? Activity
+    val activity = context.findActivity()
     if (activity == null) {
       onAuthError("Activity context required for Google Sign-In")
       return
     }
     val clientId =
       try {
-        context.getString(R.string.default_web_client_id)
+        activity.getString(R.string.default_web_client_id)
       } catch (_: Exception) {
-        onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
+        onAuthError("إعدادات تسجيل الدخول ناقصة: default_web_client_id غير موجود")
         return
       }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
@@ -805,14 +842,27 @@ object GoogleAuthHelper {
           Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
           onAuthSuccess()
         } else {
-          onAuthError("Unexpected credential type")
+          onAuthError("نوع بيانات الاعتماد غير متوافق: ${cred.type}")
         }
       } catch (e: GetCredentialCancellationException) {
-        Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-        onAuthCancelled()
+        val detail = (e.errorMessage?.toString() ?: e.message.orEmpty()).trim()
+        val lower = detail.lowercase()
+        val isGenuineUserCancel =
+          detail.isBlank() ||
+            ("activity is cancelled by the user" in lower &&
+              "16" !in lower && "developer" !in lower && "authorized" !in lower && "credential" !in lower)
+        Log.w("Auth", "Google Sign-In cancelled ($detail)", e)
+        if (isGenuineUserCancel) {
+          onAuthCancelled()
+        } else {
+          onAuthError(formatCredentialError(e))
+        }
+      } catch (e: GetCredentialException) {
+        Log.e("Auth", "Google Sign-In credential failure: ${e.type} - ${e.errorMessage}", e)
+        onAuthError(formatCredentialError(e))
       } catch (e: Exception) {
         Log.e("Auth", "Google Sign-In failed", e)
-        onAuthError(e.localizedMessage ?: "Sign in failed")
+        onAuthError(formatCredentialError(e))
       }
     }
   }

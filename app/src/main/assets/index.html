@@ -3035,6 +3035,7 @@
   <script src="bank-09.js" onerror="console.info('bank-09.js غير موجود حالياً')"></script>
   <script src="bank-10.js" onerror="console.info('bank-10.js غير موجود حالياً')"></script>
   <script src="validate.js" onerror="console.info('validate.js غير موجود حالياً')"></script>
+  <script src="web-firebase.js" onerror="console.info('web-firebase.js غير موجود حالياً')"></script>
 
   <script>
     "use strict";
@@ -6108,7 +6109,9 @@
         copyWithFallback(state.online.shareLink, "تم نسخ رابط الدعوة للغرفة 🔗");
       });
       document.getElementById("btnShareRoomInvite").addEventListener("click", () => {
-        if (window.AndroidBridge && typeof window.AndroidBridge.shareRoomInvite === "function") {
+        if (window.AndroidBridge && window.AndroidBridge.isWebBridge && !navigator.share) {
+          copyWithFallback(state.online.shareLink, "تم نسخ رابط الدعوة للمشاركة 🔗");
+        } else if (window.AndroidBridge && typeof window.AndroidBridge.shareRoomInvite === "function") {
           window.AndroidBridge.shareRoomInvite(state.online.roomCode, state.online.shareLink);
         } else {
           copyWithFallback(state.online.shareLink, "تم نسخ رابط الدعوة للمشاركة");
