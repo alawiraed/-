@@ -384,6 +384,7 @@ data class OnlineRoom(
   val redTone: String = "classic_low",
   val blueTone: String = "crystal_bell",
   val boardSize: Int = 5,
+  val difficultyMode: String = "progressive",
   val totalRounds: Int = 1,
   val currentRound: Int = 1,
   val redRoundWins: Int = 0,
@@ -444,6 +445,7 @@ class OnlineRoomRepository(
     private val VALID_PHASES = setOf("pick_cell", "question", "buzz_open", "answering", "resolved", "win")
     private val VALID_SKIP_STATUSES = setOf("", "pending", "rejected")
     private val VALID_QUICK_MSG_KEYS = setOf("", "ready", "gl", "nice", "hurry", "clap", "wow", "laugh", "gg")
+    private val VALID_DIFFICULTY_MODES = setOf("1", "2", "3", "progressive")
 
     fun extractRoomCode(rawInput: String?): String? {
       if (rawInput.isNullOrBlank()) return null
@@ -509,6 +511,7 @@ class OnlineRoomRepository(
     blueTone: String,
     boardSize: Int,
     totalRounds: Int = 1,
+    difficultyMode: String = "progressive",
   ): Result<String> {
     var lastPath = "rooms"
     return try {
@@ -536,6 +539,7 @@ class OnlineRoomRepository(
       val safeBlueTone = if (blueTone in VALID_TONES) blueTone else "crystal_bell"
       val safeBoardSize = boardSize.coerceIn(3, 9)
       val safeTotalRounds = totalRounds.coerceIn(1, 5)
+      val safeDifficultyMode = if (difficultyMode in VALID_DIFFICULTY_MODES) difficultyMode else "progressive"
 
       val payload = mapOf(
         "roomCode" to roomCode,
@@ -552,6 +556,7 @@ class OnlineRoomRepository(
         "redTone" to safeRedTone,
         "blueTone" to safeBlueTone,
         "boardSize" to safeBoardSize,
+        "difficultyMode" to safeDifficultyMode,
         "totalRounds" to safeTotalRounds,
         "currentRound" to 1,
         "redRoundWins" to 0,
@@ -670,6 +675,7 @@ class OnlineRoomRepository(
       str("redTone", 30)?.takeIf { it in VALID_TONES }?.let { payload["redTone"] = it }
       str("blueTone", 30)?.takeIf { it in VALID_TONES }?.let { payload["blueTone"] = it }
       if (json.has("boardSize")) payload["boardSize"] = json.getInt("boardSize").coerceIn(3, 9)
+      str("difficultyMode", 20)?.takeIf { it in VALID_DIFFICULTY_MODES }?.let { payload["difficultyMode"] = it }
       if (json.has("totalRounds")) payload["totalRounds"] = json.getInt("totalRounds").coerceIn(1, 5)
       if (json.has("currentRound")) payload["currentRound"] = json.getInt("currentRound").coerceIn(1, 5)
       if (json.has("redRoundWins")) payload["redRoundWins"] = json.getInt("redRoundWins").coerceIn(0, 5)

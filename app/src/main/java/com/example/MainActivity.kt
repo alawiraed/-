@@ -273,6 +273,7 @@ private fun buildRoomStateJson(
       put("redTone", room?.redTone ?: "classic_low")
       put("blueTone", room?.blueTone ?: "crystal_bell")
       put("boardSize", room?.boardSize ?: 5)
+      put("difficultyMode", room?.difficultyMode ?: "progressive")
       put("totalRounds", room?.totalRounds ?: 1)
       put("currentRound", room?.currentRound ?: 1)
       put("redRoundWins", room?.redRoundWins ?: 0)
@@ -641,7 +642,7 @@ fun LetterHiveScreen(
                   }
                 }
               },
-              onCreateOnlineRoom = { redColor, blueColor, redTone, blueTone, boardSize, totalRounds ->
+              onCreateOnlineRoom = { redColor, blueColor, redTone, blueTone, boardSize, totalRounds, difficultyMode ->
                 val user = Firebase.auth.currentUser
                 if (user != null) {
                   coroutineScope.launch(Dispatchers.Main) {
@@ -656,6 +657,7 @@ fun LetterHiveScreen(
                         blueTone = blueTone,
                         boardSize = boardSize,
                         totalRounds = totalRounds,
+                        difficultyMode = difficultyMode,
                       )
                     isRoomLoading = false
                     res.onSuccess { code -> activeRoomCode = code }
@@ -774,7 +776,7 @@ class AndroidHiveBridge(
   private val onRecordMatchStarted: () -> Unit,
   private val onRecordMatchResult: (String, String, String, String, Int, Long, Int, Int) -> Unit,
   private val onDeleteMatchRecord: (String) -> Unit,
-  private val onCreateOnlineRoom: (String, String, String, String, Int, Int) -> Unit,
+  private val onCreateOnlineRoom: (String, String, String, String, Int, Int, String) -> Unit,
   private val onJoinOnlineRoom: (String) -> Unit,
   private val onLeaveOnlineRoom: () -> Unit,
   private val onSyncOnlineRoomJson: (String) -> Unit,
@@ -885,8 +887,9 @@ class AndroidHiveBridge(
     blueTone: String,
     boardSize: Int,
     totalRounds: Int,
+    difficultyMode: String,
   ) {
-    onCreateOnlineRoom(redColor, blueColor, redTone, blueTone, boardSize, totalRounds)
+    onCreateOnlineRoom(redColor, blueColor, redTone, blueTone, boardSize, totalRounds, difficultyMode)
   }
 
   @JavascriptInterface

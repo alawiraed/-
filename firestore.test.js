@@ -261,6 +261,7 @@ test("Online rooms (/rooms/{roomCode}): host creates, guest joins, both edit set
     redTone: "classic_low",
     blueTone: "crystal_bell",
     boardSize: 5,
+    difficultyMode: "progressive",
     totalRounds: 1,
     currentRound: 1,
     redRoundWins: 0,
@@ -347,18 +348,31 @@ test("Online rooms (/rooms/{roomCode}): host creates, guest joins, both edit set
   );
   await assertFails(
     roomRefBob.update({
+      difficultyMode: "3",
+      updatedAt: new Date(Date.now() - 475),
+    })
+  );
+  await assertFails(
+    roomRefBob.update({
       redColor: "green",
       updatedAt: new Date(Date.now() - 470),
     })
   );
 
-  // Host can edit host settings (boardSize, totalRounds, redName/redColor/redTone), but cannot edit Guest team settings
+  // Host can edit host settings (boardSize, difficultyMode, totalRounds, redName/redColor/redTone), but cannot edit Guest team settings
   await assertSucceeds(
     roomRefAlice.update({
       boardSize: 7,
+      difficultyMode: "2",
       totalRounds: 3,
       redColor: "purple",
       updatedAt: new Date(Date.now() - 460),
+    })
+  );
+  await assertFails(
+    roomRefAlice.update({
+      difficultyMode: "extreme",
+      updatedAt: new Date(Date.now() - 458),
     })
   );
   await assertFails(

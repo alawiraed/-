@@ -143,6 +143,7 @@
       redTone: (onlineRoom && onlineRoom.redTone) || "classic_low",
       blueTone: (onlineRoom && onlineRoom.blueTone) || "crystal_bell",
       boardSize: (onlineRoom && Number(onlineRoom.boardSize)) || 5,
+      difficultyMode: (onlineRoom && typeof onlineRoom.difficultyMode === "string" && ["1", "2", "3", "progressive"].includes(onlineRoom.difficultyMode)) ? onlineRoom.difficultyMode : "progressive",
       totalRounds: (onlineRoom && Number(onlineRoom.totalRounds)) || 1,
       currentRound: (onlineRoom && Number(onlineRoom.currentRound)) || 1,
       redRoundWins: (onlineRoom && Number(onlineRoom.redRoundWins)) || 0,
@@ -597,7 +598,7 @@
       }
     },
 
-    async createOnlineRoom(redColor, blueColor, redTone, blueTone, boardSize, totalRounds) {
+    async createOnlineRoom(redColor, blueColor, redTone, blueTone, boardSize, totalRounds, difficultyMode) {
       isRoomLoading = true;
       roomError = "";
       pushRoomState();
@@ -617,6 +618,7 @@
         }
         if (!chosenCode) throw new Error("تعذّر توليد رمز غرفة فريد، حاول مجدداً");
 
+        const validDiffs = new Set(["1", "2", "3", "progressive"]);
         const payload = {
           roomCode: chosenCode,
           hostUid: user.uid,
@@ -632,6 +634,7 @@
           redTone: VALID_TONES.has(redTone) ? redTone : "classic_low",
           blueTone: VALID_TONES.has(blueTone) ? blueTone : "crystal_bell",
           boardSize: Math.min(9, Math.max(3, Number(boardSize) || 5)),
+          difficultyMode: validDiffs.has(difficultyMode) ? difficultyMode : "progressive",
           totalRounds: Math.min(5, Math.max(1, Number(totalRounds) || 1)),
           currentRound: 1,
           redRoundWins: 0,
@@ -783,6 +786,8 @@
         if (bt && VALID_TONES.has(bt)) payload.blueTone = bt;
 
         if ("boardSize" in json) payload.boardSize = Math.min(9, Math.max(3, Number(json.boardSize) || 5));
+        const dm = takeStr("difficultyMode", 20);
+        if (dm && ["1", "2", "3", "progressive"].includes(dm)) payload.difficultyMode = dm;
         if ("totalRounds" in json) payload.totalRounds = Math.min(5, Math.max(1, Number(json.totalRounds) || 1));
         if ("currentRound" in json) payload.currentRound = Math.min(5, Math.max(1, Number(json.currentRound) || 1));
         if ("redRoundWins" in json) payload.redRoundWins = Math.min(5, Math.max(0, Number(json.redRoundWins) || 0));

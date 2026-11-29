@@ -688,6 +688,7 @@
       #generalSettingsScreen .setup-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
+      #difficultyModeCard,
       #setupKeyboardGroup {
         grid-column: 1 / -1;
       }
@@ -2375,6 +2376,21 @@
             <button type="button" class="seg-btn" data-val="5">5</button>
           </div>
         </div>
+        <div class="field-group" id="difficultyModeCard">
+          <div class="field-label-row">
+            <label>
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              مستوى الصعوبة
+            </label>
+            <span class="field-dir-pill hidden" id="difficultyRolePill"></span>
+          </div>
+          <div class="segmented" id="difficultyModeGroup">
+            <button type="button" class="seg-btn" data-val="1">سهل</button>
+            <button type="button" class="seg-btn" data-val="2">متوسط</button>
+            <button type="button" class="seg-btn" data-val="3">صعب</button>
+            <button type="button" class="seg-btn active" data-val="progressive">متدرج</button>
+          </div>
+        </div>
         <div class="field-group" id="setupKeyboardGroup">
           <label>
             <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 16h10"/></svg>
@@ -3486,11 +3502,14 @@
     /* ================= اختيار سؤال مناسب من البنك ================= */
     function pickQuestionForLetter(letter) {
       const cats = state.config.selectedCategories;
-      const diffMode = state.config.difficultyMode;
-      const claimedCount = state.board.flat().filter(x => x.owner !== null).length;
+      const diffMode = state.config.difficultyMode || "progressive";
+      const flatBoard = state.board.flat();
+      const totalCells = Math.max(1, flatBoard.length);
+      const claimedCount = flatBoard.filter(x => x.owner !== null).length;
+      const ratio = claimedCount / totalCells;
       const targetDiff = diffMode === "progressive"
-        ? (claimedCount < 6 ? 1 : (claimedCount < 14 ? 2 : 3))
-        : Number(diffMode);
+        ? (ratio < 0.30 ? 1 : (ratio < 0.65 ? 2 : 3))
+        : (Number(diffMode) || 1);
 
       let candidates = state.allQuestions.filter(q =>
         q.letter === letter &&
@@ -3523,7 +3542,12 @@
       }
 
       const diffMatched = candidates.filter(q => Number(q.difficulty) === targetDiff);
-      const finalPool = diffMatched.length > 0 ? diffMatched : candidates;
+      let finalPool = diffMatched;
+      if (finalPool.length === 0) {
+        const secondaryDiff = targetDiff === 3 ? 2 : (targetDiff === 1 ? 2 : 1);
+        const secondaryMatched = candidates.filter(q => Number(q.difficulty) === secondaryDiff);
+        finalPool = secondaryMatched.length > 0 ? secondaryMatched : candidates;
+      }
       const chosen = finalPool[Math.floor(Math.random() * finalPool.length)];
       state.usedIds.add(chosen.id);
       state.usedAnswers.add(normalizeAnswerKey(chosen.answer));
@@ -3680,6 +3704,7 @@
           redColor: state.config.redColor,
           redTone: state.config.redTone,
           boardSize: Number(state.config.boardSize) || 5,
+          difficultyMode: ["1", "2", "3", "progressive"].includes(String(state.config.difficultyMode)) ? String(state.config.difficultyMode) : "progressive",
           totalRounds: Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1))
         });
       } else {
@@ -4998,12 +5023,14 @@
       const blueCard = document.getElementById("blueTeamSetupCard");
       const boardCard = document.getElementById("boardSizeCard");
       const roundsCard = document.getElementById("roundsCountCard");
+      const diffCard = document.getElementById("difficultyModeCard");
       if (redCard) redCard.classList.toggle("role-locked", !canEditRed);
       if (blueCard) blueCard.classList.toggle("role-locked", !canEditBlue);
       if (boardCard) boardCard.classList.toggle("role-locked", !canEditHostGlobal);
       if (roundsCard) roundsCard.classList.toggle("role-locked", !canEditHostGlobal);
+      if (diffCard) diffCard.classList.toggle("role-locked", !canEditHostGlobal);
 
-      ["boardSizeGroup", "roundsCountGroup"].forEach(groupId => {
+      ["boardSizeGroup", "roundsCountGroup", "difficultyModeGroup"].forEach(groupId => {
         const group = document.getElementById(groupId);
         if (group) {
           group.querySelectorAll(".seg-btn").forEach(btn => {
@@ -5016,6 +5043,7 @@
       const blueRolePill = document.getElementById("blueOnlineRolePill");
       const boardRolePill = document.getElementById("boardSizeRolePill");
       const roundsRolePill = document.getElementById("roundsRolePill");
+      const diffRolePill = document.getElementById("difficultyRolePill");
       if (redRolePill) {
         redRolePill.classList.toggle("hidden", !isOnline);
         if (isOnline) redRolePill.textContent = isHost ? "إعداداتك (المضيف)" : "يتحكم به المضيف";
@@ -5031,6 +5059,10 @@
       if (roundsRolePill) {
         roundsRolePill.classList.toggle("hidden", !isOnline);
         if (isOnline) roundsRolePill.textContent = "يتحكم به المضيف";
+      }
+      if (diffRolePill) {
+        diffRolePill.classList.toggle("hidden", !isOnline);
+        if (isOnline) diffRolePill.textContent = "يتحكم به المضيف";
       }
     }
 
@@ -5207,8 +5239,8 @@
         const group = document.getElementById(groupId);
         group.querySelectorAll(".seg-btn").forEach(btn => {
           btn.addEventListener("click", () => {
-            if ((groupId === "boardSizeGroup" || groupId === "roundsCountGroup") && state.online.active && !state.online.isHost) {
-              showToast("يتحكم المضيف في حجم اللوحة وعدد الجولات");
+            if ((groupId === "boardSizeGroup" || groupId === "roundsCountGroup" || groupId === "difficultyModeGroup") && state.online.active && !state.online.isHost) {
+              showToast("يتحكم المضيف في حجم اللوحة وعدد الجولات ومستوى الصعوبة");
               return;
             }
             group.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("active"));
@@ -5224,6 +5256,10 @@
       });
       bindSegmented("roundsCountGroup", val => {
         state.config.totalRounds = Math.min(5, Math.max(1, Number(val) || 1));
+        syncOnlineSettingsFromUI();
+      });
+      bindSegmented("difficultyModeGroup", val => {
+        state.config.difficultyMode = ["1", "2", "3", "progressive"].includes(val) ? val : "progressive";
         syncOnlineSettingsFromUI();
       });
       bindSegmented("generalSoundGroup", val => { setMuted(val === "off"); });
@@ -5859,6 +5895,9 @@
         if (room.redTone && BUZZER_TONES[room.redTone]) state.config.redTone = room.redTone;
         if (room.blueTone && BUZZER_TONES[room.blueTone]) state.config.blueTone = room.blueTone;
         if (room.boardSize) state.config.boardSize = Number(room.boardSize) || 5;
+        if (room.difficultyMode && ["1", "2", "3", "progressive"].includes(String(room.difficultyMode))) {
+          state.config.difficultyMode = String(room.difficultyMode);
+        }
         if (room.totalRounds) state.config.totalRounds = Math.min(5, Math.max(1, Number(room.totalRounds) || 1));
         if (room.redName) state.config.redName = room.redName;
         if (room.blueName) state.config.blueName = room.blueName;
@@ -5873,6 +5912,7 @@
         }
         syncSegmentedValue("boardSizeGroup", state.config.boardSize);
         syncSegmentedValue("roundsCountGroup", state.config.totalRounds);
+        syncSegmentedValue("difficultyModeGroup", state.config.difficultyMode || "progressive");
         applyTeamColorVars();
         renderColorPickers();
         renderTonePickers();
@@ -6161,6 +6201,7 @@
       hideAllScreens();
       document.getElementById("setupScreen").classList.remove("hidden");
       state.phase = "setup";
+      syncSegmentedValue("difficultyModeGroup", state.config.difficultyMode || "progressive");
       if (fromPlayingOnline && state.online.active && state.online.status === "playing") {
         state.online.hostReady = false;
         state.online.guestReady = false;
@@ -6317,7 +6358,8 @@
             state.config.redTone,
             state.config.blueTone,
             Number(state.config.boardSize) || 5,
-            Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1))
+            Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1)),
+            ["1", "2", "3", "progressive"].includes(String(state.config.difficultyMode)) ? String(state.config.difficultyMode) : "progressive"
           );
         } else {
           showToast("إنشاء الغرف متاح داخل تطبيق أندرويد");

@@ -103,7 +103,8 @@ service cloud.firestore {
              data.redRoundWins in [0, 1, 2, 3, 4, 5] &&
              data.blueRoundWins in [0, 1, 2, 3, 4, 5] &&
              data.hostReady is bool &&
-             data.guestReady is bool;
+             data.guestReady is bool &&
+             (!('difficultyMode' in data) || data.difficultyMode in ['1', '2', '3', 'progressive']);
     }
 
     function isValidRoleRoomUpdate(data, prev) {
@@ -111,7 +112,8 @@ service cloud.firestore {
                request.auth.uid == prev.hostUid
                  ? (data.blueName == prev.blueName && data.blueColor == prev.blueColor && data.blueTone == prev.blueTone)
                  : (data.redName == prev.redName && data.redColor == prev.redColor && data.redTone == prev.redTone &&
-                    data.boardSize == prev.boardSize && data.totalRounds == prev.totalRounds)
+                    data.boardSize == prev.boardSize && data.totalRounds == prev.totalRounds &&
+                    data.get('difficultyMode', 'progressive') == prev.get('difficultyMode', 'progressive'))
              ) &&
              (
                data.status == prev.status ||
@@ -256,7 +258,7 @@ service cloud.firestore {
                        ]) &&
                        incoming().keys().hasOnly([
                          'roomCode', 'hostUid', 'hostName', 'guestUid', 'guestName', 'memberUids', 'status', 'hostReady', 'guestReady',
-                         'redName', 'blueName', 'redColor', 'blueColor', 'redTone', 'blueTone', 'boardSize',
+                         'redName', 'blueName', 'redColor', 'blueColor', 'redTone', 'blueTone', 'boardSize', 'difficultyMode',
                          'totalRounds', 'currentRound', 'redRoundWins', 'blueRoundWins',
                          'gamePhase', 'turn', 'boardLetters', 'boardOwners', 'selectedR', 'selectedC',
                          'questionId', 'questionLetter', 'questionType', 'questionText', 'questionAnswer',
@@ -299,7 +301,7 @@ service cloud.firestore {
                        isValidRoomSettings(incoming()) &&
                        isValidRoomGameUpdate(incoming()) &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
-                         'status', 'hostReady', 'guestReady', 'redName', 'blueName', 'redColor', 'blueColor', 'redTone', 'blueTone', 'boardSize',
+                         'status', 'hostReady', 'guestReady', 'redName', 'blueName', 'redColor', 'blueColor', 'redTone', 'blueTone', 'boardSize', 'difficultyMode',
                          'totalRounds', 'currentRound', 'redRoundWins', 'blueRoundWins',
                          'gamePhase', 'turn', 'boardLetters', 'boardOwners', 'selectedR', 'selectedC',
                          'questionId', 'questionLetter', 'questionType', 'questionText', 'questionAnswer',
