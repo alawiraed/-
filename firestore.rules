@@ -85,8 +85,8 @@ service cloud.firestore {
     function isValidRoomSettings(data) {
       return data.redName is string && data.redName.size() >= 1 && data.redName.size() <= 60 &&
              data.blueName is string && data.blueName.size() >= 1 && data.blueName.size() <= 60 &&
-             data.redColor in ['red', 'blue', 'green', 'orange', 'purple', 'pink', 'teal', 'gold'] &&
-             data.blueColor in ['red', 'blue', 'green', 'orange', 'purple', 'pink', 'teal', 'gold'] &&
+             data.redColor in ['red', 'blue', 'green', 'orange', 'purple', 'lilac', 'pink', 'teal', 'gold'] &&
+             data.blueColor in ['red', 'blue', 'green', 'orange', 'purple', 'lilac', 'pink', 'teal', 'gold'] &&
              data.redTone in ['deep_horn', 'classic_low', 'warm_mid', 'chime_dual', 'arcade_sharp', 'crystal_bell'] &&
              data.blueTone in ['deep_horn', 'classic_low', 'warm_mid', 'chime_dual', 'arcade_sharp', 'crystal_bell'] &&
              data.boardSize is int && data.boardSize >= 3 && data.boardSize <= 9 &&

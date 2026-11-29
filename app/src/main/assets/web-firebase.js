@@ -12,7 +12,7 @@
   const DATABASE_ID = "ai-studio-android-47db4346-63d0-4a86-8473-e79459844bfe";
   const SDK_VER = "10.14.1";
 
-  const VALID_COLORS = new Set(["red", "blue", "green", "orange", "purple", "pink", "teal", "gold"]);
+  const VALID_COLORS = new Set(["red", "blue", "green", "orange", "purple", "lilac", "pink", "teal", "gold"]);
   const VALID_TONES = new Set(["deep_horn", "classic_low", "warm_mid", "chime_dual", "arcade_sharp", "crystal_bell"]);
   const VALID_STATUSES = new Set(["waiting", "ready", "playing", "finished"]);
   const VALID_PHASES = new Set(["pick_cell", "question", "buzz_open", "answering", "resolved", "win"]);
@@ -136,8 +136,8 @@
       status: (onlineRoom && onlineRoom.status) || "",
       redName: (onlineRoom && onlineRoom.redName) || "",
       blueName: (onlineRoom && onlineRoom.blueName) || "",
-      redColor: (onlineRoom && onlineRoom.redColor) || "red",
-      blueColor: (onlineRoom && onlineRoom.blueColor) || "blue",
+      redColor: (onlineRoom && onlineRoom.redColor) || "purple",
+      blueColor: (onlineRoom && onlineRoom.blueColor) || "lilac",
       redTone: (onlineRoom && onlineRoom.redTone) || "classic_low",
       blueTone: (onlineRoom && onlineRoom.blueTone) || "crystal_bell",
       boardSize: (onlineRoom && Number(onlineRoom.boardSize)) || 5,
@@ -623,8 +623,8 @@
           status: "waiting",
           redName: hostName,
           blueName: "بانتظار اللاعب الثاني",
-          redColor: VALID_COLORS.has(redColor) ? redColor : "red",
-          blueColor: VALID_COLORS.has(blueColor) ? blueColor : "blue",
+          redColor: VALID_COLORS.has(redColor) ? redColor : "purple",
+          blueColor: VALID_COLORS.has(blueColor) ? blueColor : "lilac",
           redTone: VALID_TONES.has(redTone) ? redTone : "classic_low",
           blueTone: VALID_TONES.has(blueTone) ? blueTone : "crystal_bell",
           boardSize: Math.min(9, Math.max(3, Number(boardSize) || 5)),

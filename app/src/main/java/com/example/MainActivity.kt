@@ -96,11 +96,11 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    applySystemBarTheme(isDark = true)
+    applySystemBarTheme(isDark = false)
     parseRoomInviteFromIntent(intent)
 
     setContent {
-      var isDarkTheme by remember { mutableStateOf(true) }
+      var isDarkTheme by remember { mutableStateOf(false) }
       MyApplicationTheme(darkTheme = isDarkTheme, dynamicColor = false) {
         LetterHiveScreen(
           isDarkTheme = isDarkTheme,
@@ -266,8 +266,8 @@ private fun buildRoomStateJson(
       put("status", room?.status ?: "")
       put("redName", room?.redName ?: "")
       put("blueName", room?.blueName ?: "")
-      put("redColor", room?.redColor ?: "red")
-      put("blueColor", room?.blueColor ?: "blue")
+      put("redColor", room?.redColor ?: "purple")
+      put("blueColor", room?.blueColor ?: "lilac")
       put("redTone", room?.redTone ?: "classic_low")
       put("blueTone", room?.blueTone ?: "crystal_bell")
       put("boardSize", room?.boardSize ?: 5)
@@ -489,8 +489,8 @@ fun LetterHiveScreen(
     }
   }
 
-  val containerBgColor = if (isDarkTheme) Color(0xFF18122B) else Color(0xFFF9F8FC)
-  val webViewBgInt = android.graphics.Color.parseColor(if (isDarkTheme) "#18122B" else "#F9F8FC")
+  val containerBgColor = if (isDarkTheme) Color(0xFF1B0E36) else Color(0xFFF5F0FC)
+  val webViewBgInt = android.graphics.Color.parseColor(if (isDarkTheme) "#1B0E36" else "#F5F0FC")
 
   val containerModifier =
     if (isImmersive) {

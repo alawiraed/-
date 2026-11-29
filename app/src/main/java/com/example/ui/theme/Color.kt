@@ -2,11 +2,15 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val CalmPurpleDarkBg = Color(0xFF18122B)
-val CalmPurpleSurface = Color(0xFF221A3C)
-val CalmPurpleAccent = Color(0xFFA78BFA)
+val PrimaryPurple = Color(0xFF5B2A9E)
+val DarkPurpleHeading = Color(0xFF2E1259)
+val LightLavenderBg = Color(0xFFF5F0FC)
+val LavenderBorder = Color(0xFFE2D6F4)
+val LilacTeamTwo = Color(0xFFCDB8EC)
+val PureWhiteSurface = Color(0xFFFFFFFF)
+val PrimaryTextLight = Color(0xFF2A1B45)
+val SecondaryTextLight = Color(0xFF6B5A86)
 
-val ElegantWhiteLightBg = Color(0xFFF9F8FC)
-val ElegantWhiteSurface = Color(0xFFFFFFFF)
-val RefinedPurplePrimary = Color(0xFF7C3AED)
-
+val DarkPurpleBg = Color(0xFF1B0E36)
+val DarkPurpleCard = Color(0xFF2A1650)
+val DarkTextLight = Color(0xFFF5F0FC)

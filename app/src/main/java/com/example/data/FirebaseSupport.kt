@@ -375,10 +375,10 @@ data class OnlineRoom(
   val guestName: String? = null,
   val memberUids: List<String> = emptyList(),
   val status: String = "waiting",
-  val redName: String = "الفريق الأحمر",
-  val blueName: String = "الفريق الأزرق",
-  val redColor: String = "red",
-  val blueColor: String = "blue",
+  val redName: String = "الفريق الأول",
+  val blueName: String = "الفريق الثاني",
+  val redColor: String = "purple",
+  val blueColor: String = "lilac",
   val redTone: String = "classic_low",
   val blueTone: String = "crystal_bell",
   val boardSize: Int = 5,
@@ -436,7 +436,7 @@ class OnlineRoomRepository(
   companion object {
     private val ROOM_CODE_REGEX = Regex("^[A-Z0-9]{6}$")
     private const val CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    private val VALID_COLORS = setOf("red", "blue", "green", "orange", "purple", "pink", "teal", "gold")
+    private val VALID_COLORS = setOf("red", "blue", "green", "orange", "purple", "lilac", "pink", "teal", "gold")
     private val VALID_TONES = setOf("deep_horn", "classic_low", "warm_mid", "chime_dual", "arcade_sharp", "crystal_bell")
     private val VALID_STATUSES = setOf("waiting", "ready", "playing", "finished")
     private val VALID_PHASES = setOf("pick_cell", "question", "buzz_open", "answering", "resolved", "win")
@@ -528,8 +528,8 @@ class OnlineRoomRepository(
       val docRef = db.collection("rooms").document(roomCode)
       lastPath = docRef.path
 
-      val safeRedColor = if (redColor in VALID_COLORS) redColor else "red"
-      val safeBlueColor = if (blueColor in VALID_COLORS) blueColor else "blue"
+      val safeRedColor = if (redColor in VALID_COLORS) redColor else "purple"
+      val safeBlueColor = if (blueColor in VALID_COLORS) blueColor else "lilac"
       val safeRedTone = if (redTone in VALID_TONES) redTone else "classic_low"
       val safeBlueTone = if (blueTone in VALID_TONES) blueTone else "crystal_bell"
       val safeBoardSize = boardSize.coerceIn(3, 9)
