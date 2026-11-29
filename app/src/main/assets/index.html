@@ -423,41 +423,58 @@
     }
 
     .home-stats-strip {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-    }
-    @media (max-width: 440px) {
-      .home-stats-strip {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .home-stat-chip {
       background: var(--bg-subtle);
       border: 1px solid var(--border-subtle);
       border-radius: 12px;
-      padding: 10px 8px;
+      padding: 12px 6px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-items: center;
+    }
+
+    .home-stat-chip {
+      padding: 2px 8px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 3px;
+      justify-content: center;
+      gap: 4px;
       text-align: center;
+    }
+    .home-stat-chip:not(:last-child) {
+      border-inline-end: 1px solid var(--border-subtle);
     }
 
     .home-stat-label {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 5px;
       font-size: 0.78rem;
       font-weight: 700;
       color: var(--text-secondary);
+      white-space: nowrap;
     }
 
     .home-stat-value {
       font-size: 1.05rem;
       font-weight: 800;
       color: var(--text-heading);
+    }
+    @media (max-width: 440px) {
+      .home-stats-strip {
+        padding: 10px 4px;
+      }
+      .home-stat-chip {
+        padding: 2px 4px;
+      }
+      .home-stat-label {
+        font-size: 0.7rem;
+        gap: 3px;
+      }
+      .home-stat-value {
+        font-size: 0.96rem;
+      }
     }
 
     .home-actions {
@@ -2037,10 +2054,6 @@
       <div class="setup-footer">
         <div class="bank-status-pill" id="generalBankStatus">بنك الأسئلة جاهز</div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn" id="btnCustomQOpenGeneral">
-            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            <span>الأسئلة المخصصة</span>
-          </button>
           <button type="button" class="btn btn-primary" id="btnSaveGeneralDone">
             <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
             <span>تم</span>
@@ -2218,10 +2231,6 @@
           <button class="btn btn-sm" id="btnFullscreenSetup" type="button">
             <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
             <span>ملء الشاشة</span>
-          </button>
-          <button class="btn btn-sm" id="btnCustomQOpen" type="button">
-            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            <span>أسئلة مخصصة</span>
           </button>
         </div>
       </div>
@@ -2591,45 +2600,6 @@
     </div>
   </div>
 
-  <!-- ================= نافذة الأسئلة المخصصة ================= -->
-  <div id="customQModal" class="modal-backdrop hidden">
-    <div class="modal-card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <h3 style="margin:0;">إضافة وإدارة الأسئلة المخصصة</h3>
-        <button type="button" class="btn btn-sm" id="btnCloseCustomQ" aria-label="إغلاق">
-          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-      <div class="field-group" style="margin-bottom:10px;">
-        <label for="cqLetter">الحرف</label>
-        <select id="cqLetter" class="select-input"></select>
-      </div>
-      <div class="field-group" style="margin-bottom:10px;">
-        <label for="cqQuestion">السؤال</label>
-        <input id="cqQuestion" class="text-input" type="text" placeholder="اكتب نص السؤال..." />
-      </div>
-      <div class="field-group" style="margin-bottom:10px;">
-        <label for="cqAnswer">الجواب (يبدأ بالحرف المختار بعد تجاهل ال)</label>
-        <input id="cqAnswer" class="text-input" type="text" placeholder="اكتب الإجابة..." />
-      </div>
-      <div class="field-group" style="margin-bottom:12px;">
-        <label for="cqAlt">إجابات بديلة (افصل بينها بفاصلة)</label>
-        <input id="cqAlt" class="text-input" type="text" placeholder="اختياري..." />
-      </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
-        <button type="button" class="btn btn-success" id="btnSaveCustomQ">حفظ في الجلسة</button>
-        <div style="display:flex; gap:8px;">
-          <button type="button" class="btn btn-sm" id="btnExportCustomQ">تصدير JSON</button>
-          <label class="btn btn-sm" style="margin:0; cursor:pointer;">
-            استيراد JSON
-            <input type="file" id="importCustomInput" accept=".json,application/json" style="display:none;" />
-          </label>
-        </div>
-      </div>
-      <p id="customQCountInfo" style="color:var(--text-secondary); font-size:0.86rem; margin-top:10px;"></p>
-    </div>
-  </div>
-
   <!-- ================= نافذة سياسة الخصوصية ================= -->
   <div id="privacyModal" class="modal-backdrop hidden">
     <div class="modal-card">
@@ -2694,7 +2664,7 @@
       {id:"s003",letter:"أ",category:"جغرافيا ودول وعواصم",difficulty:1,type:"مباشر",question:"ما اسم القارة الكبرى التي تضم الصين واليابان والسعودية؟",answer:"آسيا",alt:[]},
       {id:"s004",letter:"أ",category:"رياضة وكرة قدم",difficulty:1,type:"مباشر",question:"ما اسم البطولة الرياضية العالمية التي تُقام كل أربع سنوات وتجمع دول العالم في ألعاب القوى والسباحة وغيرها؟",answer:"الأولمبياد",alt:["أولمبياد"]},
       {id:"s005",letter:"ب",category:"جغرافيا ودول وعواصم",difficulty:1,type:"مباشر",question:"ما عاصمة العراق؟",answer:"بغداد",alt:[]},
-      {id:"s006",letter:"ب",category:"طعام ومطابخ",difficulty:1,type:"مباشر",question:"ما اسم الخضار الشجيري البرتقالي الذي يُحضَّر منه عصير شتوي ويُؤكل طازجاً؟",answer:"برتقال",alt:["البرتقال"]},
+      {id:"s006",letter:"ب",category:"طعام ومطابخ",difficulty:1,type:"مباشر",question:"ما اسم الفاكهة الحمضية البرتقالية الغنية بفيتامين ج ويُعصر منها عصير شهير؟",answer:"برتقال",alt:["البرتقال"]},
       {id:"s007",letter:"ت",category:"جغرافيا ودول وعواصم",difficulty:1,type:"مباشر",question:"ما عاصمة الجمهورية التونسية؟",answer:"تونس",alt:[]},
       {id:"s008",letter:"ت",category:"تقنية وإنترنت",difficulty:1,type:"ما المقصود",question:"ما اسم العملية التي تُنقل بها ملفات من خادم إلى جهازك؟",answer:"تنزيل",alt:["تحميل"]},
       {id:"s009",letter:"ث",category:"حيوانات ونباتات",difficulty:1,type:"من أنا؟",question:"من أنا؟ حيوان بري ماكر ذو ذيل كثيف يشتهر بالذكاء في الحكايات.",answer:"ثعلب",alt:["الثعلب"]},
@@ -2765,7 +2735,7 @@
       {id:"s074",letter:"ط",category:"اختراعات واكتشافات",difficulty:1,type:"مباشر",question:"ما وسيلة النقل الجوي التي ابتكرها الأخوان رايت؟",answer:"طائرة",alt:["الطائرة"]},
       {id:"s075",letter:"ظ",category:"جغرافيا ودول وعواصم",difficulty:2,type:"مباشر",question:"ما اسم المحافظة الساحلية في جنوب سلطنة عُمان وعاصمتها صلالة؟",answer:"ظفار",alt:[]},
       {id:"s076",letter:"ع",category:"طعام ومطابخ",difficulty:1,type:"مباشر",question:"ما الغذاء الحلو الطبيعي الذي ينتجه النحل؟",answer:"عسل",alt:["العسل"]},
-      {id:"s077",letter:"غ",category:"جغرافيا ودول وعواصم",difficulty:2,type:"مباشر",question:"ما اسم المنطقة البيئية الكثيفة بالأشجار والأمطار في حوض الأمازون؟",answer:"غابة",alt:["الغابة"]},
+      {id:"s077",letter:"غ",category:"حيوانات ونباتات",difficulty:1,type:"مباشر",question:"ما النظام البيئي الكثيف بالأشجار الكثيرة والأمطار الغزيرة؟",answer:"غابة",alt:["الغابة"]},
       {id:"s078",letter:"ف",category:"فضاء وفلك",difficulty:1,type:"ما المقصود",question:"ما العلم الذي يدرس النجوم والكواكب والمجرات؟",answer:"فلك",alt:["الفلك"]},
       {id:"s079",letter:"ق",category:"طعام ومطابخ",difficulty:1,type:"مباشر",question:"ما المشروب الداكن المنبه الذي يُحضَّر من حبوب البن المحمصة؟",answer:"قهوة",alt:["القهوة"]},
       {id:"s080",letter:"ك",category:"اختراعات واكتشافات",difficulty:1,type:"مباشر",question:"ما الطاقة التي تضيء المصابيح وتُشغّل الأجهزة المنزلية؟",answer:"كهرباء",alt:["الكهرباء"]},
@@ -3077,29 +3047,29 @@
       return copy;
     }
 
-    /* ================= دمج الأسئلة من window.QBANK والأسئلة التجريبية ================= */
+    /* ================= دمج الأسئلة من window.QBANK ================= */
     function buildUnifiedBank() {
       const merged = [];
       const seenIds = new Set();
-      const sources = []
-        .concat(Array.isArray(window.QBANK) ? window.QBANK : [])
-        .concat(state.customQuestions)
-        .concat(Array.isArray(window.BUILT_IN_SAMPLE_100) ? window.BUILT_IN_SAMPLE_100 : []);
+      const primary = Array.isArray(window.QBANK) && window.QBANK.length > 0
+        ? window.QBANK
+        : (Array.isArray(window.BUILT_IN_SAMPLE_100) ? window.BUILT_IN_SAMPLE_100 : []);
 
-      for (const q of sources) {
+      for (const q of primary) {
         if (!q || !q.id || !q.letter || !q.question || !q.answer) continue;
         if (seenIds.has(q.id)) continue;
         seenIds.add(q.id);
         merged.push(q);
       }
       state.allQuestions = merged;
-      const bankSummary = `بنك الأسئلة جاهز: ${merged.length.toLocaleString("ar-EG")} سؤالاً متاحاً بدون إنترنت`;
-      document.getElementById("bankStatusText").textContent = bankSummary;
+      const bankSummary = "بنك الأسئلة جاهز ومتاح بدون إنترنت";
+      const bankStatusEl = document.getElementById("bankStatusText");
+      if (bankStatusEl) bankStatusEl.textContent = bankSummary;
       const genBank = document.getElementById("generalBankStatus");
       if (genBank) genBank.textContent = bankSummary;
       const homeBadge = document.getElementById("homeBankBadge");
       if (homeBadge) {
-        homeBadge.textContent = `${merged.length.toLocaleString("ar-EG")} سؤالاً جاهزاً`;
+        homeBadge.textContent = "بنك الأسئلة جاهز";
       }
     }
 
@@ -5257,14 +5227,6 @@
         state.bindingTarget = "blue";
         showToast("اضغط أي مفتاح على الكيبورد لتعيينه للفريق الثاني");
       });
-
-      // ملء خيارات نافذة الأسئلة المخصصة
-      const cqL = document.getElementById("cqLetter");
-      LETTERS.forEach(l => {
-        const o = document.createElement("option");
-        o.value = l; o.textContent = l;
-        cqL.appendChild(o);
-      });
     }
 
     function syncSegmentedValue(groupId, value) {
@@ -6530,100 +6492,6 @@
         document.getElementById("confettiCanvas").style.display = "none";
       });
 
-      // الأسئلة المخصصة
-      const cqModal = document.getElementById("customQModal");
-      const openCustomQModal = () => {
-        document.getElementById("customQCountInfo").textContent =
-          `الأسئلة المخصصة المضافة في هذه الجلسة: ${state.customQuestions.length}`;
-        cqModal.classList.remove("hidden");
-      };
-      document.getElementById("btnCustomQOpen").addEventListener("click", openCustomQModal);
-      document.getElementById("btnCustomQOpenGeneral").addEventListener("click", openCustomQModal);
-      document.getElementById("btnCloseCustomQ").addEventListener("click", () => cqModal.classList.add("hidden"));
-
-      document.getElementById("btnSaveCustomQ").addEventListener("click", () => {
-        const letter = document.getElementById("cqLetter").value;
-        const category = "ثقافة عامة ومنوعات";
-        const question = document.getElementById("cqQuestion").value.trim();
-        const answer = document.getElementById("cqAnswer").value.trim();
-        const altRaw = document.getElementById("cqAlt").value.trim();
-        if (!question || !answer) {
-          showToast("يرجى كتابة السؤال والإجابة");
-          return;
-        }
-        if (extractFirstLetter(answer) !== letter) {
-          showToast(`تنبيه: أول حرف في الإجابة لا يطابق حرف (${letter})`);
-          return;
-        }
-        const alt = altRaw ? altRaw.split(/[,،]/).map(s => s.trim()).filter(Boolean) : [];
-        state.customQuestions.push({
-          id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          letter, category, difficulty: 2, type: "مباشر", question, answer, alt
-        });
-        buildUnifiedBank();
-        document.getElementById("cqQuestion").value = "";
-        document.getElementById("cqAnswer").value = "";
-        document.getElementById("cqAlt").value = "";
-        document.getElementById("customQCountInfo").textContent =
-          `الأسئلة المخصصة المضافة في هذه الجلسة: ${state.customQuestions.length}`;
-        showToast("تمت إضافة السؤال المخصص بنجاح!");
-      });
-
-      document.getElementById("btnExportCustomQ").addEventListener("click", () => {
-        if (state.customQuestions.length === 0) {
-          showToast("لا توجد أسئلة مخصصة لتصديرها");
-          return;
-        }
-        const json = JSON.stringify(state.customQuestions, null, 2);
-        if (window.AndroidBridge && typeof window.AndroidBridge.exportJson === "function") {
-          window.AndroidBridge.exportJson("custom-questions.json", json);
-        } else {
-          const blob = new Blob([json], { type: "application/json" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = "custom-questions.json";
-          a.click();
-          URL.revokeObjectURL(url);
-        }
-      });
-
-      document.getElementById("importCustomInput").addEventListener("change", (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          try {
-            const arr = JSON.parse(String(reader.result));
-            if (!Array.isArray(arr)) throw new Error("صيغة غير صالحة");
-            let added = 0;
-            for (const item of arr) {
-              if (item && item.letter && item.question && item.answer) {
-                state.customQuestions.push({
-                  id: item.id || `imp_${Date.now()}_${added}`,
-                  letter: item.letter,
-                  category: CATEGORIES.includes(item.category) ? item.category : "ثقافة عامة ومنوعات",
-                  difficulty: Number(item.difficulty) || 2,
-                  type: item.type || "مباشر",
-                  question: String(item.question),
-                  answer: String(item.answer),
-                  alt: Array.isArray(item.alt) ? item.alt : []
-                });
-                added++;
-              }
-            }
-            buildUnifiedBank();
-            document.getElementById("customQCountInfo").textContent =
-              `الأسئلة المخصصة المضافة في هذه الجلسة: ${state.customQuestions.length}`;
-            showToast(`تم استيراد ${added} سؤالاً`);
-          } catch (err) {
-            showToast("تعذّر قراءة ملف JSON");
-          }
-        };
-        reader.readAsText(file);
-        e.target.value = "";
-      });
-
       // نافذة سياسة الخصوصية وحذف الحساب
       const privacyModal = document.getElementById("privacyModal");
       const openPrivacyModal = () => {
@@ -6665,10 +6533,6 @@
         }
         if (!document.getElementById("privacyModal").classList.contains("hidden")) {
           document.getElementById("privacyModal").classList.add("hidden");
-          return "handled";
-        }
-        if (!document.getElementById("customQModal").classList.contains("hidden")) {
-          document.getElementById("customQModal").classList.add("hidden");
           return "handled";
         }
         if (!document.getElementById("winModal").classList.contains("hidden")) {

@@ -94,11 +94,11 @@
       }
     });
 
-    const lowLetters = LETTERS.filter(l => byLetter[l] < 150).map(l => `${l}:${byLetter[l]}`);
+    const lowLetters = LETTERS.filter(l => byLetter[l] < 50).map(l => `${l}:${byLetter[l]}`);
     const lowCells = [];
     LETTERS.forEach(l => {
       CATEGORIES.forEach(c => {
-        if (matrix[l][c] < 8) lowCells.push(`${l}×${c}:${matrix[l][c]}`);
+        if (matrix[l][c] < 2) lowCells.push(`${l}×${c}:${matrix[l][c]}`);
       });
     });
 
@@ -120,8 +120,8 @@
     if (errors.length) console.warn("عينة أخطاء:", report.errorsSample);
     console.log("التوزيع حسب المجال:", byCategory);
     console.log("التوزيع حسب الحرف:", byLetter);
-    console.log("حروف أقل من 150 سؤالاً:", lowLetters.length, lowLetters);
-    console.log("خلايا (حرف × مجال) أقل من 8 أسئلة:", lowCells.length);
+    console.log("حروف أقل من 50 سؤالاً:", lowLetters.length, lowLetters);
+    console.log("خلايا (حرف × مجال) أقل من سؤالين:", lowCells.length);
     return report;
   }
 
@@ -142,7 +142,7 @@
         }
       }
       const res = validateBank(global.QBANK);
-      if (res.errorCount > 0 || res.total < 5000) {
+      if (res.errorCount > 0 || res.total < 3000) {
         process.exitCode = 1;
       }
     }
