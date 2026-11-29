@@ -375,6 +375,8 @@ data class OnlineRoom(
   val guestName: String? = null,
   val memberUids: List<String> = emptyList(),
   val status: String = "waiting",
+  val hostReady: Boolean = false,
+  val guestReady: Boolean = false,
   val redName: String = "الفريق الأول",
   val blueName: String = "الفريق الثاني",
   val redColor: String = "purple",
@@ -541,6 +543,8 @@ class OnlineRoomRepository(
         "hostName" to hostName,
         "memberUids" to listOf(uid),
         "status" to "waiting",
+        "hostReady" to false,
+        "guestReady" to false,
         "redName" to hostName,
         "blueName" to "بانتظار اللاعب الثاني",
         "redColor" to safeRedColor,
@@ -657,6 +661,8 @@ class OnlineRoomRepository(
       }
 
       str("status", 20)?.takeIf { it in VALID_STATUSES }?.let { payload["status"] = it }
+      if (json.has("hostReady")) payload["hostReady"] = json.getBoolean("hostReady")
+      if (json.has("guestReady")) payload["guestReady"] = json.getBoolean("guestReady")
       str("redName", 60)?.trim()?.takeIf { it.isNotEmpty() }?.let { payload["redName"] = it }
       str("blueName", 60)?.trim()?.takeIf { it.isNotEmpty() }?.let { payload["blueName"] = it }
       str("redColor", 20)?.takeIf { it in VALID_COLORS }?.let { payload["redColor"] = it }

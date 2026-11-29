@@ -877,6 +877,33 @@
       border-top: 1px solid var(--border-subtle);
     }
 
+    .setup-action-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .field-group.role-locked {
+      opacity: 0.72;
+    }
+    .text-input:disabled,
+    .seg-btn:disabled,
+    #setupScreen .color-swatch:disabled,
+    .tone-chip:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .room-player-chip.player-ready {
+      border-color: #15803D;
+      background: rgba(21, 128, 61, 0.08);
+    }
+    html[data-theme="dark"] .room-player-chip.player-ready {
+      border-color: #4ADE80;
+      background: rgba(74, 222, 128, 0.12);
+    }
+
     .bank-status-pill {
       font-size: 0.84rem;
       color: var(--text-secondary);
@@ -2240,10 +2267,13 @@
       </div>
 
       <div class="setup-grid">
-        <div class="field-group team-setup-card team-1">
+        <div class="field-group team-setup-card team-1" id="redTeamSetupCard">
           <div class="field-label-row">
             <label for="redTeamInput"><span class="team-dot" id="redTeamColorDot"></span> الفريق الأول</label>
-            <span class="field-dir-pill">▲ أعلى — أسفل</span>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span class="field-dir-pill hidden" id="redOnlineRolePill"></span>
+              <span class="field-dir-pill">▲ أعلى — أسفل</span>
+            </div>
           </div>
           <input id="redTeamInput" class="text-input" type="text" value="الفريق الأول" maxlength="22" />
           <div class="color-swatch-row" id="redColorPicker" aria-label="لون الفريق الأول"></div>
@@ -2261,10 +2291,13 @@
             <div class="tone-picker-row" id="redTonePicker" aria-label="نغمة جرس الفريق الأول"></div>
           </div>
         </div>
-        <div class="field-group team-setup-card team-2">
+        <div class="field-group team-setup-card team-2" id="blueTeamSetupCard">
           <div class="field-label-row">
             <label for="blueTeamInput"><span class="team-dot" id="blueTeamColorDot"></span> الفريق الثاني</label>
-            <span class="field-dir-pill">◆ يمين — يسار</span>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span class="field-dir-pill hidden" id="blueOnlineRolePill"></span>
+              <span class="field-dir-pill">◆ يمين — يسار</span>
+            </div>
           </div>
           <input id="blueTeamInput" class="text-input" type="text" value="الفريق الثاني" maxlength="22" />
           <div class="color-swatch-row" id="blueColorPicker" aria-label="لون الفريق الثاني"></div>
@@ -2282,11 +2315,14 @@
             <div class="tone-picker-row" id="blueTonePicker" aria-label="نغمة جرس الفريق الثاني"></div>
           </div>
         </div>
-        <div class="field-group">
-          <label>
-            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 20 7 20 17 12 22 4 17 4 7 12 2"/></svg>
-            حجم اللوحة السداسية
-          </label>
+        <div class="field-group" id="boardSizeCard">
+          <div class="field-label-row">
+            <label>
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 20 7 20 17 12 22 4 17 4 7 12 2"/></svg>
+              حجم اللوحة السداسية
+            </label>
+            <span class="field-dir-pill hidden" id="boardSizeRolePill"></span>
+          </div>
           <div class="segmented" id="boardSizeGroup">
             <button type="button" class="seg-btn" data-val="3">3×3</button>
             <button type="button" class="seg-btn" data-val="4">4×4</button>
@@ -2295,11 +2331,14 @@
             <button type="button" class="seg-btn" data-val="9">9×9</button>
           </div>
         </div>
-        <div class="field-group">
-          <label>
-            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-            عدد الجولات
-          </label>
+        <div class="field-group" id="roundsCountCard">
+          <div class="field-label-row">
+            <label>
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+              عدد الجولات
+            </label>
+            <span class="field-dir-pill hidden" id="roundsRolePill"></span>
+          </div>
           <div class="segmented" id="roundsCountGroup">
             <button type="button" class="seg-btn active" data-val="1">1</button>
             <button type="button" class="seg-btn" data-val="2">2</button>
@@ -2322,10 +2361,16 @@
 
       <div class="setup-footer">
         <div class="bank-status-pill" id="bankStatusText">جاري تحميل بنك الأسئلة...</div>
-        <button type="button" class="btn btn-primary" id="btnStartGame">
-          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-          <span>ابدأ المباراة</span>
-        </button>
+        <div class="setup-action-row">
+          <button type="button" class="btn btn-primary" id="btnStartGame">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            <span>ابدأ المباراة</span>
+          </button>
+          <button type="button" class="btn hidden" id="btnCancelReady">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <span>إلغاء الاستعداد</span>
+          </button>
+        </div>
       </div>
     </div>
   </section>
@@ -2921,6 +2966,8 @@
         hostName: "",
         guestName: "",
         status: "", // "waiting" | "ready" | "playing" | "finished"
+        hostReady: false,
+        guestReady: false,
         isLoading: false,
         error: "",
         pendingInvite: "",
@@ -3640,20 +3687,25 @@
       const def2 = (TEAM_COLORS[state.config.blueColor] || TEAM_COLORS.lilac).teamDefault;
       const redInput = document.getElementById("redTeamInput");
       const blueInput = document.getElementById("blueTeamInput");
-      const redName = (redInput ? redInput.value.trim() : state.config.redName) || def1;
-      const blueName = (blueInput ? blueInput.value.trim() : state.config.blueName) || def2;
-      state.config.redName = redName;
-      state.config.blueName = blueName;
-      syncOnlineRoomPayload({
-        redName,
-        blueName,
-        redColor: state.config.redColor,
-        blueColor: state.config.blueColor,
-        redTone: state.config.redTone,
-        blueTone: state.config.blueTone,
-        boardSize: Number(state.config.boardSize) || 5,
-        totalRounds: Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1))
-      });
+      if (state.online.isHost) {
+        const redName = (redInput ? redInput.value.trim() : state.config.redName) || def1;
+        state.config.redName = redName;
+        syncOnlineRoomPayload({
+          redName,
+          redColor: state.config.redColor,
+          redTone: state.config.redTone,
+          boardSize: Number(state.config.boardSize) || 5,
+          totalRounds: Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1))
+        });
+      } else {
+        const blueName = (blueInput ? blueInput.value.trim() : state.config.blueName) || def2;
+        state.config.blueName = blueName;
+        syncOnlineRoomPayload({
+          blueName,
+          blueColor: state.config.blueColor,
+          blueTone: state.config.blueTone
+        });
+      }
     }
 
     function startNewMatch(options = {}) {
@@ -3662,6 +3714,13 @@
         return;
       }
       const continueSeries = Boolean(options && options.continueSeries);
+      if (state.online.active && !continueSeries && state.online.status === "ready") {
+        const otherReady = state.online.isHost ? state.online.guestReady : state.online.hostReady;
+        if (!otherReady) {
+          showToast("يجب أن يضغط أحد اللاعبين «استعد للبدء» أولاً ليبدأ اللاعب المتبقي المباراة");
+          return;
+        }
+      }
       clearTimers();
       state.confettiActive = false;
       document.getElementById("confettiCanvas").style.display = "none";
@@ -3670,8 +3729,13 @@
 
       const def1 = (TEAM_COLORS[state.config.redColor] || TEAM_COLORS.purple).teamDefault;
       const def2 = (TEAM_COLORS[state.config.blueColor] || TEAM_COLORS.lilac).teamDefault;
-      state.config.redName = document.getElementById("redTeamInput").value.trim() || def1;
-      state.config.blueName = document.getElementById("blueTeamInput").value.trim() || def2;
+      if (!state.online.active) {
+        state.config.redName = document.getElementById("redTeamInput").value.trim() || def1;
+        state.config.blueName = document.getElementById("blueTeamInput").value.trim() || def2;
+      } else {
+        state.config.redName = state.config.redName || def1;
+        state.config.blueName = state.config.blueName || def2;
+      }
       state.config.totalRounds = Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1));
       state.config.selectedCategories = new Set(CATEGORIES);
       applyTeamColorVars();
@@ -3735,6 +3799,8 @@
         state.selectedCell = { r: firstR, c: firstC };
         state.currentQuestion = firstQ;
         state.phase = "question";
+        state.online.hostReady = false;
+        state.online.guestReady = false;
         state.online.lastQuestionId = firstQ.id;
         state.online.questionStartedAtMs = qStartMs;
         state.online.skipRequestStatus = "";
@@ -3742,14 +3808,8 @@
         startQuestionReveal(firstQ.question);
         syncOnlineRoomPayload({
           status: "playing",
-          redName: state.config.redName,
-          blueName: state.config.blueName,
-          redColor: state.config.redColor,
-          blueColor: state.config.blueColor,
-          redTone: state.config.redTone,
-          blueTone: state.config.blueTone,
-          boardSize: serialized.size,
-          totalRounds: state.config.totalRounds,
+          hostReady: false,
+          guestReady: false,
           currentRound: state.round.current,
           redRoundWins: state.round.redWins,
           blueRoundWins: state.round.blueWins,
@@ -4602,12 +4662,24 @@
           ? "اختر الحرف التالي"
           : "متابعة اللعب";
       }
-      const undoBtn = document.getElementById("btnUndo");
-      if (undoBtn) undoBtn.classList.toggle("hidden", state.online.active);
+      const isOnline = Boolean(state.online.active);
+      [
+        "btnShuffleBoard",
+        "btnFontMinus",
+        "btnFontPlus",
+        "btnUndo",
+        "btnPause",
+        "btnMuteGame",
+        "btnNewRound",
+        "btnBackSetup"
+      ].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.classList.toggle("hidden", isOnline);
+      });
       const qmBtn = document.getElementById("btnQuickMsgGame");
-      if (qmBtn) qmBtn.classList.toggle("hidden", !state.online.active);
+      if (qmBtn) qmBtn.classList.toggle("hidden", !isOnline);
       const qmDrawer = document.getElementById("gameQuickMsgDrawer");
-      if (qmDrawer && !state.online.active) qmDrawer.classList.add("hidden");
+      if (qmDrawer && !isOnline) qmDrawer.classList.add("hidden");
 
       updateTimerDOM();
       renderBoard();
@@ -4920,8 +4992,69 @@
       return !trimmed || Object.values(TEAM_COLORS).some(c => c.teamDefault === trimmed);
     }
 
+    function canEditOnlineSlot(slot) {
+      if (!state.online.active) return true;
+      return state.online.isHost ? slot === "red" : slot === "blue";
+    }
+
+    function updateSetupPermissionsUI() {
+      const isOnline = Boolean(state.online.active);
+      const isHost = Boolean(state.online.isHost);
+      const canEditRed = !isOnline || isHost;
+      const canEditBlue = !isOnline || !isHost;
+      const canEditHostGlobal = !isOnline || isHost;
+
+      const redInput = document.getElementById("redTeamInput");
+      const blueInput = document.getElementById("blueTeamInput");
+      if (redInput) redInput.disabled = !canEditRed;
+      if (blueInput) blueInput.disabled = !canEditBlue;
+
+      const redCard = document.getElementById("redTeamSetupCard");
+      const blueCard = document.getElementById("blueTeamSetupCard");
+      const boardCard = document.getElementById("boardSizeCard");
+      const roundsCard = document.getElementById("roundsCountCard");
+      if (redCard) redCard.classList.toggle("role-locked", !canEditRed);
+      if (blueCard) blueCard.classList.toggle("role-locked", !canEditBlue);
+      if (boardCard) boardCard.classList.toggle("role-locked", !canEditHostGlobal);
+      if (roundsCard) roundsCard.classList.toggle("role-locked", !canEditHostGlobal);
+
+      ["boardSizeGroup", "roundsCountGroup"].forEach(groupId => {
+        const group = document.getElementById(groupId);
+        if (group) {
+          group.querySelectorAll(".seg-btn").forEach(btn => {
+            btn.disabled = !canEditHostGlobal;
+          });
+        }
+      });
+
+      const redRolePill = document.getElementById("redOnlineRolePill");
+      const blueRolePill = document.getElementById("blueOnlineRolePill");
+      const boardRolePill = document.getElementById("boardSizeRolePill");
+      const roundsRolePill = document.getElementById("roundsRolePill");
+      if (redRolePill) {
+        redRolePill.classList.toggle("hidden", !isOnline);
+        if (isOnline) redRolePill.textContent = isHost ? "إعداداتك (المضيف)" : "يتحكم به المضيف";
+      }
+      if (blueRolePill) {
+        blueRolePill.classList.toggle("hidden", !isOnline);
+        if (isOnline) blueRolePill.textContent = !isHost ? "إعداداتك (الضيف)" : "يتحكم به الضيف";
+      }
+      if (boardRolePill) {
+        boardRolePill.classList.toggle("hidden", !isOnline);
+        if (isOnline) boardRolePill.textContent = "يتحكم به المضيف";
+      }
+      if (roundsRolePill) {
+        roundsRolePill.classList.toggle("hidden", !isOnline);
+        if (isOnline) roundsRolePill.textContent = "يتحكم به المضيف";
+      }
+    }
+
     function selectTeamColor(teamSlot, colorKey) {
       if (!TEAM_COLORS[colorKey]) return;
+      if (state.online.active && !canEditOnlineSlot(teamSlot)) {
+        showToast(state.online.isHost ? "يتحكم اللاعب الضيف بلون الفريق الثاني" : "يتحكم المضيف بلون الفريق الأول");
+        return;
+      }
       const otherSlot = teamSlot === "red" ? "blue" : "red";
       const thisColorProp = teamSlot === "red" ? "redColor" : "blueColor";
       const otherColorProp = otherSlot === "red" ? "redColor" : "blueColor";
@@ -4932,6 +5065,10 @@
       if (prevColor === colorKey) return;
 
       if (state.config[otherColorProp] === colorKey) {
+        if (state.online.active) {
+          showToast("هذا اللون مختار من اللاعب الآخر");
+          return;
+        }
         state.config[otherColorProp] = prevColor;
         if (otherInput && isDefaultTeamName(otherInput.value)) {
           otherInput.value = TEAM_COLORS[prevColor].teamDefault;
@@ -4957,6 +5094,7 @@
       ].forEach(({ slot, containerId, activeKey, otherKey }) => {
         const container = document.getElementById(containerId);
         if (!container) return;
+        const slotLocked = state.online.active && !canEditOnlineSlot(slot);
         container.innerHTML = "";
         keys.forEach(k => {
           const c = TEAM_COLORS[k];
@@ -4967,6 +5105,7 @@
           btn.className = "color-swatch" +
             (isActive ? " active" : "") +
             (isOther ? " other-team" : "");
+          btn.disabled = slotLocked || (state.online.active && isOther);
           if (isActive) {
             btn.style.background = c.tint;
             btn.style.borderColor = c.main;
@@ -4994,12 +5133,20 @@
 
     function selectTeamTone(teamSlot, toneKey) {
       if (!BUZZER_TONES[toneKey]) return;
+      if (state.online.active && !canEditOnlineSlot(teamSlot)) {
+        showToast(state.online.isHost ? "يتحكم اللاعب الضيف بنغمة الفريق الثاني" : "يتحكم المضيف بنغمة الفريق الأول");
+        return;
+      }
       const otherSlot = teamSlot === "red" ? "blue" : "red";
       const thisProp = teamSlot === "red" ? "redTone" : "blueTone";
       const otherProp = otherSlot === "red" ? "redTone" : "blueTone";
       const prevTone = state.config[thisProp];
       if (prevTone !== toneKey) {
         if (state.config[otherProp] === toneKey) {
+          if (state.online.active) {
+            showToast("هذه النغمة مختارة من اللاعب الآخر");
+            return;
+          }
           state.config[otherProp] = prevTone;
         }
         state.config[thisProp] = toneKey;
@@ -5021,6 +5168,7 @@
       ].forEach(({ slot, containerId, activeKey, otherKey, colorKey }) => {
         const container = document.getElementById(containerId);
         if (!container) return;
+        const slotLocked = state.online.active && !canEditOnlineSlot(slot);
         const c = TEAM_COLORS[colorKey] || TEAM_COLORS.purple;
         container.innerHTML = "";
         keys.forEach(k => {
@@ -5030,6 +5178,7 @@
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "tone-chip" + (isActive ? " active" : "") + (isOther ? " other-team" : "");
+          btn.disabled = slotLocked || (state.online.active && isOther);
           if (isActive) {
             btn.style.background = c.tint;
             btn.style.borderColor = c.main;
@@ -5073,6 +5222,10 @@
         const group = document.getElementById(groupId);
         group.querySelectorAll(".seg-btn").forEach(btn => {
           btn.addEventListener("click", () => {
+            if ((groupId === "boardSizeGroup" || groupId === "roundsCountGroup") && state.online.active && !state.online.isHost) {
+              showToast("يتحكم المضيف في حجم اللوحة وعدد الجولات");
+              return;
+            }
             group.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("active"));
             btn.classList.add("active");
             onSelect(btn.dataset.val);
@@ -5537,6 +5690,7 @@
       const banner = document.getElementById("onlineRoomBanner");
       const kbGroup = document.getElementById("setupKeyboardGroup");
       const startBtn = document.getElementById("btnStartGame");
+      const cancelBtn = document.getElementById("btnCancelReady");
       const active = Boolean(state.online.active);
       if (banner) banner.classList.toggle("hidden", !active);
       if (kbGroup) kbGroup.classList.toggle("hidden", active);
@@ -5545,6 +5699,8 @@
           startBtn.disabled = false;
           setButtonSpanLabel(startBtn, "ابدأ المباراة");
         }
+        if (cancelBtn) cancelBtn.classList.add("hidden");
+        updateSetupPermissionsUI();
         return;
       }
 
@@ -5554,28 +5710,124 @@
       const guestEl = document.getElementById("onlineGuestBadge");
       const hintEl = document.getElementById("onlineRoomHint");
 
+      const hostReady = Boolean(state.online.hostReady);
+      const guestReady = Boolean(state.online.guestReady);
+      const isReadyStatus = state.online.status === "ready";
+
       if (codeEl) codeEl.textContent = state.online.roomCode || "------";
       if (linkEl) linkEl.textContent = state.online.shareLink || "";
-      if (hostEl) hostEl.textContent = `▲ اللاعب الأول: ${state.online.hostName || "المضيف"}`;
+      if (hostEl) {
+        hostEl.classList.toggle("player-ready", isReadyStatus && hostReady);
+        hostEl.textContent = `▲ اللاعب الأول: ${state.online.hostName || "المضيف"}${isReadyStatus && hostReady ? " • مستعد" : ""}`;
+      }
       if (guestEl) {
         if (state.online.guestName) {
           guestEl.classList.remove("waiting");
-          guestEl.textContent = `◆ اللاعب الثاني: ${state.online.guestName}`;
+          guestEl.classList.toggle("player-ready", isReadyStatus && guestReady);
+          guestEl.textContent = `◆ اللاعب الثاني: ${state.online.guestName}${isReadyStatus && guestReady ? " • مستعد" : ""}`;
         } else {
           guestEl.classList.add("waiting");
+          guestEl.classList.remove("player-ready");
           guestEl.textContent = "بانتظار دخول اللاعب الثاني...";
         }
       }
-      const isReady = state.online.status === "ready" || state.online.status === "playing";
-      if (hintEl) {
-        hintEl.textContent = isReady
-          ? "انضم اللاعب الثاني! يمكنكما الآن تعديل الأسماء والألوان ونغمات الجرس وحجم اللوحة وعدد الجولات معاً كيفما تشاؤون، ثم بدء المباراة."
-          : "شارك الرمز أو الرابط مع اللاعب الثاني؛ فور دخوله يمكنكما معاً اختيار وتعديل جميع إعدادات المباراة.";
+
+      const myReady = state.online.isHost ? hostReady : guestReady;
+      const otherReady = state.online.isHost ? guestReady : hostReady;
+
+      if (state.online.status === "waiting") {
+        if (hintEl) {
+          hintEl.textContent = "شارك الرمز أو الرابط مع اللاعب الثاني؛ عند دخوله يمكن للضيف تعديل اسمه ولونه ونغمته، ويتحكم المضيف ببقية الإعدادات.";
+        }
+        if (startBtn) {
+          startBtn.disabled = true;
+          setButtonSpanLabel(startBtn, "بانتظار دخول اللاعب الثاني...");
+        }
+        if (cancelBtn) cancelBtn.classList.add("hidden");
+      } else if (!myReady && !otherReady) {
+        if (hintEl) {
+          hintEl.textContent = "اضغط «استعد للبدء» لتأكيد جاهزيتك، وسيتمكّن اللاعب المتبقي من بدء المباراة.";
+        }
+        if (startBtn) {
+          startBtn.disabled = false;
+          setButtonSpanLabel(startBtn, "استعد للبدء");
+        }
+        if (cancelBtn) cancelBtn.classList.add("hidden");
+      } else if (myReady && !otherReady) {
+        if (hintEl) {
+          hintEl.textContent = "أنت مستعد الآن! اللاعب المتبقي هو من سيضغط «ابدأ المباراة»، ويمكنك إلغاء الاستعداد إذا رغبت.";
+        }
+        if (startBtn) {
+          startBtn.disabled = true;
+          setButtonSpanLabel(startBtn, "أنت مستعد — بانتظار اللاعب الآخر");
+        }
+        if (cancelBtn) {
+          cancelBtn.classList.remove("hidden");
+          cancelBtn.disabled = false;
+        }
+      } else if (!myReady && otherReady) {
+        if (hintEl) {
+          hintEl.textContent = "اللاعب الآخر مستعد! بصفتك اللاعب المتبقي، اضغط «ابدأ المباراة» للانطلاق الآن.";
+        }
+        if (startBtn) {
+          startBtn.disabled = false;
+          setButtonSpanLabel(startBtn, "ابدأ المباراة");
+        }
+        if (cancelBtn) cancelBtn.classList.add("hidden");
+      } else {
+        if (hintEl) {
+          hintEl.textContent = "كلاكما مستعد الآن! يمكن للمضيف بدء المباراة أو إلغاء الاستعداد.";
+        }
+        if (startBtn) {
+          startBtn.disabled = !state.online.isHost;
+          setButtonSpanLabel(startBtn, state.online.isHost ? "ابدأ المباراة" : "كلاكما مستعد — بانتظار المضيف للبدء");
+        }
+        if (cancelBtn) {
+          cancelBtn.classList.remove("hidden");
+          cancelBtn.disabled = false;
+        }
       }
-      if (startBtn) {
-        startBtn.disabled = !isReady;
-        setButtonSpanLabel(startBtn, isReady ? "ابدأ المباراة معاً" : "بانتظار دخول اللاعب الثاني...");
+
+      updateSetupPermissionsUI();
+    }
+
+    function onStartGameClicked() {
+      if (!state.online.active) {
+        startNewMatch();
+        return;
       }
+      if (state.online.status === "waiting") {
+        showToast("بانتظار دخول اللاعب الثاني أولاً قبل البدء");
+        return;
+      }
+      if (state.online.status !== "ready") {
+        startNewMatch();
+        return;
+      }
+      const myReadyKey = state.online.isHost ? "hostReady" : "guestReady";
+      const myReady = state.online.isHost ? state.online.hostReady : state.online.guestReady;
+      const otherReady = state.online.isHost ? state.online.guestReady : state.online.hostReady;
+
+      if (!myReady && !otherReady) {
+        state.online[myReadyKey] = true;
+        syncOnlineRoomPayload({ [myReadyKey]: true });
+        renderOnlineRoomBanner();
+        showToast("تم تسجيل استعدادك — اللاعب المتبقي سيبدأ المباراة");
+      } else if ((!myReady && otherReady) || (myReady && otherReady && state.online.isHost)) {
+        startNewMatch();
+      } else {
+        showToast("أنت مستعد بالفعل — بانتظار اللاعب الآخر لبدء المباراة");
+      }
+    }
+
+    function cancelOnlineReady() {
+      if (!state.online.active || state.online.status !== "ready") return;
+      const myReadyKey = state.online.isHost ? "hostReady" : "guestReady";
+      if (!state.online[myReadyKey]) return;
+      state.online[myReadyKey] = false;
+      syncOnlineRoomPayload({ [myReadyKey]: false });
+      renderOnlineRoomBanner();
+      showToast("تم إلغاء الاستعداد");
     }
 
     function applyRemoteRoomState(room) {
@@ -5599,6 +5851,8 @@
         state.online.hostName = "";
         state.online.guestName = "";
         state.online.status = "";
+        state.online.hostReady = false;
+        state.online.guestReady = false;
         state.online.submittedAnswer = "";
         renderOnlineLobbyUI();
         renderOnlineRoomBanner();
@@ -5618,6 +5872,8 @@
       state.online.hostName = room.hostName || "";
       state.online.guestName = room.guestName || "";
       state.online.status = room.status || "waiting";
+      state.online.hostReady = Boolean(room.hostReady);
+      state.online.guestReady = Boolean(room.guestReady);
 
       state.online.applyingRemote = true;
       try {
@@ -5850,6 +6106,8 @@
         state.online.hostName = "";
         state.online.guestName = "";
         state.online.status = "";
+        state.online.hostReady = false;
+        state.online.guestReady = false;
         state.online.lastQuickMsgId = "";
         state.online.submittedAnswer = "";
         const ansInp = document.getElementById("onlineAnswerInput");
@@ -5926,17 +6184,21 @@
       hideAllScreens();
       document.getElementById("setupScreen").classList.remove("hidden");
       state.phase = "setup";
-      renderOnlineRoomBanner();
       if (fromPlayingOnline && state.online.active && state.online.status === "playing") {
+        state.online.hostReady = false;
+        state.online.guestReady = false;
         state.round = { current: 1, redWins: 0, blueWins: 0, seriesFinished: false };
         syncOnlineRoomPayload({
           status: "ready",
+          hostReady: false,
+          guestReady: false,
           gamePhase: "pick_cell",
           currentRound: 1,
           redRoundWins: 0,
           blueRoundWins: 0
         });
       }
+      renderOnlineRoomBanner();
     }
 
     function toggleFullscreen() {
@@ -6142,17 +6404,19 @@
       });
 
       let _onlineNameTimer = null;
-      const scheduleOnlineNameSync = () => {
+      const scheduleOnlineNameSync = (slot) => {
         if (!state.online.active || state.online.applyingRemote) return;
+        if (!canEditOnlineSlot(slot)) return;
         clearTimeout(_onlineNameTimer);
         _onlineNameTimer = setTimeout(() => {
           syncOnlineSettingsFromUI();
         }, 320);
       };
-      document.getElementById("redTeamInput").addEventListener("input", scheduleOnlineNameSync);
-      document.getElementById("blueTeamInput").addEventListener("input", scheduleOnlineNameSync);
+      document.getElementById("redTeamInput").addEventListener("input", () => scheduleOnlineNameSync("red"));
+      document.getElementById("blueTeamInput").addEventListener("input", () => scheduleOnlineNameSync("blue"));
 
-      document.getElementById("btnStartGame").addEventListener("click", startNewMatch);
+      document.getElementById("btnStartGame").addEventListener("click", onStartGameClicked);
+      document.getElementById("btnCancelReady").addEventListener("click", cancelOnlineReady);
       document.getElementById("btnShuffleBoard").addEventListener("click", shuffleBoardLetters);
       document.getElementById("btnThemeSetup").addEventListener("click", toggleTheme);
       document.getElementById("btnThemeGame").addEventListener("click", toggleTheme);

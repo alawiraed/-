@@ -134,6 +134,8 @@
       guestUid: (onlineRoom && onlineRoom.guestUid) || "",
       guestName: (onlineRoom && onlineRoom.guestName) || "",
       status: (onlineRoom && onlineRoom.status) || "",
+      hostReady: Boolean(onlineRoom && onlineRoom.hostReady),
+      guestReady: Boolean(onlineRoom && onlineRoom.guestReady),
       redName: (onlineRoom && onlineRoom.redName) || "",
       blueName: (onlineRoom && onlineRoom.blueName) || "",
       redColor: (onlineRoom && onlineRoom.redColor) || "purple",
@@ -621,6 +623,8 @@
           hostName,
           memberUids: [user.uid],
           status: "waiting",
+          hostReady: false,
+          guestReady: false,
           redName: hostName,
           blueName: "بانتظار اللاعب الثاني",
           redColor: VALID_COLORS.has(redColor) ? redColor : "purple",
@@ -763,6 +767,8 @@
 
         const st = takeStr("status", 20);
         if (st && VALID_STATUSES.has(st)) payload.status = st;
+        if ("hostReady" in json) payload.hostReady = Boolean(json.hostReady);
+        if ("guestReady" in json) payload.guestReady = Boolean(json.guestReady);
         const rn = takeStr("redName", 60);
         if (rn && rn.trim()) payload.redName = rn.trim();
         const bn = takeStr("blueName", 60);

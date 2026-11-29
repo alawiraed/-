@@ -264,6 +264,8 @@ private fun buildRoomStateJson(
       put("guestUid", room?.guestUid ?: "")
       put("guestName", room?.guestName ?: "")
       put("status", room?.status ?: "")
+      put("hostReady", room?.hostReady ?: false)
+      put("guestReady", room?.guestReady ?: false)
       put("redName", room?.redName ?: "")
       put("blueName", room?.blueName ?: "")
       put("redColor", room?.redColor ?: "purple")

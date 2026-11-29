@@ -265,6 +265,8 @@ test("Online rooms (/rooms/{roomCode}): host creates, guest joins, both edit set
     currentRound: 1,
     redRoundWins: 0,
     blueRoundWins: 0,
+    hostReady: false,
+    guestReady: false,
     gamePhase: "pick_cell",
     turn: "red",
     boardLetters: ["أ", "ب", "ت"],
@@ -288,6 +290,9 @@ test("Online rooms (/rooms/{roomCode}): host creates, guest joins, both edit set
     winnerTeam: "",
     winningPath: [],
     matchStartedAtMs: 0,
+    questionStartedAtMs: 0,
+    skipRequestStatus: "",
+    skipRequestBy: "",
     quickMsgId: "",
     quickMsgKey: "",
     quickMsgSender: "",
@@ -325,27 +330,159 @@ test("Online rooms (/rooms/{roomCode}): host creates, guest joins, both edit set
   // Scoped list query for member succeeds
   await assertSucceeds(bobDb.collection("rooms").where("memberUids", "array-contains", BOB_UID).get());
 
-  // Both Host and Guest can edit match settings freely
+  // Guest can edit own team (blueName, blueColor, blueTone), but cannot edit Host settings (boardSize, totalRounds, redName/redColor/redTone)
   await assertSucceeds(
     roomRefBob.update({
-      boardSize: 7,
-      totalRounds: 3,
+      blueName: "سارة الذكية",
       blueColor: "teal",
+      blueTone: "arcade_sharp",
       updatedAt: new Date(Date.now() - 500),
     })
   );
   await assertFails(
     roomRefBob.update({
+      boardSize: 7,
+      updatedAt: new Date(Date.now() - 480),
+    })
+  );
+  await assertFails(
+    roomRefBob.update({
+      redColor: "green",
+      updatedAt: new Date(Date.now() - 470),
+    })
+  );
+
+  // Host can edit host settings (boardSize, totalRounds, redName/redColor/redTone), but cannot edit Guest team settings
+  await assertSucceeds(
+    roomRefAlice.update({
+      boardSize: 7,
+      totalRounds: 3,
+      redColor: "purple",
+      updatedAt: new Date(Date.now() - 460),
+    })
+  );
+  await assertFails(
+    roomRefAlice.update({
+      blueColor: "pink",
+      updatedAt: new Date(Date.now() - 455),
+    })
+  );
+  await assertFails(
+    roomRefAlice.update({
       totalRounds: 6,
       updatedAt: new Date(Date.now() - 450),
     })
   );
+
+  // Neither player can start playing directly before the other player becomes ready
+  await assertFails(
+    roomRefAlice.update({
+      status: "playing",
+      updatedAt: new Date(Date.now() - 440),
+    })
+  );
+  await assertFails(
+    roomRefBob.update({
+      status: "playing",
+      updatedAt: new Date(Date.now() - 438),
+    })
+  );
+
+  const sampleLetters25 = Array.from({ length: 25 }, (_, i) => String.fromCharCode(0x0623 + (i % 20)));
+  const sampleOwners25 = Array.from({ length: 25 }, () => "");
+  const fullStartPayload = {
+    status: "playing",
+    hostReady: false,
+    guestReady: false,
+    currentRound: 2,
+    redRoundWins: 1,
+    blueRoundWins: 0,
+    gamePhase: "pick_cell",
+    turn: "red",
+    boardLetters: sampleLetters25,
+    boardOwners: sampleOwners25,
+    selectedR: -1,
+    selectedC: -1,
+    questionId: "",
+    questionLetter: "",
+    questionType: "",
+    questionText: "",
+    questionAnswer: "",
+    submittedAnswer: "",
+    buzzWinner: "",
+    buzzOpenedAtMs: 0,
+    lockedRed: false,
+    lockedBlue: false,
+    redSkips: 2,
+    blueSkips: 2,
+    redCorrect: 0,
+    blueCorrect: 0,
+    answerRevealed: false,
+    winnerTeam: "",
+    winningPath: [],
+    matchStartedAtMs: Date.now() - 500,
+    questionStartedAtMs: 0,
+    skipRequestStatus: "",
+    skipRequestBy: "",
+  };
+
+  // Guest clicks Ready, cancels Ready, then marks Ready and Host starts with full startNewMatch payload
+  await assertSucceeds(
+    roomRefBob.update({
+      guestReady: true,
+      updatedAt: new Date(Date.now() - 430),
+    })
+  );
+  await assertSucceeds(
+    roomRefBob.update({
+      guestReady: false,
+      updatedAt: new Date(Date.now() - 425),
+    })
+  );
+  await assertSucceeds(
+    roomRefBob.update({
+      guestReady: true,
+      updatedAt: new Date(Date.now() - 420),
+    })
+  );
   await assertSucceeds(
     roomRefAlice.update({
-      redColor: "purple",
-      status: "playing",
-      currentRound: 2,
-      redRoundWins: 1,
+      ...fullStartPayload,
+      updatedAt: new Date(Date.now() - 410),
+    })
+  );
+
+  // Return to lobby/ready, Host marks Ready, cancels, marks Ready again, and Guest starts with full startNewMatch payload
+  await assertSucceeds(
+    roomRefAlice.update({
+      status: "ready",
+      hostReady: false,
+      guestReady: false,
+      updatedAt: new Date(Date.now() - 405),
+    })
+  );
+  await assertSucceeds(
+    roomRefAlice.update({
+      hostReady: true,
+      updatedAt: new Date(Date.now() - 403),
+    })
+  );
+  await assertSucceeds(
+    roomRefAlice.update({
+      hostReady: false,
+      updatedAt: new Date(Date.now() - 402),
+    })
+  );
+  await assertSucceeds(
+    roomRefAlice.update({
+      hostReady: true,
+      updatedAt: new Date(Date.now() - 401),
+    })
+  );
+  await assertSucceeds(
+    roomRefBob.update({
+      ...fullStartPayload,
+      turn: "blue",
       updatedAt: new Date(Date.now() - 400),
     })
   );

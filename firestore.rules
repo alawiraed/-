@@ -69,6 +69,14 @@ service cloud.firestore {
              data.createdAt <= request.time;
     }
 
+    function isValidTeamColor(c) {
+      return c in ['red', 'blue', 'green', 'orange', 'purple', 'lilac', 'pink', 'teal', 'gold'];
+    }
+
+    function isValidBuzzerTone(t) {
+      return t in ['deep_horn', 'classic_low', 'warm_mid', 'chime_dual', 'arcade_sharp', 'crystal_bell'];
+    }
+
     function isValidRoomMeta(data) {
       return isValidRoomCode(data.roomCode) &&
              data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
@@ -85,15 +93,38 @@ service cloud.firestore {
     function isValidRoomSettings(data) {
       return data.redName is string && data.redName.size() >= 1 && data.redName.size() <= 60 &&
              data.blueName is string && data.blueName.size() >= 1 && data.blueName.size() <= 60 &&
-             data.redColor in ['red', 'blue', 'green', 'orange', 'purple', 'lilac', 'pink', 'teal', 'gold'] &&
-             data.blueColor in ['red', 'blue', 'green', 'orange', 'purple', 'lilac', 'pink', 'teal', 'gold'] &&
-             data.redTone in ['deep_horn', 'classic_low', 'warm_mid', 'chime_dual', 'arcade_sharp', 'crystal_bell'] &&
-             data.blueTone in ['deep_horn', 'classic_low', 'warm_mid', 'chime_dual', 'arcade_sharp', 'crystal_bell'] &&
-             data.boardSize is int && data.boardSize >= 3 && data.boardSize <= 9 &&
-             data.totalRounds is int && data.totalRounds >= 1 && data.totalRounds <= 5 &&
-             data.currentRound is int && data.currentRound >= 1 && data.currentRound <= 5 &&
-             data.redRoundWins is int && data.redRoundWins >= 0 && data.redRoundWins <= 5 &&
-             data.blueRoundWins is int && data.blueRoundWins >= 0 && data.blueRoundWins <= 5;
+             isValidTeamColor(data.redColor) &&
+             isValidTeamColor(data.blueColor) &&
+             isValidBuzzerTone(data.redTone) &&
+             isValidBuzzerTone(data.blueTone) &&
+             data.boardSize in [3, 4, 5, 6, 7, 8, 9] &&
+             data.totalRounds in [1, 2, 3, 4, 5] &&
+             data.currentRound in [1, 2, 3, 4, 5] &&
+             data.redRoundWins in [0, 1, 2, 3, 4, 5] &&
+             data.blueRoundWins in [0, 1, 2, 3, 4, 5] &&
+             data.hostReady is bool &&
+             data.guestReady is bool;
+    }
+
+    function isValidRoleRoomUpdate(data, prev) {
+      return (
+               request.auth.uid == prev.hostUid
+                 ? (data.blueName == prev.blueName && data.blueColor == prev.blueColor && data.blueTone == prev.blueTone)
+                 : (data.redName == prev.redName && data.redColor == prev.redColor && data.redTone == prev.redTone &&
+                    data.boardSize == prev.boardSize && data.totalRounds == prev.totalRounds)
+             ) &&
+             (
+               data.status == prev.status ||
+               (prev.status == 'ready' && data.status == 'playing' &&
+                 (request.auth.uid == prev.hostUid ? prev.guestReady : prev.hostReady)) ||
+               (prev.status == 'playing' && data.status == 'ready') ||
+               data.status == 'finished'
+             ) &&
+             (
+               data.status == 'playing' || (prev.status == 'playing' && data.status == 'ready') || prev.status == 'waiting'
+                 ? (!data.hostReady && !data.guestReady)
+                 : (request.auth.uid == prev.hostUid ? data.guestReady == prev.guestReady : data.hostReady == prev.hostReady)
+             );
     }
 
     function isValidRoomQuestionAndMsg(data) {
@@ -114,20 +145,38 @@ service cloud.firestore {
              data.turn in ['red', 'blue'] &&
              data.boardLetters is list && data.boardLetters.size() <= 81 &&
              data.boardOwners is list && data.boardOwners.size() <= 81 &&
-             data.selectedR is int && data.selectedR >= -1 && data.selectedR <= 8 &&
-             data.selectedC is int && data.selectedC >= -1 && data.selectedC <= 8 &&
+             data.selectedR is int && data.selectedC is int &&
              data.buzzWinner in ['', 'red', 'blue'] &&
              data.buzzOpenedAtMs is int && data.buzzOpenedAtMs >= 0 &&
              data.lockedRed is bool && data.lockedBlue is bool &&
-             data.redSkips is int && data.redSkips >= 0 && data.redSkips <= 2 &&
-             data.blueSkips is int && data.blueSkips >= 0 && data.blueSkips <= 2 &&
-             data.redCorrect is int && data.redCorrect >= 0 && data.redCorrect <= 200 &&
-             data.blueCorrect is int && data.blueCorrect >= 0 && data.blueCorrect <= 200 &&
+             data.redSkips in [0, 1, 2] &&
+             data.blueSkips in [0, 1, 2] &&
+             data.redCorrect is int && data.redCorrect >= 0 &&
+             data.blueCorrect is int && data.blueCorrect >= 0 &&
              data.answerRevealed is bool &&
              data.winnerTeam in ['', 'red', 'blue'] &&
              data.winningPath is list && data.winningPath.size() <= 81 &&
              data.matchStartedAtMs is int && data.matchStartedAtMs >= 0 &&
              data.questionStartedAtMs is int && data.questionStartedAtMs >= 0 &&
+             data.skipRequestStatus in ['', 'pending', 'rejected'] &&
+             data.skipRequestBy in ['', 'red', 'blue'];
+    }
+
+    function isValidRoomGameUpdate(data) {
+      return data.questionText is string && data.questionText.size() <= 400 &&
+             data.questionAnswer is string && data.questionAnswer.size() <= 160 &&
+             data.submittedAnswer is string && data.submittedAnswer.size() <= 160 &&
+             data.quickMsgKey in ['', 'ready', 'gl', 'nice', 'hurry', 'clap', 'wow', 'laugh', 'gg'] &&
+             data.quickMsgSender in ['', 'red', 'blue'] &&
+             data.quickMsgText is string && data.quickMsgText.size() <= 60 &&
+             data.gamePhase in ['pick_cell', 'question', 'buzz_open', 'answering', 'resolved', 'win'] &&
+             data.turn in ['red', 'blue'] &&
+             data.boardLetters is list && data.boardLetters.size() <= 81 &&
+             data.boardOwners is list && data.boardOwners.size() <= 81 &&
+             data.redCorrect is int && data.redCorrect >= 0 &&
+             data.blueCorrect is int && data.blueCorrect >= 0 &&
+             data.winnerTeam in ['', 'red', 'blue'] &&
+             data.winningPath is list && data.winningPath.size() <= 81 &&
              data.skipRequestStatus in ['', 'pending', 'rejected'] &&
              data.skipRequestBy in ['', 'red', 'blue'];
     }
@@ -187,13 +236,14 @@ service cloud.firestore {
 
       allow create: if isSignedIn() &&
                        isValidRoomCode(roomId) &&
-                       request.resource.data.roomCode == roomId &&
-                       request.resource.data.hostUid == request.auth.uid &&
-                       request.resource.data.memberUids.size() == 1 &&
-                       request.resource.data.memberUids[0] == request.auth.uid &&
-                       request.resource.data.status == 'waiting' &&
-                       request.resource.data.keys().hasAll([
-                         'roomCode', 'hostUid', 'hostName', 'memberUids', 'status',
+                       incoming().roomCode == roomId &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().memberUids == [request.auth.uid] &&
+                       incoming().status == 'waiting' &&
+                       incoming().hostReady == false &&
+                       incoming().guestReady == false &&
+                       incoming().keys().hasAll([
+                         'roomCode', 'hostUid', 'hostName', 'memberUids', 'status', 'hostReady', 'guestReady',
                          'redName', 'blueName', 'redColor', 'blueColor', 'redTone', 'blueTone', 'boardSize',
                          'totalRounds', 'currentRound', 'redRoundWins', 'blueRoundWins',
                          'gamePhase', 'turn', 'boardLetters', 'boardOwners', 'selectedR', 'selectedC',
@@ -204,8 +254,8 @@ service cloud.firestore {
                          'quickMsgId', 'quickMsgKey', 'quickMsgSender', 'quickMsgText',
                          'submittedAnswer', 'createdAt', 'updatedAt'
                        ]) &&
-                       request.resource.data.keys().hasOnly([
-                         'roomCode', 'hostUid', 'hostName', 'guestUid', 'guestName', 'memberUids', 'status',
+                       incoming().keys().hasOnly([
+                         'roomCode', 'hostUid', 'hostName', 'guestUid', 'guestName', 'memberUids', 'status', 'hostReady', 'guestReady',
                          'redName', 'blueName', 'redColor', 'blueColor', 'redTone', 'blueTone', 'boardSize',
                          'totalRounds', 'currentRound', 'redRoundWins', 'blueRoundWins',
                          'gamePhase', 'turn', 'boardLetters', 'boardOwners', 'selectedR', 'selectedC',
@@ -216,65 +266,51 @@ service cloud.firestore {
                          'quickMsgId', 'quickMsgKey', 'quickMsgSender', 'quickMsgText',
                          'submittedAnswer', 'createdAt', 'updatedAt'
                        ]) &&
-                       isValidRoomMeta(request.resource.data) &&
-                       isValidRoomSettings(request.resource.data) &&
-                       isValidRoomQuestionAndMsg(request.resource.data) &&
-                       isValidRoomGame(request.resource.data);
+                       isValidRoomMeta(incoming()) &&
+                       isValidRoomSettings(incoming()) &&
+                       isValidRoomQuestionAndMsg(incoming()) &&
+                       isValidRoomGame(incoming());
 
+      // Action 1: Second player joins waiting room
       allow update: if isSignedIn() &&
                        isValidRoomCode(roomId) &&
-                       resource.data.status != 'finished' &&
-                       request.resource.data.roomCode == resource.data.roomCode &&
-                       request.resource.data.hostUid == resource.data.hostUid &&
-                       request.resource.data.createdAt == resource.data.createdAt &&
-                       request.resource.data.updatedAt is timestamp &&
-                       request.resource.data.updatedAt <= request.time &&
-                       (
-                         // Action 1: Second player joins waiting room
-                         (
-                           resource.data.status == 'waiting' &&
-                           (!('guestUid' in resource.data) || resource.data.guestUid == null) &&
-                           resource.data.memberUids.size() == 1 &&
-                           request.auth.uid != resource.data.hostUid &&
-                           request.resource.data.guestUid == request.auth.uid &&
-                           request.resource.data.guestName is string &&
-                           request.resource.data.guestName.size() >= 1 &&
-                           request.resource.data.guestName.size() <= 60 &&
-                           request.resource.data.blueName is string &&
-                           request.resource.data.blueName.size() >= 1 &&
-                           request.resource.data.blueName.size() <= 60 &&
-                           request.resource.data.memberUids.size() == 2 &&
-                           resource.data.hostUid in request.resource.data.memberUids &&
-                           request.auth.uid in request.resource.data.memberUids &&
-                           request.resource.data.status == 'ready' &&
-                           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-                             'guestUid', 'guestName', 'memberUids', 'status', 'blueName', 'updatedAt'
-                           ])
-                         ) ||
-                         // Action 2: Either joined member updates collaborative settings or gameplay state
-                         (
-                           request.auth.uid in resource.data.memberUids &&
-                           request.resource.data.memberUids == resource.data.memberUids &&
-                           ((!('guestUid' in resource.data) && !('guestUid' in request.resource.data)) || request.resource.data.guestUid == resource.data.guestUid) &&
-                           request.resource.data.status in ['waiting', 'ready', 'playing', 'finished'] &&
-                           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-                             'status', 'redName', 'blueName', 'redColor', 'blueColor', 'redTone', 'blueTone', 'boardSize',
-                             'totalRounds', 'currentRound', 'redRoundWins', 'blueRoundWins',
-                             'gamePhase', 'turn', 'boardLetters', 'boardOwners', 'selectedR', 'selectedC',
-                             'questionId', 'questionLetter', 'questionType', 'questionText', 'questionAnswer',
-                             'buzzWinner', 'buzzOpenedAtMs', 'lockedRed', 'lockedBlue', 'redSkips', 'blueSkips',
-                             'redCorrect', 'blueCorrect', 'answerRevealed', 'winnerTeam', 'winningPath',
-                             'matchStartedAtMs', 'questionStartedAtMs', 'skipRequestStatus', 'skipRequestBy',
-                             'quickMsgId', 'quickMsgKey', 'quickMsgSender', 'quickMsgText',
-                             'submittedAnswer', 'updatedAt'
-                           ]) &&
-                           isValidRoomSettings(request.resource.data) &&
-                           isValidRoomQuestionAndMsg(request.resource.data) &&
-                           isValidRoomGame(request.resource.data)
-                         )
-                       );
+                       existing().status == 'waiting' &&
+                       existing().get('guestUid', null) == null &&
+                       existing().memberUids.size() == 1 &&
+                       request.auth.uid != existing().hostUid &&
+                       incoming().guestUid == request.auth.uid &&
+                       incoming().guestName is string && incoming().guestName.size() >= 1 && incoming().guestName.size() <= 60 &&
+                       incoming().blueName is string && incoming().blueName.size() >= 1 && incoming().blueName.size() <= 60 &&
+                       incoming().memberUids == [existing().hostUid, request.auth.uid] &&
+                       incoming().status == 'ready' &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'guestUid', 'guestName', 'memberUids', 'status', 'blueName', 'updatedAt'
+                       ]);
 
-      allow delete: if isSignedIn() && isValidRoomCode(roomId) && resource.data.hostUid == request.auth.uid;
+      // Action 2: Joined member updates role-scoped settings, ready state, or gameplay state
+      allow update: if isSignedIn() &&
+                       isValidRoomCode(roomId) &&
+                       request.auth.uid in existing().memberUids &&
+                       existing().status != 'finished' &&
+                       incoming().status in ['waiting', 'ready', 'playing', 'finished'] &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidRoleRoomUpdate(incoming(), existing()) &&
+                       isValidRoomSettings(incoming()) &&
+                       isValidRoomGameUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'status', 'hostReady', 'guestReady', 'redName', 'blueName', 'redColor', 'blueColor', 'redTone', 'blueTone', 'boardSize',
+                         'totalRounds', 'currentRound', 'redRoundWins', 'blueRoundWins',
+                         'gamePhase', 'turn', 'boardLetters', 'boardOwners', 'selectedR', 'selectedC',
+                         'questionId', 'questionLetter', 'questionType', 'questionText', 'questionAnswer',
+                         'buzzWinner', 'buzzOpenedAtMs', 'lockedRed', 'lockedBlue', 'redSkips', 'blueSkips',
+                         'redCorrect', 'blueCorrect', 'answerRevealed', 'winnerTeam', 'winningPath',
+                         'matchStartedAtMs', 'questionStartedAtMs', 'skipRequestStatus', 'skipRequestBy',
+                         'quickMsgId', 'quickMsgKey', 'quickMsgSender', 'quickMsgText',
+                         'submittedAnswer', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidRoomCode(roomId) && resource != null && existing().hostUid == request.auth.uid;
     }
   }
 }
