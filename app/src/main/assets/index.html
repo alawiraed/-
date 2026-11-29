@@ -422,6 +422,23 @@
       flex-shrink: 0;
     }
 
+    .home-corner-logo {
+      width: 52px;
+      height: 52px;
+      background: transparent;
+      border: none;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .home-corner-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
     .home-stats-strip {
       background: var(--bg-subtle);
       border: 1px solid var(--border-subtle);
@@ -1861,7 +1878,9 @@
   <section id="homeScreen">
     <div class="home-card">
       <div class="home-top-tools">
-        <span class="home-auth-badge" id="homeBankBadge">بنك الأسئلة جاهز</span>
+        <div class="home-corner-logo">
+          <img src="corner_logo.png" alt="الشعار" />
+        </div>
         <div class="header-tools">
           <button class="btn btn-sm" id="btnThemeHome" type="button">
             <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
@@ -3067,10 +3086,6 @@
       if (bankStatusEl) bankStatusEl.textContent = bankSummary;
       const genBank = document.getElementById("generalBankStatus");
       if (genBank) genBank.textContent = bankSummary;
-      const homeBadge = document.getElementById("homeBankBadge");
-      if (homeBadge) {
-        homeBadge.textContent = "بنك الأسئلة جاهز";
-      }
     }
 
     /* ================= محرك الصوت (Web Audio API) ================= */
