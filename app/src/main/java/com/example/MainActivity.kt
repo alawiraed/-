@@ -15,6 +15,7 @@ import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -112,8 +113,13 @@ class MainActivity : ComponentActivity() {
           },
           onToggleImmersive = { enabled -> setImmersiveMode(enabled) },
           onExportJson = { filename, jsonContent ->
+            val safeName =
+              filename
+                .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                .take(64)
+                .ifBlank { "letterhive_export.json" }
             pendingExportJson = jsonContent
-            createJsonLauncher.launch(filename)
+            createJsonLauncher.launch(safeName)
           },
           onShareInvite = { roomCode, shareLink ->
             val shareText = "تعال نلعب خلية الحروف أونلاين!\nرمز الغرفة: $roomCode\nرابط الانضمام: $shareLink"
@@ -492,8 +498,8 @@ fun LetterHiveScreen(
     }
   }
 
-  val containerBgColor = if (isDarkTheme) Color(0xFF1B0E36) else Color(0xFFF5F0FC)
-  val webViewBgInt = android.graphics.Color.parseColor(if (isDarkTheme) "#1B0E36" else "#F5F0FC")
+  val containerBgColor = if (isDarkTheme) Color(0xFF14192B) else Color(0xFFFBF6EC)
+  val webViewBgInt = android.graphics.Color.parseColor(if (isDarkTheme) "#14192B" else "#FBF6EC")
 
   val containerModifier =
     if (isImmersive) {
@@ -520,9 +526,12 @@ fun LetterHiveScreen(
           settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = false
-            allowFileAccess = true
+            allowFileAccess = false
+            allowContentAccess = false
             @Suppress("DEPRECATION")
-            allowFileAccessFromFileURLs = true
+            allowFileAccessFromFileURLs = false
+            @Suppress("DEPRECATION")
+            allowUniversalAccessFromFileURLs = false
             mediaPlaybackRequiresUserGesture = false
             setSupportZoom(false)
             builtInZoomControls = false
@@ -716,6 +725,14 @@ fun LetterHiveScreen(
 
           webViewClient =
             object : WebViewClient() {
+              override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                request: WebResourceRequest?,
+              ): Boolean {
+                val url = request?.url?.toString() ?: return true
+                return !url.startsWith("file:///android_asset/")
+              }
+
               override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 val snapshot = latestAuthStateJson
@@ -746,9 +763,9 @@ fun LetterHiveScreen(
                 fileChooserParams: FileChooserParams?,
               ): Boolean {
                 filePathCallback?.onReceiveValue(null)
-                filePathCallback = filePathCallbackParam
-                openJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                return true
+                filePathCallback = null
+                filePathCallbackParam?.onReceiveValue(null)
+                return false
               }
             }
 

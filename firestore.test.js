@@ -536,6 +536,46 @@ test("Online rooms (/rooms/{roomCode}): host creates, guest joins, both edit set
     })
   );
 
+  // Reject pre-filled guestUid on room creation
+  await assertFails(
+    aliceDb.collection("rooms").doc("H7K2MA").set({
+      ...validRoom,
+      roomCode: "H7K2MA",
+      guestUid: BOB_UID,
+    })
+  );
+
+  // Reject spoofed quickMsgSender (guest pretending to send as red)
+  await assertFails(
+    roomRefBob.update({
+      quickMsgId: "qm_spoof",
+      quickMsgKey: "nice",
+      quickMsgSender: "red",
+      quickMsgText: "👏 أحسنت!",
+      updatedAt: new Date(Date.now() - 335),
+    })
+  );
+
+  // Reject out-of-range skips, out-of-range selectedR, and oversized questionId
+  await assertFails(
+    roomRefBob.update({
+      redSkips: 5,
+      updatedAt: new Date(Date.now() - 332),
+    })
+  );
+  await assertFails(
+    roomRefBob.update({
+      selectedR: 99,
+      updatedAt: new Date(Date.now() - 331),
+    })
+  );
+  await assertFails(
+    roomRefBob.update({
+      questionId: "q".repeat(81),
+      updatedAt: new Date(Date.now() - 330),
+    })
+  );
+
   // Reject membership hijacking or extra shadow fields
   await assertFails(
     roomRefBob.update({

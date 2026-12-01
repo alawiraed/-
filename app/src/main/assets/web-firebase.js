@@ -394,6 +394,14 @@
 
   function generateCode() {
     let out = "";
+    if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+      const buf = new Uint32Array(6);
+      window.crypto.getRandomValues(buf);
+      for (let i = 0; i < 6; i++) {
+        out += CODE_CHARS.charAt(buf[i] % CODE_CHARS.length);
+      }
+      return out;
+    }
     for (let i = 0; i < 6; i++) {
       out += CODE_CHARS.charAt(Math.floor(Math.random() * CODE_CHARS.length));
     }
@@ -799,9 +807,13 @@
         if (tn === "red" || tn === "blue") payload.turn = tn;
 
         const bl = takeArr("boardLetters", 81);
-        if (bl) payload.boardLetters = bl;
+        if (bl) {
+          payload.boardLetters = bl.map((v) => v.replace(/[<>"'&]/g, "").trim().slice(0, 4) || "أ");
+        }
         const bo = takeArr("boardOwners", 81);
-        if (bo) payload.boardOwners = bo;
+        if (bo) {
+          payload.boardOwners = bo.map((v) => (v === "red" || v === "blue" ? v : ""));
+        }
         if ("selectedR" in json) payload.selectedR = Math.min(8, Math.max(-1, Number(json.selectedR)));
         if ("selectedC" in json) payload.selectedC = Math.min(8, Math.max(-1, Number(json.selectedC)));
 
@@ -825,7 +837,7 @@
         const wt = takeStr("winnerTeam", 10);
         if (wt === "" || wt === "red" || wt === "blue") payload.winnerTeam = wt;
         const wp = takeArr("winningPath", 81);
-        if (wp) payload.winningPath = wp;
+        if (wp) payload.winningPath = wp.filter((v) => /^\d{1,2},\d{1,2}$/.test(v));
         if ("matchStartedAtMs" in json) payload.matchStartedAtMs = Math.max(0, Number(json.matchStartedAtMs) || 0);
         if ("questionStartedAtMs" in json) payload.questionStartedAtMs = Math.max(0, Number(json.questionStartedAtMs) || 0);
         const srs = takeStr("skipRequestStatus", 16);

@@ -16,12 +16,40 @@
     "مشاهير وشخصيات","اقتصاد وأعمال","ثقافة عامة ومنوعات","ألغاز وذكاء"
   ];
 
+  const ALLOWED_TYPES = ["مباشر", "أكمل الناقص", "من أنا؟", "ما المقصود"];
+
   function normalizeArabicChar(ch) {
     if (!ch) return "";
-    if (ch === "ا" || ch === "إ" || ch === "آ" || ch === "أ") return "أ";
+    if (ch === "ا" || ch === "إ" || ch === "آ" || ch === "أ" || ch === "ٱ") return "أ";
     if (ch === "ة") return "ه";
     if (ch === "ى") return "ي";
     return ch;
+  }
+
+  function normalizeText(text) {
+    return String(text || "")
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+      .replace(/[أإآٱ]/g, "ا")
+      .replace(/ى/g, "ي")
+      .replace(/ة/g, "ه")
+      .replace(/[^\u0621-\u064Aa-zA-Z0-9\s]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function stripAl(w) {
+    return w.length > 3 && w.startsWith("ال") ? w.slice(2) : w;
+  }
+
+  function hasAnswerLeak(question, answer) {
+    const ansWords = normalizeText(answer).split(" ").map(stripAl).filter(w => w.length >= 3);
+    const qWords = normalizeText(question).split(" ").map(stripAl);
+    for (const aw of ansWords) {
+      if (qWords.some(qw => qw === aw || (aw.length >= 4 && qw.includes(aw)))) {
+        return aw;
+      }
+    }
+    return null;
   }
 
   function extractFirstLetter(text) {
@@ -38,13 +66,16 @@
     const errors = [];
     const seenIds = new Set();
     const seenQuestions = new Set();
+    const seenAnswers = new Map();
 
     const byLetter = {};
     const byCategory = {};
+    const diffByLetter = {};
     const matrix = {};
 
     LETTERS.forEach(l => {
       byLetter[l] = 0;
+      diffByLetter[l] = { 1: 0, 2: 0, 3: 0 };
       matrix[l] = {};
       CATEGORIES.forEach(c => { matrix[l][c] = 0; });
     });
@@ -70,6 +101,9 @@
       if (![1, 2, 3].includes(Number(q.difficulty))) {
         errors.push(`${tag}: صعوبة غير صالحة (${q.difficulty})`);
       }
+      if (!ALLOWED_TYPES.includes(q.type)) {
+        errors.push(`${tag}: نوع سؤال غير معتمد (${q.type})`);
+      }
 
       if (seenIds.has(q.id)) {
         errors.push(`${tag}: تكرار المعرف id=${q.id}`);
@@ -82,12 +116,29 @@
       }
       seenQuestions.add(qNorm);
 
+      const ansKey = normalizeText(q.answer).split(" ").map(stripAl).join(" ");
+      if (ansKey) {
+        if (seenAnswers.has(ansKey)) {
+          errors.push(`${tag}: إجابة مكررة (${q.answer}) مع ${seenAnswers.get(ansKey)}`);
+        } else {
+          seenAnswers.set(ansKey, q.id);
+        }
+      }
+
+      const leakedWord = hasAnswerLeak(q.question, q.answer);
+      if (leakedWord) {
+        errors.push(`${tag}: تسريب الإجابة في نص السؤال (${leakedWord}) -> الإجابة "${q.answer}"`);
+      }
+
       const firstL = extractFirstLetter(q.answer);
       if (firstL !== q.letter) {
         errors.push(`${tag}: عدم تطابق الحرف! المتوقع (${q.letter}) ولكن الإجابة "${q.answer}" تبدأ بـ (${firstL})`);
       }
 
       if (byLetter[q.letter] !== undefined) byLetter[q.letter]++;
+      if (diffByLetter[q.letter] && diffByLetter[q.letter][Number(q.difficulty)] !== undefined) {
+        diffByLetter[q.letter][Number(q.difficulty)]++;
+      }
       if (byCategory[q.category] !== undefined) byCategory[q.category]++;
       if (matrix[q.letter] && matrix[q.letter][q.category] !== undefined) {
         matrix[q.letter][q.category]++;
@@ -95,6 +146,8 @@
     });
 
     const lowLetters = LETTERS.filter(l => byLetter[l] < 50).map(l => `${l}:${byLetter[l]}`);
+    const lowDiffLetters = LETTERS.filter(l => diffByLetter[l][1] < 10 || diffByLetter[l][2] < 10 || diffByLetter[l][3] < 5)
+      .map(l => `${l}(${diffByLetter[l][1]}/${diffByLetter[l][2]}/${diffByLetter[l][3]})`);
     const lowCells = [];
     LETTERS.forEach(l => {
       CATEGORIES.forEach(c => {
@@ -107,6 +160,8 @@
       errorCount: errors.length,
       errorsSample: errors.slice(0, 30),
       byLetter,
+      diffByLetter,
+      lowDiffLetters,
       byCategory,
       lowLettersCount: lowLetters.length,
       lowLetters,
@@ -120,7 +175,9 @@
     if (errors.length) console.warn("عينة أخطاء:", report.errorsSample);
     console.log("التوزيع حسب المجال:", byCategory);
     console.log("التوزيع حسب الحرف:", byLetter);
+    console.log("توزيع الصعوبة حسب الحرف:", diffByLetter);
     console.log("حروف أقل من 50 سؤالاً:", lowLetters.length, lowLetters);
+    console.log("حروف تحتاج توازن صعوبة:", lowDiffLetters.length, lowDiffLetters);
     console.log("خلايا (حرف × مجال) أقل من سؤالين:", lowCells.length);
     return report;
   }

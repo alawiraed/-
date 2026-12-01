@@ -7,27 +7,28 @@ import androidx.compose.runtime.Composable
 
 private val DarkColorScheme =
   darkColorScheme(
-    primary = PrimaryPurple,
-    onPrimary = PureWhiteSurface,
-    secondary = LilacTeamTwo,
-    onSecondary = DarkPurpleHeading,
-    background = DarkPurpleBg,
-    onBackground = DarkTextLight,
-    surface = DarkPurpleCard,
-    onSurface = DarkTextLight,
+    primary = TeamOneOrange,
+    onPrimary = LightInkNavy,
+    secondary = TeamTwoBlueDark,
+    onSecondary = LightInkNavy,
+    background = DarkBgNavy,
+    onBackground = DarkInkCream,
+    surface = DarkSurfaceNavy,
+    onSurface = DarkInkCream,
+    outline = DarkInkCream,
   )
 
 private val LightColorScheme =
   lightColorScheme(
-    primary = PrimaryPurple,
-    onPrimary = PureWhiteSurface,
-    secondary = LilacTeamTwo,
-    onSecondary = DarkPurpleHeading,
-    background = LightLavenderBg,
-    onBackground = PrimaryTextLight,
-    surface = PureWhiteSurface,
-    onSurface = PrimaryTextLight,
-    outline = LavenderBorder,
+    primary = TeamOneOrange,
+    onPrimary = LightInkNavy,
+    secondary = TeamTwoBlueLight,
+    onSecondary = LightInkNavy,
+    background = LightBgCream,
+    onBackground = LightInkNavy,
+    surface = LightSurfaceWhite,
+    onSurface = LightInkNavy,
+    outline = LightInkNavy,
   )
 
 @Composable

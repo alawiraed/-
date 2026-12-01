@@ -1,48 +1,24 @@
-/* Classic Arabic Fonts: Amiri (Headings & Brand) + Tajawal (Hex Letters, Body & Buttons) */
+/* Cairo Font Family: Weights 500, 700, 900 */
 @font-face {
-  font-family: 'Amiri';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("fonts/amiri.ttf") format("truetype");
-}
-
-@font-face {
-  font-family: 'Amiri';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("fonts/amiri-bold.ttf") format("truetype");
-}
-
-@font-face {
-  font-family: 'Tajawal';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("fonts/tajawal.ttf") format("truetype");
-}
-
-@font-face {
-  font-family: 'Tajawal';
+  font-family: 'Cairo';
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url("fonts/tajawal-medium.ttf") format("truetype");
+  src: url("fonts/cairo-medium.ttf") format("truetype");
 }
 
 @font-face {
-  font-family: 'Tajawal';
+  font-family: 'Cairo';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url("fonts/tajawal-bold.ttf") format("truetype");
+  src: url("fonts/cairo-bold.ttf") format("truetype");
 }
 
 @font-face {
-  font-family: 'Tajawal';
+  font-family: 'Cairo';
   font-style: normal;
-  font-weight: 800;
+  font-weight: 900;
   font-display: swap;
-  src: url("fonts/tajawal-extrabold.ttf") format("truetype");
+  src: url("fonts/cairo-black.ttf") format("truetype");
 }

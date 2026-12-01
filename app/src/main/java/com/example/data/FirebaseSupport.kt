@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import java.security.SecureRandom
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -472,8 +473,10 @@ class OnlineRoomRepository(
       .take(60)
   }
 
+  private val secureRandom = SecureRandom()
+
   private fun generateCode(): String {
-    return (1..6).map { CODE_CHARS.random() }.joinToString("")
+    return (1..6).map { CODE_CHARS[secureRandom.nextInt(CODE_CHARS.length)] }.joinToString("")
   }
 
   fun observeRoom(roomCode: String): Flow<OnlineRoom?> = flow {
@@ -682,8 +685,14 @@ class OnlineRoomRepository(
       if (json.has("blueRoundWins")) payload["blueRoundWins"] = json.getInt("blueRoundWins").coerceIn(0, 5)
       str("gamePhase", 20)?.takeIf { it in VALID_PHASES }?.let { payload["gamePhase"] = it }
       str("turn", 10)?.takeIf { it == "red" || it == "blue" }?.let { payload["turn"] = it }
-      strList("boardLetters", 81)?.let { payload["boardLetters"] = it }
-      strList("boardOwners", 81)?.let { payload["boardOwners"] = it }
+      strList("boardLetters", 81)
+        ?.map { raw ->
+          raw.replace(Regex("[<>\"'&]"), "").trim().take(4).ifEmpty { "أ" }
+        }
+        ?.let { payload["boardLetters"] = it }
+      strList("boardOwners", 81)
+        ?.map { own -> if (own == "red" || own == "blue") own else "" }
+        ?.let { payload["boardOwners"] = it }
       if (json.has("selectedR")) payload["selectedR"] = json.getInt("selectedR").coerceIn(-1, 8)
       if (json.has("selectedC")) payload["selectedC"] = json.getInt("selectedC").coerceIn(-1, 8)
       str("questionId", 80)?.let { payload["questionId"] = it }
@@ -701,7 +710,9 @@ class OnlineRoomRepository(
       if (json.has("blueCorrect")) payload["blueCorrect"] = json.getInt("blueCorrect").coerceIn(0, 200)
       if (json.has("answerRevealed")) payload["answerRevealed"] = json.getBoolean("answerRevealed")
       str("winnerTeam", 10)?.takeIf { it == "" || it == "red" || it == "blue" }?.let { payload["winnerTeam"] = it }
-      strList("winningPath", 81)?.let { payload["winningPath"] = it }
+      strList("winningPath", 81)
+        ?.filter { Regex("^\\d{1,2},\\d{1,2}$").matches(it) }
+        ?.let { payload["winningPath"] = it }
       if (json.has("matchStartedAtMs")) payload["matchStartedAtMs"] = maxOf(0L, json.getLong("matchStartedAtMs"))
       if (json.has("questionStartedAtMs")) payload["questionStartedAtMs"] = maxOf(0L, json.getLong("questionStartedAtMs"))
       str("skipRequestStatus", 16)?.takeIf { it in VALID_SKIP_STATUSES }?.let { payload["skipRequestStatus"] = it }
@@ -941,7 +952,7 @@ object GoogleAuthHelper {
       val needsRecentCheck = lastSignIn == 0L || (System.currentTimeMillis() - lastSignIn) > 4 * 60 * 1000L
       if (needsRecentCheck) {
         val activity =
-          context as? Activity
+          context.findActivity()
             ?: return Result.failure(IllegalStateException("يتطلب تأكيد الحساب نافذة نشطة"))
         reauthenticateWithGoogle(activity, credentialManager, user)
       }
@@ -954,7 +965,7 @@ object GoogleAuthHelper {
       try {
         user.delete().await()
       } catch (recentEx: FirebaseAuthRecentLoginRequiredException) {
-        val activity = context as? Activity ?: throw recentEx
+        val activity = context.findActivity() ?: throw recentEx
         reauthenticateWithGoogle(activity, credentialManager, user)
         user.delete().await()
       }
