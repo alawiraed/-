@@ -585,7 +585,7 @@
           winnerName: safeWinner,
           redName: safeRed,
           blueName: safeBlue,
-          boardSize: Math.min(9, Math.max(3, Number(boardSize) || 5)),
+          boardSize: Math.min(7, Math.max(3, Number(boardSize) || 5)),
           durationSeconds: Math.min(86400, Math.max(0, Math.round(Number(durationSeconds) || 0))),
           redCorrect: Math.min(200, Math.max(0, Math.round(Number(redCorrect) || 0))),
           blueCorrect: Math.min(200, Math.max(0, Math.round(Number(blueCorrect) || 0))),
@@ -641,7 +641,7 @@
           blueColor: VALID_COLORS.has(blueColor) ? blueColor : "lilac",
           redTone: VALID_TONES.has(redTone) ? redTone : "classic_low",
           blueTone: VALID_TONES.has(blueTone) ? blueTone : "crystal_bell",
-          boardSize: Math.min(9, Math.max(3, Number(boardSize) || 5)),
+          boardSize: Math.min(7, Math.max(3, Number(boardSize) || 5)),
           difficultyMode: validDiffs.has(difficultyMode) ? difficultyMode : "progressive",
           totalRounds: Math.min(5, Math.max(1, Number(totalRounds) || 1)),
           currentRound: 1,
@@ -793,7 +793,7 @@
         const bt = takeStr("blueTone", 30);
         if (bt && VALID_TONES.has(bt)) payload.blueTone = bt;
 
-        if ("boardSize" in json) payload.boardSize = Math.min(9, Math.max(3, Number(json.boardSize) || 5));
+        if ("boardSize" in json) payload.boardSize = Math.min(7, Math.max(3, Number(json.boardSize) || 5));
         const dm = takeStr("difficultyMode", 20);
         if (dm && ["1", "2", "3", "progressive"].includes(dm)) payload.difficultyMode = dm;
         if ("totalRounds" in json) payload.totalRounds = Math.min(5, Math.max(1, Number(json.totalRounds) || 1));
@@ -806,16 +806,16 @@
         const tn = takeStr("turn", 10);
         if (tn === "red" || tn === "blue") payload.turn = tn;
 
-        const bl = takeArr("boardLetters", 81);
+        const bl = takeArr("boardLetters", 49);
         if (bl) {
           payload.boardLetters = bl.map((v) => v.replace(/[<>"'&]/g, "").trim().slice(0, 4) || "أ");
         }
-        const bo = takeArr("boardOwners", 81);
+        const bo = takeArr("boardOwners", 49);
         if (bo) {
           payload.boardOwners = bo.map((v) => (v === "red" || v === "blue" ? v : ""));
         }
-        if ("selectedR" in json) payload.selectedR = Math.min(8, Math.max(-1, Number(json.selectedR)));
-        if ("selectedC" in json) payload.selectedC = Math.min(8, Math.max(-1, Number(json.selectedC)));
+        if ("selectedR" in json) payload.selectedR = Math.min(6, Math.max(-1, Number(json.selectedR)));
+        if ("selectedC" in json) payload.selectedC = Math.min(6, Math.max(-1, Number(json.selectedC)));
 
         ["questionId", "questionLetter", "questionType", "questionText", "questionAnswer", "submittedAnswer"].forEach((k) => {
           const maxL = k === "questionText" ? 400 : (k === "questionAnswer" || k === "submittedAnswer") ? 160 : k === "questionId" ? 80 : k === "questionType" ? 40 : 8;
@@ -836,7 +836,7 @@
 
         const wt = takeStr("winnerTeam", 10);
         if (wt === "" || wt === "red" || wt === "blue") payload.winnerTeam = wt;
-        const wp = takeArr("winningPath", 81);
+        const wp = takeArr("winningPath", 49);
         if (wp) payload.winningPath = wp.filter((v) => /^\d{1,2},\d{1,2}$/.test(v));
         if ("matchStartedAtMs" in json) payload.matchStartedAtMs = Math.max(0, Number(json.matchStartedAtMs) || 0);
         if ("questionStartedAtMs" in json) payload.questionStartedAtMs = Math.max(0, Number(json.questionStartedAtMs) || 0);

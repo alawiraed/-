@@ -295,7 +295,7 @@ class UserProfileRepository(
       val safeRed = redName.trim().ifEmpty { "الفريق الأول" }.take(60)
       val safeBlue = blueName.trim().ifEmpty { "الفريق الثاني" }.take(60)
       val safeWinner = winnerName.trim().ifEmpty { if (safeTeam == "red") safeRed else safeBlue }.take(60)
-      val safeBoardSize = boardSize.coerceIn(3, 9)
+      val safeBoardSize = boardSize.coerceIn(3, 7)
       val safeDuration = durationSeconds.coerceIn(0L, 86400L)
       val safeRedCorrect = redCorrect.coerceIn(0, 200)
       val safeBlueCorrect = blueCorrect.coerceIn(0, 200)
@@ -540,7 +540,7 @@ class OnlineRoomRepository(
       val safeBlueColor = if (blueColor in VALID_COLORS) blueColor else "lilac"
       val safeRedTone = if (redTone in VALID_TONES) redTone else "classic_low"
       val safeBlueTone = if (blueTone in VALID_TONES) blueTone else "crystal_bell"
-      val safeBoardSize = boardSize.coerceIn(3, 9)
+      val safeBoardSize = boardSize.coerceIn(3, 7)
       val safeTotalRounds = totalRounds.coerceIn(1, 5)
       val safeDifficultyMode = if (difficultyMode in VALID_DIFFICULTY_MODES) difficultyMode else "progressive"
 
@@ -677,7 +677,7 @@ class OnlineRoomRepository(
       str("blueColor", 20)?.takeIf { it in VALID_COLORS }?.let { payload["blueColor"] = it }
       str("redTone", 30)?.takeIf { it in VALID_TONES }?.let { payload["redTone"] = it }
       str("blueTone", 30)?.takeIf { it in VALID_TONES }?.let { payload["blueTone"] = it }
-      if (json.has("boardSize")) payload["boardSize"] = json.getInt("boardSize").coerceIn(3, 9)
+      if (json.has("boardSize")) payload["boardSize"] = json.getInt("boardSize").coerceIn(3, 7)
       str("difficultyMode", 20)?.takeIf { it in VALID_DIFFICULTY_MODES }?.let { payload["difficultyMode"] = it }
       if (json.has("totalRounds")) payload["totalRounds"] = json.getInt("totalRounds").coerceIn(1, 5)
       if (json.has("currentRound")) payload["currentRound"] = json.getInt("currentRound").coerceIn(1, 5)
@@ -685,16 +685,16 @@ class OnlineRoomRepository(
       if (json.has("blueRoundWins")) payload["blueRoundWins"] = json.getInt("blueRoundWins").coerceIn(0, 5)
       str("gamePhase", 20)?.takeIf { it in VALID_PHASES }?.let { payload["gamePhase"] = it }
       str("turn", 10)?.takeIf { it == "red" || it == "blue" }?.let { payload["turn"] = it }
-      strList("boardLetters", 81)
+      strList("boardLetters", 49)
         ?.map { raw ->
           raw.replace(Regex("[<>\"'&]"), "").trim().take(4).ifEmpty { "أ" }
         }
         ?.let { payload["boardLetters"] = it }
-      strList("boardOwners", 81)
+      strList("boardOwners", 49)
         ?.map { own -> if (own == "red" || own == "blue") own else "" }
         ?.let { payload["boardOwners"] = it }
-      if (json.has("selectedR")) payload["selectedR"] = json.getInt("selectedR").coerceIn(-1, 8)
-      if (json.has("selectedC")) payload["selectedC"] = json.getInt("selectedC").coerceIn(-1, 8)
+      if (json.has("selectedR")) payload["selectedR"] = json.getInt("selectedR").coerceIn(-1, 6)
+      if (json.has("selectedC")) payload["selectedC"] = json.getInt("selectedC").coerceIn(-1, 6)
       str("questionId", 80)?.let { payload["questionId"] = it }
       str("questionLetter", 8)?.let { payload["questionLetter"] = it }
       str("questionType", 40)?.let { payload["questionType"] = it }
@@ -710,7 +710,7 @@ class OnlineRoomRepository(
       if (json.has("blueCorrect")) payload["blueCorrect"] = json.getInt("blueCorrect").coerceIn(0, 200)
       if (json.has("answerRevealed")) payload["answerRevealed"] = json.getBoolean("answerRevealed")
       str("winnerTeam", 10)?.takeIf { it == "" || it == "red" || it == "blue" }?.let { payload["winnerTeam"] = it }
-      strList("winningPath", 81)
+      strList("winningPath", 49)
         ?.filter { Regex("^\\d{1,2},\\d{1,2}$").matches(it) }
         ?.let { payload["winningPath"] = it }
       if (json.has("matchStartedAtMs")) payload["matchStartedAtMs"] = maxOf(0L, json.getLong("matchStartedAtMs"))

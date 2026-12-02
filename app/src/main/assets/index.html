@@ -367,6 +367,14 @@
       border: 2px solid var(--ink);
     }
 
+    #btnHomePlayPresenter {
+      grid-column: 1 / -1;
+      min-height: 76px;
+      background: var(--surface);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+    }
+
     .home-mode-title { font-size: 17px; font-weight: 900; line-height: 1.25; }
     .home-mode-sub { font-size: 13px; font-weight: 500; line-height: 1.3; opacity: 0.9; }
 
@@ -557,34 +565,153 @@
       border: 2px solid var(--ink);
     }
 
+    #setupScreen {
+      padding: 10px;
+    }
+
+    #setupScreen .setup-card {
+      padding: 12px;
+      gap: 10px;
+    }
+
+    #setupScreen .brand-header {
+      padding-bottom: 10px;
+      gap: 8px;
+    }
+
+    #setupScreen .brand-logo {
+      width: 38px;
+      height: 38px;
+    }
+
+    #setupScreen .brand-title h1 {
+      font-size: 19px;
+    }
+
+    #setupScreen .header-tools {
+      gap: 6px;
+    }
+
+    #setupScreen .header-tools .btn-sm {
+      min-height: 38px;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+
+    @media (max-width: 639px) {
+      #setupScreen .brand-header {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      #setupScreen .brand-title p {
+        display: none;
+      }
+      #setupScreen .header-tools {
+        display: flex;
+        justify-content: space-between;
+        width: 100%;
+      }
+      #setupScreen .header-tools #btnBackHome {
+        flex: 1;
+      }
+      #setupScreen .header-tools .btn:not(#btnBackHome) > span {
+        display: none;
+      }
+      #setupScreen .header-tools .btn:not(#btnBackHome) {
+        min-width: 40px;
+        padding: 6px;
+      }
+    }
+
+    #setupScreen .setup-grid {
+      gap: 10px;
+    }
+
+    #setupScreen .field-group {
+      padding: 12px;
+      border-radius: 14px;
+    }
+
+    #setupScreen .field-label-row {
+      margin-bottom: 8px;
+    }
+
+    #setupScreen .field-group label {
+      font-size: 15px;
+      margin-bottom: 8px;
+    }
+
+    #setupScreen .field-dir-pill {
+      font-size: 12px;
+      padding: 3px 8px;
+    }
+
+    #setupScreen .text-input {
+      min-height: 42px;
+      padding: 8px 12px;
+      font-size: 14px;
+    }
+
+    #setupScreen #boardSizeGroup,
+    #setupScreen #difficultyModeGroup {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    #setupScreen #roundsCountGroup {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    #setupScreen .seg-btn {
+      min-width: 0;
+      width: 100%;
+      min-height: 40px;
+      padding: 4px 2px;
+      font-size: 14px;
+      border-radius: 10px;
+    }
+
+    @media (hover: none), (max-width: 767px) {
+      #setupKeyboardGroup {
+        display: none;
+      }
+    }
+
+    #setupScreen.presenter-mode .tone-section,
+    #setupScreen.presenter-mode #setupKeyboardGroup {
+      display: none;
+    }
+
     #setupScreen .color-swatch-row {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-      margin-top: 10px;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      gap: 5px;
+      margin-top: 8px;
     }
 
     #setupScreen .color-swatch {
-      display: flex;
-      flex-direction: column;
+      width: 100%;
+      min-width: 0;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 4px;
-      min-height: 48px;
-      padding: 6px 4px;
-      border-radius: 12px;
-      border: 2px solid var(--ink);
+      height: 38px;
+      padding: 0;
+      border-radius: 10px;
+      border: 1.5px solid var(--ink);
       background: var(--surface);
       color: var(--ink);
-      font-size: 13px;
-      font-weight: 700;
       cursor: pointer;
     }
+    #setupScreen .color-swatch-name { display: none; }
     #setupScreen .color-swatch-circle {
       width: 22px;
       height: 22px;
       border-radius: 50%;
-      border: 2px solid var(--ink);
+      border: 1.5px solid var(--ink);
       display: grid;
       place-items: center;
       font-size: 12px;
@@ -594,25 +721,26 @@
     #setupScreen .color-swatch.active {
       background: var(--team1);
       color: #1B2A41;
+      border-width: 2px;
     }
-    #setupScreen .color-swatch.other-team { opacity: 0.5; border-style: dashed; }
+    #setupScreen .color-swatch.other-team { opacity: 0.42; border-style: dashed; }
 
     .tone-section {
-      margin-top: 12px;
-      padding-top: 12px;
-      border-top: 2px solid var(--ink);
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1.5px solid var(--ink);
     }
     .tone-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
     .tone-header-label {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       font-size: 13px;
       font-weight: 700;
       color: var(--muted);
@@ -620,47 +748,67 @@
     .tone-test-btn {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      min-height: 44px;
-      padding: 6px 12px;
-      border-radius: 12px;
-      border: 2px solid var(--ink);
+      gap: 4px;
+      min-height: 32px;
+      padding: 3px 10px;
+      border-radius: 10px;
+      border: 1.5px solid var(--ink);
       background: var(--surface);
       color: var(--ink);
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       cursor: pointer;
     }
     .tone-picker-row {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
+      gap: 6px;
     }
     .tone-chip {
-      display: flex;
-      flex-direction: column;
+      width: 100%;
+      min-width: 0;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 2px;
-      min-height: 44px;
-      padding: 6px 4px;
-      border-radius: 12px;
-      border: 2px solid var(--ink);
+      min-height: 36px;
+      padding: 4px 6px;
+      border-radius: 10px;
+      border: 1.5px solid var(--ink);
       background: var(--surface);
       color: var(--ink);
       font-size: 13px;
       font-weight: 700;
+      white-space: nowrap;
       cursor: pointer;
     }
-    .tone-chip.active { background: var(--team1); color: #1B2A41; }
-    .tone-chip.other-team { opacity: 0.5; border-style: dashed; }
-    .tone-chip-freq {
-      font-size: 12px;
-      font-weight: 500;
-      color: inherit;
-      opacity: 0.82;
-      direction: ltr;
-      unicode-bidi: isolate;
+    .tone-chip.active { background: var(--team1); color: #1B2A41; border-width: 2px; }
+    .tone-chip.other-team { opacity: 0.42; border-style: dashed; }
+    .tone-chip-freq { display: none; }
+
+    #setupScreen .setup-footer {
+      padding-top: 10px;
+      gap: 8px;
+    }
+
+    @media (max-width: 639px) {
+      #setupScreen .setup-footer {
+        flex-direction: column-reverse;
+        align-items: stretch;
+      }
+      #setupScreen .setup-action-row {
+        width: 100%;
+      }
+      #setupScreen .setup-action-row .btn {
+        flex: 1;
+        min-height: 48px;
+      }
+      #setupScreen .bank-status-pill {
+        text-align: center;
+        border: none;
+        background: transparent;
+        padding: 2px 4px;
+        font-size: 12px;
+      }
     }
 
     .setup-footer {
@@ -1044,10 +1192,12 @@
       width: auto;
       height: auto;
       display: block;
+      touch-action: manipulation;
     }
 
     .hex-group {
       cursor: pointer;
+      touch-action: manipulation;
       transition: transform 0.16s ease;
       transform-box: fill-box;
       transform-origin: center;
@@ -1168,6 +1318,18 @@
     }
 
     .host-controls { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+    .btn-presenter-red {
+      background: var(--team1-main) !important;
+      color: var(--team1-on-fill, #1B2A41) !important;
+      border: 2px solid var(--ink) !important;
+      font-weight: 900;
+    }
+    .btn-presenter-blue {
+      background: var(--team2-main) !important;
+      color: var(--team2-on-fill, #1B2A41) !important;
+      border: 2px solid var(--ink) !important;
+      font-weight: 900;
+    }
 
     /* ================= الجرسان ================= */
     .buzzer-btn {
@@ -1271,6 +1433,18 @@
       .board-wrap { flex: 1 1 auto; min-height: 0; }
       #hexBoardSvg { max-height: 100%; }
       .buzzer-btn { min-height: 64px; padding: 6px; }
+    }
+
+    #gameScreen.presenter-mode {
+      grid-template-rows: auto 1fr;
+      grid-template-columns: 1fr;
+      grid-template-areas:
+        "hud"
+        "stage";
+    }
+    #gameScreen.presenter-mode #redBuzzer,
+    #gameScreen.presenter-mode #blueBuzzer {
+      display: none !important;
     }
 
     /* ================= النوافذ المنبثقة والتنبيهات ================= */
@@ -1484,6 +1658,11 @@
             <span class="home-mode-title">اللعب أونلاين</span>
             <span class="home-mode-sub">غرفة برمز ورابط دعوة</span>
           </button>
+          <button type="button" class="btn home-action-btn home-mode-card" id="btnHomePlayPresenter">
+            <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+            <span class="home-mode-title">وضع المقدم</span>
+            <span class="home-mode-sub">إدارة المسابقة بدون جرس وإظهار الإجابة للمقدّم</span>
+          </button>
         </div>
         <button type="button" class="btn home-action-btn" id="btnHomeHistory">
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
@@ -1506,7 +1685,7 @@
         </button>
       </div>
 
-      <div class="home-meta-note" id="homeStatusNote">اختر «اللعب المحلي» للمنافسة على نفس الجهاز، أو «اللعب أونلاين» لإنشاء غرفة برمز ورابط</div>
+      <div class="home-meta-note" id="homeStatusNote">اختر «اللعب المحلي»، «اللعب أونلاين» أو «وضع المقدم» لإدارة المسابقة</div>
       <div class="home-privacy-row">
         <button type="button" class="home-privacy-link" id="btnHomePrivacyPolicy">
           <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
@@ -1770,8 +1949,8 @@
             <img src="logo_display.png" alt="" />
           </div>
           <div>
-            <h1>إعدادات المباراة</h1>
-            <p>خصّص أسماء الفرق وألوانها ونغمة الجرس وحجم الخلية قبل البدء</p>
+            <h1 id="setupScreenTitle">إعدادات المباراة</h1>
+            <p id="setupScreenSubtitle">خصّص أسماء الفرق وألوانها ونغمة الجرس وحجم الخلية قبل البدء</p>
           </div>
         </div>
         <div class="header-tools">
@@ -1900,7 +2079,6 @@
             <button type="button" class="seg-btn" data-val="4">4×4</button>
             <button type="button" class="seg-btn active" data-val="5">5×5</button>
             <button type="button" class="seg-btn" data-val="7">7×7</button>
-            <button type="button" class="seg-btn" data-val="9">9×9</button>
           </div>
         </div>
         <div class="field-group" id="roundsCountCard">
@@ -2067,9 +2245,10 @@
           />
           <button type="button" class="btn btn-primary" id="btnSubmitOnlineAnswer">
             <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-            <span>إرسال</span>
+            <span id="btnSubmitOnlineAnswerLabel">إرسال</span>
           </button>
         </div>
+        <div class="online-wait-hint hidden" id="onlineAiJudgeStatus"></div>
         <div class="online-wait-hint hidden" id="onlineWaitAnswerHint"></div>
         <div class="online-wait-hint hidden" id="onlineSkipWaitHint"></div>
         <div class="online-skip-approval hidden" id="onlineSkipApprovalBox">
@@ -2101,6 +2280,16 @@
             <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
             <span>تخطّي السؤال</span>
           </button>
+          <button type="button" class="btn btn-sm btn-presenter-red hidden" id="btnPresenterAwardRed">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>الفريق الأول</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-presenter-blue hidden" id="btnPresenterAwardBlue">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>الفريق الثاني</span>
+          </button>
+          <button type="button" class="btn btn-sm hidden" id="btnPresenterSwapQ">تبديل السؤال</button>
+          <button type="button" class="btn btn-sm hidden" id="btnPresenterNoWinner">بدون إجابة</button>
           <button type="button" class="btn btn-sm btn-info hidden" id="btnNextTurn">متابعة اللعب</button>
         </div>
       </div>
@@ -2526,14 +2715,19 @@
         pendingInvite: "",
         applyingRemote: false,
         lastQuestionId: "",
+        lastRound1StartedAtMs: 0,
         lastWinKey: "",
         lastQuickMsgId: "",
         submittedAnswer: "",
+        aiJudging: null,
+        aiJudgeError: "",
         questionStartedAtMs: 0,
         skipRequestStatus: "",
         skipRequestBy: ""
       },
       matchStartedAt: 0,
+      presenterMode: false,
+      presenterActionGuardUntil: 0,
       paused: false,
       prevPhaseBeforePause: null,
       theme: "light",
@@ -2582,6 +2776,7 @@
       questionFullyRevealed: false,
       renderedQuestionId: null,
       usedIds: new Set(),
+      usedQuestionTexts: new Set(),
       usedAnswers: new Set(),
       customQuestions: [],
       allQuestions: [],
@@ -2619,6 +2814,110 @@
         .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
         .replace(/^ال/, "")
         .replace(/[إآا]/g, "أ");
+    }
+
+    function normalizeQuestionTextKey(text) {
+      return String(text || "")
+        .trim()
+        .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+        .replace(/[إآا]/g, "أ")
+        .replace(/ة/g, "ه")
+        .replace(/ى/g, "ي")
+        .replace(/[^\u0600-\u06FF0-9A-Za-z\s]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function getOnlineUsedStorageKey(roomCode) {
+      const code = String(roomCode || (state.online && state.online.roomCode) || "").trim().toUpperCase();
+      return code ? `horoof_online_used_${code}` : "";
+    }
+
+    function persistOnlineUsedQuestions() {
+      if (!state.online || !state.online.active || !state.online.roomCode) return;
+      const key = getOnlineUsedStorageKey(state.online.roomCode);
+      if (!key) return;
+      try {
+        sessionStorage.setItem(key, JSON.stringify({
+          ids: Array.from(state.usedIds),
+          texts: Array.from(state.usedQuestionTexts),
+          answers: Array.from(state.usedAnswers)
+        }));
+      } catch (_) {}
+    }
+
+    function restoreOnlineUsedQuestions(roomCode) {
+      const key = getOnlineUsedStorageKey(roomCode);
+      if (!key) return;
+      try {
+        const raw = sessionStorage.getItem(key);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.ids)) {
+          parsed.ids.forEach(id => { if (id) state.usedIds.add(String(id)); });
+        }
+        if (Array.isArray(parsed.texts)) {
+          parsed.texts.forEach(t => { if (t) state.usedQuestionTexts.add(String(t)); });
+        }
+        if (Array.isArray(parsed.answers)) {
+          parsed.answers.forEach(a => { if (a) state.usedAnswers.add(String(a)); });
+        }
+      } catch (_) {}
+    }
+
+    function clearOnlineUsedQuestionsStorage(roomCode) {
+      const key = getOnlineUsedStorageKey(roomCode);
+      if (!key) return;
+      try { sessionStorage.removeItem(key); } catch (_) {}
+    }
+
+    function markQuestionUsed(q) {
+      if (!q || typeof q !== "object") return;
+      let changed = false;
+      if (q.id) {
+        const sid = String(q.id);
+        if (!state.usedIds.has(sid)) {
+          state.usedIds.add(sid);
+          changed = true;
+        }
+      }
+      const qKey = normalizeQuestionTextKey(q.question);
+      if (qKey && !state.usedQuestionTexts.has(qKey)) {
+        state.usedQuestionTexts.add(qKey);
+        changed = true;
+      }
+      const aKey = normalizeAnswerKey(q.answer);
+      if (aKey && !state.usedAnswers.has(aKey)) {
+        state.usedAnswers.add(aKey);
+        changed = true;
+      }
+      if (changed) persistOnlineUsedQuestions();
+    }
+
+    function isQuestionAlreadyUsed(q) {
+      if (!q || typeof q !== "object") return false;
+      if (q.id && state.usedIds.has(String(q.id))) return true;
+      const qKey = normalizeQuestionTextKey(q.question);
+      if (qKey && state.usedQuestionTexts.has(qKey)) return true;
+      return false;
+    }
+
+    function clearUsedQuestionTracking(roomCode) {
+      state.usedIds = new Set();
+      state.usedQuestionTexts = new Set();
+      state.usedAnswers = new Set();
+      clearOnlineUsedQuestionsStorage(roomCode);
+    }
+
+    const ALLOWED_BOARD_SIZES = new Set([3, 4, 5, 7]);
+    function normalizeBoardSize(val) {
+      const n = Number(val);
+      if (ALLOWED_BOARD_SIZES.has(n)) return n;
+      if (n >= 7) return 7;
+      if (n >= 5) return 5;
+      if (n === 4) return 4;
+      if (n === 3) return 3;
+      return 5;
     }
 
     function shuffleArray(arr) {
@@ -2846,18 +3145,19 @@
       return best >= INF ? "∞" : best;
     }
 
-    // توليد حروف اللوحة دون تكرار في الجولة (قدر الإمكان عند 7×7 و9×9 بمجموعات كاملة من 28 حرفاً)
+    // توليد حروف اللوحة دون تكرار في الجولة (قدر الإمكان عند 7×7 بمجموعات كاملة من 28 حرفاً)
     function createBoard(size) {
-      const total = size * size;
+      const safeSize = normalizeBoardSize(size);
+      const total = safeSize * safeSize;
       const pool = [];
       while (pool.length < total) {
         pool.push(...shuffleArray(LETTERS));
       }
       const board = [];
       let idx = 0;
-      for (let r = 0; r < size; r++) {
+      for (let r = 0; r < safeSize; r++) {
         const row = [];
-        for (let c = 0; c < size; c++) {
+        for (let c = 0; c < safeSize; c++) {
           row.push({ r, c, letter: pool[idx++], owner: null });
         }
         board.push(row);
@@ -3032,11 +3332,11 @@
           html += `<g class="${cls}" data-r="${r}" data-c="${c}">`;
           html += `<polygon class="hex-poly" points="${hexPoints(x, y, R)}" fill="${fill}" stroke="${inkColor}" stroke-width="1.5" stroke-linejoin="round"/>`;
           if (cell.owner === "red") {
-            html += `<text x="${x}" y="${y - 17}" text-anchor="middle" font-family="Cairo, sans-serif" font-size="9.5" font-weight="900" fill="${c1Text}" opacity="0.9">▲</text>`;
+            html += `<text x="${x}" y="${y - 17}" text-anchor="middle" font-family="Cairo, sans-serif" font-size="9.5" font-weight="900" fill="${c1Text}" opacity="0.9" pointer-events="none">▲</text>`;
           } else if (cell.owner === "blue") {
-            html += `<text x="${x}" y="${y - 17}" text-anchor="middle" font-family="Cairo, sans-serif" font-size="9.5" font-weight="900" fill="${c2Text}" opacity="0.9">◆</text>`;
+            html += `<text x="${x}" y="${y - 17}" text-anchor="middle" font-family="Cairo, sans-serif" font-size="9.5" font-weight="900" fill="${c2Text}" opacity="0.9" pointer-events="none">◆</text>`;
           }
-          html += `<text x="${x}" y="${y + 9}" text-anchor="middle" font-family="Cairo, sans-serif" font-size="${size >= 9 ? 23 : 28}" font-weight="700" fill="${textColor}">${escapeHtml(cell.letter)}</text>`;
+          html += `<text x="${x}" y="${y + 9}" text-anchor="middle" font-family="Cairo, sans-serif" font-size="${size >= 9 ? 23 : 28}" font-weight="700" fill="${textColor}" pointer-events="none">${escapeHtml(cell.letter)}</text>`;
           html += `</g>`;
         }
       }
@@ -3046,16 +3346,6 @@
       }
 
       svg.innerHTML = html;
-
-      // ربط النقر على الخلايا
-      svg.querySelectorAll(".hex-group").forEach(g => {
-        g.addEventListener("pointerdown", (e) => {
-          e.preventDefault();
-          const r = Number(g.dataset.r);
-          const c = Number(g.dataset.c);
-          onCellClicked(r, c);
-        });
-      });
     }
 
     /* ================= اختيار سؤال مناسب من البنك ================= */
@@ -3070,23 +3360,36 @@
       let candidates = state.allQuestions.filter(q =>
         q.letter === letter &&
         cats.has(q.category) &&
-        !state.usedIds.has(q.id) &&
+        !isQuestionAlreadyUsed(q) &&
         !state.usedAnswers.has(normalizeAnswerKey(q.answer))
       );
 
       if (candidates.length === 0) {
-        // توسعة البحث في كل المجالات المختارة حتى لو تكررت الإجابة بعد نفاد المخزون
-        candidates = state.allQuestions.filter(q => q.letter === letter && cats.has(q.category) && !state.usedIds.has(q.id));
+        // توسعة البحث في المجالات المختارة مع منع تكرار أي سؤال ظهر في المباراة مطلقاً
+        candidates = state.allQuestions.filter(q =>
+          q.letter === letter &&
+          cats.has(q.category) &&
+          !isQuestionAlreadyUsed(q)
+        );
       }
       if (candidates.length === 0) {
-        const curId = state.currentQuestion ? state.currentQuestion.id : null;
-        const allForLetter = state.allQuestions.filter(q => q.letter === letter);
-        const nonRepeating = curId ? allForLetter.filter(q => q.id !== curId) : allForLetter;
-        candidates = nonRepeating.length > 0 ? nonRepeating : allForLetter;
+        // توسعة البحث في كل المجالات مع منع تكرار أي سؤال أو إجابة ظهرت في المباراة
+        candidates = state.allQuestions.filter(q =>
+          q.letter === letter &&
+          !isQuestionAlreadyUsed(q) &&
+          !state.usedAnswers.has(normalizeAnswerKey(q.answer))
+        );
       }
       if (candidates.length === 0) {
-        return {
-          id: `fallback_${Date.now()}`,
+        // آخر توسعة: أي سؤال غير مستخدم مطلقاً لهذا الحرف في البنك كاملًا
+        candidates = state.allQuestions.filter(q =>
+          q.letter === letter &&
+          !isQuestionAlreadyUsed(q)
+        );
+      }
+      if (candidates.length === 0) {
+        const fallback = {
+          id: `fallback_${letter}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           letter,
           category: "ثقافة عامة ومنوعات",
           difficulty: 1,
@@ -3095,6 +3398,8 @@
           answer: `كلمة بحرف ${letter}`,
           alt: []
         };
+        markQuestionUsed(fallback);
+        return fallback;
       }
 
       const diffMatched = candidates.filter(q => Number(q.difficulty) === targetDiff);
@@ -3105,8 +3410,7 @@
         finalPool = secondaryMatched.length > 0 ? secondaryMatched : candidates;
       }
       const chosen = finalPool[Math.floor(Math.random() * finalPool.length)];
-      state.usedIds.add(chosen.id);
-      state.usedAnswers.add(normalizeAnswerKey(chosen.answer));
+      markQuestionUsed(chosen);
       return chosen;
     }
 
@@ -3223,7 +3527,7 @@
     }
 
     function serializeOnlineBoard() {
-      const size = state.board.length || Number(state.config.boardSize) || 5;
+      const size = state.board.length || normalizeBoardSize(state.config.boardSize);
       const letters = [];
       const owners = [];
       for (let r = 0; r < size; r++) {
@@ -3259,7 +3563,7 @@
           redName,
           redColor: state.config.redColor,
           redTone: state.config.redTone,
-          boardSize: Number(state.config.boardSize) || 5,
+          boardSize: normalizeBoardSize(state.config.boardSize),
           difficultyMode: ["1", "2", "3", "progressive"].includes(String(state.config.difficultyMode)) ? String(state.config.difficultyMode) : "progressive",
           totalRounds: Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1))
         });
@@ -3302,6 +3606,7 @@
         state.config.redName = state.config.redName || def1;
         state.config.blueName = state.config.blueName || def2;
       }
+      state.config.boardSize = normalizeBoardSize(state.config.boardSize);
       state.config.totalRounds = Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1));
       state.config.selectedCategories = new Set(CATEGORIES);
       applyTeamColorVars();
@@ -3316,8 +3621,8 @@
           blueWins: 0,
           seriesFinished: false
         };
-        state.usedIds = new Set();
-        state.usedAnswers = new Set();
+        clearUsedQuestionTracking();
+        state.online.lastRound1StartedAtMs = 0;
       }
 
       state.board = createBoard(state.config.boardSize);
@@ -3367,6 +3672,7 @@
         state.phase = "question";
         state.online.hostReady = false;
         state.online.guestReady = false;
+        if (!continueSeries) state.online.lastRound1StartedAtMs = qStartMs;
         state.online.lastQuestionId = firstQ.id;
         state.online.questionStartedAtMs = qStartMs;
         state.online.skipRequestStatus = "";
@@ -3436,9 +3742,10 @@
       if (!state.online.active) {
         saveUndoSnapshot();
       }
+      const isPresenter = Boolean(state.presenterMode && !state.online.active);
       state.selectedCell = { r, c };
       state.currentQuestion = pickQuestionForLetter(cell.letter);
-      state.answerRevealed = false;
+      state.answerRevealed = isPresenter;
       state.winnerBuzzTeam = null;
       state.lockedOut = { red: false, blue: false };
       state.phase = "question";
@@ -3450,6 +3757,12 @@
       state.online.skipRequestBy = "";
       clearTimers();
       startQuestionReveal(state.currentQuestion.question);
+      if (isPresenter) {
+        state.presenterActionGuardUntil = Date.now() + 450;
+        revealAllQuestionWords();
+        updateUI();
+        return;
+      }
       if (state.online.active) {
         syncOnlineRoomPayload({
           gamePhase: "question",
@@ -3503,6 +3816,7 @@
 
     function handleBuzz(team) {
       if (state.paused) return;
+      if (state.presenterMode && !state.online.active) return;
       if (state.online.active && state.online.mySlot && team !== state.online.mySlot) {
         return;
       }
@@ -3581,12 +3895,19 @@
     function startAnswerCountdown() {
       clearInterval(state.answerTimerId);
       state.answerTimerId = setInterval(() => {
-        if (state.paused || state.phase !== "answering") return;
+        if (state.paused || state.phase !== "answering" || state.online.aiJudging) return;
         state.timerRemaining -= 1;
         if (state.timerRemaining <= 5 && state.timerRemaining > 0) {
           SoundFX.tick();
         }
-        if (state.timerRemaining <= 0) {
+        const isRemoteAnswerer = Boolean(
+          state.online.active &&
+          state.winnerBuzzTeam &&
+          state.online.mySlot &&
+          state.winnerBuzzTeam !== state.online.mySlot
+        );
+        const timeoutThreshold = isRemoteAnswerer ? -2 : 0;
+        if (state.timerRemaining <= timeoutThreshold) {
           clearInterval(state.answerTimerId);
           if (!state.online.active || state.online.isHost) {
             judgeAnswer(false, true);
@@ -3614,52 +3935,267 @@
       return normStr
         .split(" ")
         .filter(Boolean)
-        .map((w) => (w.length > 3 && w.startsWith("ال") ? w.slice(2) : w))
+        .map((w) => (w !== "الله" && w.length > 3 && w.startsWith("ال") ? w.slice(2) : w))
         .join(" ");
     }
 
-    function canonicalizeArabicForMatch(normStr) {
-      return stripArabicDefiniteArticle(normStr)
+    function relaxArabicSpelling(normStr, dropConnector = false) {
+      let words = String(normStr || "")
+        .replace(/ئ/g, "ي")
+        .replace(/ؤ/g, "و")
+        .replace(/\b([ا-ي]{3,})ء\b/g, "$1")
+        .replace(/ء/g, "")
+        .replace(/([ا-ي])وو([ا-ي])/g, "$1و$2")
+        .replace(/([ا-ي])يي([ا-ي])/g, "$1ي$2")
+        .replace(/([ا-ي])اا([ا-ي])/g, "$1ا$2")
         .replace(/(^|\s)ابن(?=\s)/g, "$1بن")
         .replace(/(^|\s)ابنه(?=\s)/g, "$1بنت")
         .replace(/(^|\s)عبد\s+([ا-ي]+)/g, "$1عبد$2")
+        .replace(/(^|\s)ابو\s+([ا-ي]+)/g, "$1ابو$2")
+        .replace(/(^|\s)ذو\s+([ا-ي]+)/g, "$1ذو$2")
         .replace(/\s+/g, " ")
-        .trim();
+        .trim()
+        .split(" ")
+        .filter(Boolean)
+        .map((w) => {
+          if (w.length >= 5 && (w.endsWith("ا") || w.endsWith("ي"))) {
+            return w.slice(0, -1) + "ا";
+          }
+          return w;
+        });
+      if (dropConnector && words.length >= 3) {
+        words = words.filter((w, idx) => idx === 0 || (w !== "بن" && w !== "بنت"));
+      }
+      return words.join(" ");
     }
 
-    function isOnlineAnswerCorrect(typedRaw, questionObj) {
-      const normTyped = normalizeArabicAnswer(typedRaw);
-      if (!normTyped || !questionObj) return false;
-      const normTypedNoAl = stripArabicDefiniteArticle(normTyped);
-      const normTypedCanon = canonicalizeArabicForMatch(normTyped);
+    function canonicalizeArabicForMatch(normStr) {
+      return relaxArabicSpelling(stripArabicDefiniteArticle(normStr), false);
+    }
 
-      const candidates = [];
-      if (questionObj.answer) candidates.push(questionObj.answer);
-      if (Array.isArray(questionObj.alt)) candidates.push(...questionObj.alt);
+    function isVowelSkeletonClose(a, b) {
+      if (!a || !b || a.length < 6 || b.length < 6) return false;
+      if (a[0] !== b[0]) return false;
+      if (Math.abs(a.length - b.length) > 1) return false;
+      const vowels = new Set(["ا", "و", "ي", "ه"]);
+      let i = 0;
+      let j = 0;
+      let diffs = 0;
+      while (i < a.length && j < b.length) {
+        if (a[i] === b[j]) {
+          i++;
+          j++;
+          continue;
+        }
+        diffs++;
+        if (diffs > 1) return false;
+        if (a.length > b.length) {
+          if (!vowels.has(a[i])) return false;
+          i++;
+        } else if (b.length > a.length) {
+          if (!vowels.has(b[j])) return false;
+          j++;
+        } else {
+          if (!vowels.has(a[i]) || !vowels.has(b[j])) return false;
+          i++;
+          j++;
+        }
+      }
+      if (i < a.length) {
+        if (diffs > 0 || !vowels.has(a[i])) return false;
+      }
+      if (j < b.length) {
+        if (diffs > 0 || !vowels.has(b[j])) return false;
+      }
+      return true;
+    }
+
+    function isArabicWordRelaxedMatch(wA, wB) {
+      if (!wA || !wB) return false;
+      if (wA === wB) return true;
+      const rA = relaxArabicSpelling(wA, false);
+      const rB = relaxArabicSpelling(wB, false);
+      if (rA === rB) return true;
+      return isVowelSkeletonClose(rA, rB);
+    }
+
+    const GENERIC_HEAD_WORDS = new Set([
+      "علم", "جبل", "جائزه", "قصر", "سوره", "غزوه", "معركه", "مرض", "داء",
+      "قانون", "نظريه", "مبدا", "اسلوب", "حاله", "عمليه", "ظاهره", "دوله",
+      "مدينه", "عاصمه", "نهر", "بحر", "محيط", "مضيق", "خليج", "جزيره",
+      "قاره", "كوكب", "نجم", "مجره", "حرب", "ثوره", "فتح", "زاويه", "قوه",
+      "نسبه", "معدل", "مؤشر", "نظام", "برنامج", "جهاز", "اله", "اداه",
+      "حيوان", "طائر", "طاير", "نبات", "فاكهه", "شجره", "زهره", "سلم",
+      "تمريره", "دردشه", "طائره", "طايره", "ملف", "حاضنه", "شعر", "ادب",
+      "عصر", "سلطنه", "فصل", "يوم", "شهر", "عيد", "خط", "ضابط", "شبه",
+      "دار", "بيت", "مسجد", "جامع", "مطار", "ميناء", "مينا", "كتاب",
+      "روايه", "قصيده", "مسلسل", "فيلم", "نادي", "فريق", "بطوله", "لعبه",
+      "رياضه", "عمله", "لغه", "عنصر", "معدن", "غاز", "سائل", "سايل",
+      "ماده", "مجموعه", "حركه", "منظمه", "هيئه", "شركه", "بنك", "سوق",
+      "صندوق", "حساب", "بطاقه", "شبكه", "موقع", "تطبيق", "رمز", "شعار",
+      "طريق", "جسر", "برج", "سد", "صحراء", "صحرا", "هضبه", "وادي",
+      "بحيره", "شلال", "بركان", "ثمره", "طعام", "حلوي", "شوربه", "سلطه",
+      "خبز", "جبن", "لحم", "صوت", "نغمه", "ايقاع", "اغنيه", "لوحه",
+      "تمثال", "كره", "ثقب", "عنقود", "ثقوب", "ضفدع", "سفينه", "عقد",
+      "هبه", "كلمه", "طريقه", "معاهده", "اتفاقيه", "مؤتمر", "غده", "عظم",
+      "عضو", "شريان", "وريد", "فيتامين", "هرمون", "انزيم", "مركب"
+    ]);
+
+    const INCOMPLETE_PREFIX_WORDS = new Set([
+      "ابو", "ابي", "ابا", "ابن", "بن", "بنت", "ام", "ذو", "ذات", "ذي",
+      "عبد", "ال", "بني", "عبدالله", "عبدالرحمن", "عبدالعزيز", "عبدالملك"
+    ]);
+
+    function doesCandidateMatchTyped(typedRaw, typedWords, typedRelaxed, typedRelaxedDropConn, cand) {
+      const normCand = normalizeArabicAnswer(cand);
+      if (!normCand) return false;
+      if (normalizeArabicAnswer(typedRaw) === normCand) return true;
+
+      const candNoAl = stripArabicDefiniteArticle(normCand);
+      const typedNoAl = typedWords.join(" ");
+      if (typedNoAl && candNoAl && typedNoAl === candNoAl) return true;
+
+      const candRelaxed = relaxArabicSpelling(candNoAl, false);
+      if (typedRelaxed && candRelaxed && typedRelaxed === candRelaxed) return true;
+
+      const candDropConn = relaxArabicSpelling(candNoAl, true);
+      if (typedRelaxedDropConn && candDropConn && typedRelaxedDropConn === candDropConn) return true;
+
+      const candRelaxWords = candRelaxed.split(" ").filter(Boolean);
+      const typedRelaxWords = typedRelaxed.split(" ").filter(Boolean);
+
+      // تطابق كامل كلمة بكلمة مع تسامح حروف العلة للكلمات الطويلة
+      if (typedRelaxWords.length === candRelaxWords.length &&
+          typedRelaxWords.every((tw, idx) => isArabicWordRelaxedMatch(tw, candRelaxWords[idx]))) {
+        return true;
+      }
+
+      // مطابقة بعد حذف "بن/بنت" الوسطية مثل: "عمر الخطاب" <-> "عمر بن الخطاب"
+      const candCoreWords = candDropConn.split(" ").filter(Boolean);
+      const typedCoreWords = typedRelaxedDropConn.split(" ").filter(Boolean);
+      if (typedCoreWords.length === candCoreWords.length &&
+          typedCoreWords.every((tw, idx) => isArabicWordRelaxedMatch(tw, candCoreWords[idx]))) {
+        return true;
+      }
+
+      // قبول الاسم المختصر الأساسي للإجابات المركبة (مثل "زيد" لـ "زيد بن ثابت" أو "صلاح الدين" لـ "صلاح الدين الأيوبي")
+      const prefixPools = [candRelaxWords, candCoreWords];
+      for (const pool of prefixPools) {
+        if (pool.length >= 2 && typedCoreWords.length >= 1 && typedCoreWords.length < pool.length) {
+          const prefixMatch = typedCoreWords.every((tw, idx) => isArabicWordRelaxedMatch(tw, pool[idx]));
+          if (prefixMatch) {
+            if (typedCoreWords.length >= 2) {
+              const joined = typedCoreWords.join("");
+              if (joined.length >= 5 && !INCOMPLETE_PREFIX_WORDS.has(typedCoreWords.join(" "))) {
+                return true;
+              }
+            } else {
+              const single = typedCoreWords[0];
+              if (single.length >= 3 && !GENERIC_HEAD_WORDS.has(single) && !INCOMPLETE_PREFIX_WORDS.has(single)) {
+                return true;
+              }
+            }
+          }
+        }
+      }
+
+      // قبول إضافة كلمة أو كلمتين توضيحيتين بعد الإجابة الكاملة (مثل "بدر الكبرى" لـ "بدر")
+      const hasMultiGuess = /\s+(?:أو|او|أم|ام|ولا)\s+/.test(" " + normalizeArabicAnswer(typedRaw) + " ");
+      if (!hasMultiGuess && typedRelaxWords.length > candRelaxWords.length &&
+          typedRelaxWords.length <= candRelaxWords.length + 2) {
+        const startsWithCand = candRelaxWords.every((cw, idx) => isArabicWordRelaxedMatch(typedRelaxWords[idx], cw));
+        if (startsWithCand) return true;
+      }
+
+      return false;
+    }
+
+    function evaluateOnlineAnswer(typedRaw, questionObj) {
+      const normTyped = normalizeArabicAnswer(typedRaw);
+      const expectedLetter = normalizeArabicChar((questionObj && questionObj.letter) || extractFirstLetter(questionObj && questionObj.answer));
+      if (!normTyped || !questionObj) {
+        return { isCorrect: false, wrongLetter: false, expectedLetter };
+      }
+
+      const typedClean = String(typedRaw || "").trim().replace(/[\u064B-\u065F\u0670\u0640]/g, "");
+      const typedFirst = extractFirstLetter(typedClean);
+      const typedRawFirstChar = normalizeArabicChar(typedClean.charAt(0));
+
+      const rawCandidates = [];
+      if (questionObj.answer) rawCandidates.push(questionObj.answer);
+      if (Array.isArray(questionObj.alt)) rawCandidates.push(...questionObj.alt);
 
       const bankMatch =
         (state.allQuestions || []).find((q) => q.id === questionObj.id) ||
         (state.customQuestions || []).find((q) => q.id === questionObj.id);
       if (bankMatch) {
-        if (bankMatch.answer) candidates.push(bankMatch.answer);
-        if (Array.isArray(bankMatch.alt)) candidates.push(...bankMatch.alt);
+        if (bankMatch.answer) rawCandidates.push(bankMatch.answer);
+        if (Array.isArray(bankMatch.alt)) rawCandidates.push(...bankMatch.alt);
       }
 
-      for (const cand of candidates) {
-        const normCand = normalizeArabicAnswer(cand);
-        if (!normCand) continue;
-        if (normTyped === normCand) return true;
-        const normCandNoAl = stripArabicDefiniteArticle(normCand);
-        if (normTypedNoAl && normCandNoAl && normTypedNoAl === normCandNoAl) return true;
-        const normCandCanon = canonicalizeArabicForMatch(normCand);
-        if (normTypedCanon && normCandCanon && normTypedCanon === normCandCanon) return true;
+      // تصفية الإجابات المقبولة لتطابق حرف الخلية تماماً
+      const seenCand = new Set();
+      const validCandidates = [];
+      for (const cand of rawCandidates) {
+        if (!cand || seenCand.has(cand)) continue;
+        seenCand.add(cand);
+        if (!expectedLetter || extractFirstLetter(cand) === expectedLetter) {
+          validCandidates.push(cand);
+        }
       }
-      return false;
+
+      const typedNoAlWords = stripArabicDefiniteArticle(normTyped).split(" ").filter(Boolean);
+      const typedRelaxed = relaxArabicSpelling(typedNoAlWords.join(" "), false);
+      const typedRelaxedDropConn = relaxArabicSpelling(typedNoAlWords.join(" "), true);
+
+      let letterValidForAnyCandidate = !expectedLetter || typedFirst === expectedLetter;
+      let matched = false;
+
+      for (const cand of validCandidates) {
+        const candClean = String(cand).trim().replace(/[\u064B-\u065F\u0670\u0640]/g, "");
+        const alifHamzaAlException =
+          expectedLetter === "أ" &&
+          typedRawFirstChar === "أ" &&
+          /^[أإآ]ل/.test(candClean);
+
+        if (typedFirst !== expectedLetter && !alifHamzaAlException) {
+          continue;
+        }
+        letterValidForAnyCandidate = true;
+
+        if (doesCandidateMatchTyped(typedRaw, typedNoAlWords, typedRelaxed, typedRelaxedDropConn, cand)) {
+          matched = true;
+          break;
+        }
+      }
+
+      return {
+        isCorrect: matched,
+        wrongLetter: !matched && !letterValidForAnyCandidate,
+        expectedLetter
+      };
+    }
+
+    function isOnlineAnswerCorrect(typedRaw, questionObj) {
+      return evaluateOnlineAnswer(typedRaw, questionObj).isCorrect;
+    }
+
+    function getQuestionAllCandidates(questionObj) {
+      const alts = [];
+      if (questionObj && Array.isArray(questionObj.alt)) alts.push(...questionObj.alt);
+      const bankMatch =
+        (state.allQuestions || []).find((q) => questionObj && q.id && q.id === questionObj.id) ||
+        (state.customQuestions || []).find((q) => questionObj && q.id && q.id === questionObj.id);
+      if (bankMatch && Array.isArray(bankMatch.alt)) {
+        alts.push(...bankMatch.alt);
+      }
+      return Array.from(new Set(alts.filter(Boolean)));
     }
 
     function submitOnlineAnswer() {
       if (!state.online.active || state.paused) return;
       if (state.phase !== "answering" || !state.online.mySlot || state.winnerBuzzTeam !== state.online.mySlot) return;
+      if (state.online.aiJudging) return;
       const input = document.getElementById("onlineAnswerInput");
       const raw = input ? input.value.trim() : "";
       if (!raw) {
@@ -3668,15 +4204,96 @@
         return;
       }
       const safeSubmitted = raw.slice(0, 160);
-      const isCorrect = isOnlineAnswerCorrect(safeSubmitted, state.currentQuestion);
-      if (input) input.value = "";
-      showToast(isCorrect ? "إجابة صحيحة!" : "إجابة خاطئة!");
-      judgeAnswer(isCorrect, false, safeSubmitted);
+      const q = state.currentQuestion;
+      const evalRes = evaluateOnlineAnswer(safeSubmitted, q);
+
+      if (evalRes.isCorrect) {
+        if (input) input.value = "";
+        state.online.aiJudgeError = "";
+        showToast("إجابة صحيحة!");
+        judgeAnswer(true, false, safeSubmitted);
+        return;
+      }
+
+      if (evalRes.wrongLetter && evalRes.expectedLetter) {
+        if (input) input.value = "";
+        state.online.aiJudgeError = "";
+        showToast(`يجب أن تبدأ الإجابة بحرف (${evalRes.expectedLetter})!`);
+        judgeAnswer(false, false, safeSubmitted);
+        return;
+      }
+
+      const hasAiBridge = Boolean(
+        window.AndroidBridge && typeof window.AndroidBridge.judgeAnswerWithAi === "function"
+      );
+      if (!hasAiBridge) {
+        if (input) input.value = "";
+        showToast("إجابة خاطئة!");
+        judgeAnswer(false, false, safeSubmitted);
+        return;
+      }
+
+      const requestId = `ai_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      state.online.aiJudging = {
+        requestId,
+        submitted: safeSubmitted,
+        questionId: (q && q.id) || ""
+      };
+      state.online.aiJudgeError = "";
+      updateUI();
+
+      try {
+        const expectedLetter = evalRes.expectedLetter || (q && q.letter) || "";
+        const refAnswer = (q && q.answer) || "";
+        const altsJson = JSON.stringify(getQuestionAllCandidates(q));
+        window.AndroidBridge.judgeAnswerWithAi(
+          requestId,
+          expectedLetter,
+          (q && q.question) || "",
+          refAnswer,
+          altsJson,
+          safeSubmitted
+        );
+      } catch (err) {
+        state.online.aiJudging = null;
+        state.online.aiJudgeError = (err && err.message) ? String(err.message) : "تعذّر بدء التحقق بالذكاء الاصطناعي";
+        showToast(state.online.aiJudgeError);
+        updateUI();
+      }
     }
+
+    window.onAndroidAiJudgeResult = (result) => {
+      const pending = state.online.aiJudging;
+      if (!result || !pending || result.requestId !== pending.requestId) return;
+      const submittedText = pending.submitted;
+      state.online.aiJudging = null;
+
+      if (!state.online.active || state.phase !== "answering" || state.winnerBuzzTeam !== state.online.mySlot) {
+        state.online.aiJudgeError = "";
+        updateUI();
+        return;
+      }
+
+      if (!result.ok || result.error) {
+        state.online.aiJudgeError = String(result.error || "تعذّر التحقق من الإجابة عبر الذكاء الاصطناعي");
+        showToast(state.online.aiJudgeError);
+        updateUI();
+        return;
+      }
+
+      state.online.aiJudgeError = "";
+      const input = document.getElementById("onlineAnswerInput");
+      if (input) input.value = "";
+      const isCorrect = Boolean(result.isCorrect);
+      showToast(isCorrect ? "إجابة صحيحة!" : "إجابة خاطئة!");
+      judgeAnswer(isCorrect, false, submittedText);
+    };
 
     function judgeAnswer(isCorrect, fromTimeout = false, submittedText = "") {
       if (state.phase !== "answering" && state.phase !== "buzz_open" && state.phase !== "question") return;
       clearTimers();
+      state.online.aiJudging = null;
+      state.online.aiJudgeError = "";
       const team = state.winnerBuzzTeam;
       if (!team) return;
       const syncedSubmitted = String(submittedText || "").slice(0, 160);
@@ -3981,6 +4598,74 @@
       updateUI();
     }
 
+    function presenterAwardCell(team) {
+      if (!state.presenterMode || state.online.active) return;
+      if (Date.now() < (state.presenterActionGuardUntil || 0)) return;
+      if (!state.selectedCell || !state.currentQuestion || state.phase === "win") return;
+      clearTimers();
+      state.stats[team].correct += 1;
+      const { r, c } = state.selectedCell;
+      state.board[r][c].owner = team;
+      state.answerRevealed = true;
+      SoundFX.correct();
+
+      const winPath = checkWinBFS(state.board, team);
+      if (winPath) {
+        state.winningPath = new Set(winPath);
+        state.phase = "win";
+        const totalRounds = Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1));
+        state.round.redWins = Math.min(5, (Number(state.round.redWins) || 0) + (team === "red" ? 1 : 0));
+        state.round.blueWins = Math.min(5, (Number(state.round.blueWins) || 0) + (team === "blue" ? 1 : 0));
+        state.round.seriesFinished = state.round.current >= totalRounds;
+        SoundFX.win();
+        updateUI();
+        showWinCelebration(team);
+        return;
+      }
+
+      state.turn = team === "red" ? "blue" : "red";
+      state.selectedCell = null;
+      state.currentQuestion = null;
+      state.renderedQuestionId = null;
+      state.questionWords = [];
+      state.revealedWordCount = 0;
+      state.questionFullyRevealed = false;
+      state.answerRevealed = false;
+      state.winnerBuzzTeam = null;
+      state.phase = "pick_cell";
+      updateUI();
+    }
+
+    function presenterSwapQuestion() {
+      if (!state.presenterMode || state.online.active || !state.selectedCell) return;
+      clearTimers();
+      state.presenterActionGuardUntil = Date.now() + 450;
+      const { r, c } = state.selectedCell;
+      state.currentQuestion = pickQuestionForLetter(state.board[r][c].letter);
+      state.answerRevealed = true;
+      state.phase = "question";
+      startQuestionReveal(state.currentQuestion.question);
+      revealAllQuestionWords();
+      updateUI();
+    }
+
+    function presenterNoWinner() {
+      if (!state.presenterMode || state.online.active || !state.selectedCell) return;
+      if (Date.now() < (state.presenterActionGuardUntil || 0)) return;
+      clearTimers();
+      state.turn = state.turn === "red" ? "blue" : "red";
+      state.selectedCell = null;
+      state.currentQuestion = null;
+      state.renderedQuestionId = null;
+      state.questionWords = [];
+      state.revealedWordCount = 0;
+      state.questionFullyRevealed = false;
+      state.answerRevealed = false;
+      state.winnerBuzzTeam = null;
+      state.phase = "pick_cell";
+      updateUI();
+    }
+
     function undoLastMove() {
       if (state.online.active) {
         showToast("التراجع عن الحركة غير متاح أثناء اللعب أونلاين");
@@ -4016,8 +4701,9 @@
     function updateTimerDOM() {
       const el = document.getElementById("timerDisplay");
       if (state.phase === "answering") {
-        el.textContent = `${state.timerRemaining} ث`;
-        el.classList.toggle("urgent", state.timerRemaining <= 5);
+        const displaySec = Math.max(0, Number(state.timerRemaining) || 0);
+        el.textContent = `${displaySec} ث`;
+        el.classList.toggle("urgent", displaySec <= 5);
       } else if (state.phase === "buzz_open") {
         el.textContent = "الجرس مفتوح";
         el.classList.remove("urgent");
@@ -4031,6 +4717,11 @@
     }
 
     function updateUI() {
+      const isOnline = Boolean(state.online.active);
+      const isPresenter = Boolean(state.presenterMode && !isOnline);
+      const gameScreenEl = document.getElementById("gameScreen");
+      if (gameScreenEl) gameScreenEl.classList.toggle("presenter-mode", isPresenter);
+
       // الأسماء والأدوار وأقصر مسار متبقٍّ
       document.getElementById("hudRedName").textContent = state.config.redName;
       document.getElementById("hudBlueName").textContent = state.config.blueName;
@@ -4052,8 +4743,14 @@
         document.getElementById("hudRedDist").textContent = `• مسار: ${shortestRemainingPath(state.board, "red")}`;
         document.getElementById("hudBlueDist").textContent = `• مسار: ${shortestRemainingPath(state.board, "blue")}`;
       }
-      document.getElementById("hudRedSkips").textContent = `تخطّي: ${state.skipsLeft.red}`;
-      document.getElementById("hudBlueSkips").textContent = `تخطّي: ${state.skipsLeft.blue}`;
+      const redSkipsEl = document.getElementById("hudRedSkips");
+      const blueSkipsEl = document.getElementById("hudBlueSkips");
+      redSkipsEl.textContent = `تخطّي: ${state.skipsLeft.red}`;
+      blueSkipsEl.textContent = `تخطّي: ${state.skipsLeft.blue}`;
+      redSkipsEl.classList.toggle("hidden", isPresenter);
+      blueSkipsEl.classList.toggle("hidden", isPresenter);
+      const timerEl = document.getElementById("timerDisplay");
+      if (timerEl) timerEl.classList.toggle("hidden", isPresenter);
 
       const totalRounds = Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1));
       const curRound = Math.min(totalRounds, Math.max(1, Number(state.round.current) || 1));
@@ -4078,13 +4775,15 @@
       // توهج الشاشة بلون الفريق الفائز بالجرس
       const glow = document.getElementById("screenGlow");
       glow.className = "";
-      if (state.phase === "answering" && state.winnerBuzzTeam) {
+      if (!isPresenter && state.phase === "answering" && state.winnerBuzzTeam) {
         glow.classList.add(state.winnerBuzzTeam);
       }
 
       // حالة الجرسين
       const redBtn = document.getElementById("redBuzzer");
       const blueBtn = document.getElementById("blueBuzzer");
+      redBtn.classList.toggle("hidden", isPresenter);
+      blueBtn.classList.toggle("hidden", isPresenter);
       const redBlockedBySlot = state.online.active && state.online.mySlot && state.online.mySlot !== "red";
       const blueBlockedBySlot = state.online.active && state.online.mySlot && state.online.mySlot !== "blue";
       const redLocked = redBlockedBySlot || state.lockedOut.red || state.phase === "pick_cell" || state.phase === "resolved" || state.phase === "win";
@@ -4115,6 +4814,7 @@
           qText.textContent = "السؤال مخفي أثناء الإيقاف المؤقت";
         } else {
           const shouldRevealAll =
+            isPresenter ||
             state.phase === "resolved" ||
             state.phase === "win" ||
             state.answerRevealed;
@@ -4136,9 +4836,11 @@
         letterBadge.textContent = "حرف: -";
         typeBadge.textContent = "-";
         const turnName = state.turn === "red" ? state.config.redName : state.config.blueName;
-        qText.textContent = state.online.active && state.online.mySlot && state.online.mySlot !== state.turn
-          ? `دور ${turnName}: بانتظار اختياره خلية من اللوحة...`
-          : `دور ${turnName}: اختر خلية سداسية فارغة من اللوحة!`;
+        qText.textContent = isPresenter
+          ? "وضع المقدّم: اختر خلية سداسية من اللوحة لعرض السؤال وإجابته"
+          : (state.online.active && state.online.mySlot && state.online.mySlot !== state.turn
+            ? `دور ${turnName}: بانتظار اختياره خلية من اللوحة...`
+            : `دور ${turnName}: اختر خلية سداسية فارغة من اللوحة!`);
       }
 
       phaseBadge.className = "badge";
@@ -4146,8 +4848,13 @@
         phaseBadge.classList.add("badge-status-wait");
         phaseBadge.textContent = "اختيار خلية";
       } else if (state.phase === "question") {
-        phaseBadge.classList.add("badge-status-wait");
-        phaseBadge.textContent = "يُقرأ السؤال...";
+        if (isPresenter) {
+          phaseBadge.classList.add("badge-status-open");
+          phaseBadge.textContent = "سؤال المقدّم";
+        } else {
+          phaseBadge.classList.add("badge-status-wait");
+          phaseBadge.textContent = "يُقرأ السؤال...";
+        }
       } else if (state.phase === "buzz_open") {
         phaseBadge.classList.add("badge-status-open");
         phaseBadge.textContent = "الجرس مفتوح";
@@ -4162,9 +4869,11 @@
         phaseBadge.textContent = "نهاية المباراة";
       }
 
-      if (q && state.answerRevealed) {
+      if (q && (state.answerRevealed || (isPresenter && state.selectedCell && !state.paused))) {
         const altStr = q.alt && q.alt.length ? ` (أو: ${q.alt.join(" / ")})` : "";
-        ansBox.textContent = `الإجابة الصحيحة: ${q.answer}${altStr}`;
+        ansBox.textContent = isPresenter
+          ? `الإجابة للمقدّم: ${q.answer}${altStr}`
+          : `الإجابة الصحيحة: ${q.answer}${altStr}`;
         ansBox.classList.remove("hidden");
       } else {
         ansBox.classList.add("hidden");
@@ -4186,21 +4895,47 @@
       );
       const onlineAnswerBoxEl = document.getElementById("onlineAnswerBox");
       const onlineAnswerInputEl = document.getElementById("onlineAnswerInput");
+      const onlineAnswerBtnEl = document.getElementById("btnSubmitOnlineAnswer");
+      const onlineAnswerBtnLabelEl = document.getElementById("btnSubmitOnlineAnswerLabel");
+      const onlineAiJudgeStatusEl = document.getElementById("onlineAiJudgeStatus");
       const onlineWaitHintEl = document.getElementById("onlineWaitAnswerHint");
       const submittedAnsEl = document.getElementById("submittedAnswerDisplay");
 
       if (onlineAnswerBoxEl) {
         const wasHidden = onlineAnswerBoxEl.classList.contains("hidden");
         onlineAnswerBoxEl.classList.toggle("hidden", !showOnlineAnswerBox);
+        const isAiJudging = Boolean(showOnlineAnswerBox && state.online.aiJudging);
+        if (onlineAnswerInputEl) {
+          const reqLetter = state.currentQuestion && state.currentQuestion.letter ? state.currentQuestion.letter : "";
+          onlineAnswerInputEl.placeholder = reqLetter
+            ? `اكتب إجابة تبدأ بحرف (${reqLetter})...`
+            : "اكتب إجابتك هنا...";
+          onlineAnswerInputEl.disabled = isAiJudging;
+        }
+        if (onlineAnswerBtnEl) onlineAnswerBtnEl.disabled = isAiJudging;
+        if (onlineAnswerBtnLabelEl) {
+          onlineAnswerBtnLabelEl.textContent = isAiJudging ? "جاري التحقق..." : "إرسال";
+        }
         if (showOnlineAnswerBox && wasHidden && onlineAnswerInputEl) {
           onlineAnswerInputEl.value = "";
           setTimeout(() => {
-            if (!onlineAnswerBoxEl.classList.contains("hidden")) {
+            if (!onlineAnswerBoxEl.classList.contains("hidden") && !onlineAnswerInputEl.disabled) {
               onlineAnswerInputEl.focus();
             }
           }, 40);
         } else if (!showOnlineAnswerBox && onlineAnswerInputEl && document.activeElement === onlineAnswerInputEl) {
           onlineAnswerInputEl.blur();
+        }
+      }
+      if (onlineAiJudgeStatusEl) {
+        const showJudgingMsg = Boolean(showOnlineAnswerBox && state.online.aiJudging);
+        const showErrorMsg = Boolean(showOnlineAnswerBox && !state.online.aiJudging && state.online.aiJudgeError);
+        onlineAiJudgeStatusEl.classList.toggle("hidden", !(showJudgingMsg || showErrorMsg));
+        onlineAiJudgeStatusEl.style.color = showErrorMsg ? "var(--danger)" : "";
+        if (showJudgingMsg) {
+          onlineAiJudgeStatusEl.textContent = "جاري مطابقة المعنى والحرف بالذكاء الاصطناعي...";
+        } else if (showErrorMsg) {
+          onlineAiJudgeStatusEl.textContent = state.online.aiJudgeError;
         }
       }
       if (onlineWaitHintEl) {
@@ -4222,40 +4957,72 @@
         }
       }
 
-      // أزرار المقدم / التحكيم (في المحلي للتحكيم اليدوي، وفي الأونلاين التقييم تلقائي من الإجابة المكتوبة)
-      const showManualJudge = !state.online.active;
-      document.getElementById("btnOpenBuzzNow").classList.toggle("hidden", state.phase !== "question");
+      // أزرار المقدم / التحكيم (في المحلي للتحكيم اليدوي، وفي وضع المقدم بدون جرس، وفي الأونلاين تلقائي)
+      const showManualJudge = !isOnline && !isPresenter;
+      document.getElementById("btnOpenBuzzNow").classList.toggle("hidden", isPresenter || state.phase !== "question");
       document.getElementById("btnJudgeCorrect").classList.toggle("hidden", state.phase !== "answering" || !showManualJudge);
       document.getElementById("btnJudgeWrong").classList.toggle("hidden", state.phase !== "answering" || !showManualJudge);
       document.getElementById("btnRevealAnswer").classList.toggle("hidden", !(q && !state.answerRevealed && state.phase !== "pick_cell" && showManualJudge));
+
+      const showPresenterActions = Boolean(isPresenter && q && state.selectedCell && state.phase === "question");
+      const pRedBtn = document.getElementById("btnPresenterAwardRed");
+      const pBlueBtn = document.getElementById("btnPresenterAwardBlue");
+      const pSwapBtn = document.getElementById("btnPresenterSwapQ");
+      const pNoWinBtn = document.getElementById("btnPresenterNoWinner");
+      if (pRedBtn) {
+        pRedBtn.classList.toggle("hidden", !showPresenterActions);
+        setButtonSpanLabel(pRedBtn, state.config.redName);
+      }
+      if (pBlueBtn) {
+        pBlueBtn.classList.toggle("hidden", !showPresenterActions);
+        setButtonSpanLabel(pBlueBtn, state.config.blueName);
+      }
+      if (pSwapBtn) pSwapBtn.classList.toggle("hidden", !showPresenterActions);
+      if (pNoWinBtn) pNoWinBtn.classList.toggle("hidden", !showPresenterActions);
 
       updateSkipControlsUI();
       syncSkipUnlockTicker();
 
       const nextTurnBtn = document.getElementById("btnNextTurn");
       if (nextTurnBtn) {
-        const canProceedOnline = !state.online.active || !state.online.mySlot || state.online.mySlot === state.turn || state.online.isHost;
-        nextTurnBtn.classList.toggle("hidden", state.phase !== "resolved" || !canProceedOnline);
-        nextTurnBtn.textContent = state.online.active && state.online.mySlot === state.turn
+        const canProceedOnline = !isOnline || !state.online.mySlot || state.online.mySlot === state.turn || state.online.isHost;
+        nextTurnBtn.classList.toggle("hidden", isPresenter || state.phase !== "resolved" || !canProceedOnline);
+        nextTurnBtn.textContent = isOnline && state.online.mySlot === state.turn
           ? "اختر الحرف التالي"
           : "متابعة اللعب";
       }
-      const isOnline = Boolean(state.online.active);
-      [
-        "btnShuffleBoard",
-        "btnFontMinus",
-        "btnFontPlus",
-        "btnUndo",
-        "btnPause",
-        "btnMuteGame",
-        "btnNewRound",
-        "btnBackSetup"
-      ].forEach(id => {
-        const btn = document.getElementById(id);
-        if (btn) btn.classList.toggle("hidden", isOnline);
-      });
-      const qmBtn = document.getElementById("btnQuickMsgGame");
-      if (qmBtn) qmBtn.classList.toggle("hidden", !isOnline);
+
+      if (isPresenter) {
+        // في وضع المقدم تظهر فقط: ملء الشاشة، المظهر، التراجع، الترتيب العشوائي، العودة للإعدادات
+        ["btnShuffleBoard", "btnUndo", "btnThemeGame", "btnFullscreenGame", "btnBackSetup"].forEach(id => {
+          const btn = document.getElementById(id);
+          if (btn) btn.classList.remove("hidden");
+        });
+        ["btnFontMinus", "btnFontPlus", "btnPause", "btnMuteGame", "btnQuickMsgGame", "btnNewRound"].forEach(id => {
+          const btn = document.getElementById(id);
+          if (btn) btn.classList.add("hidden");
+        });
+      } else {
+        [
+          "btnShuffleBoard",
+          "btnFontMinus",
+          "btnFontPlus",
+          "btnUndo",
+          "btnPause",
+          "btnMuteGame",
+          "btnNewRound",
+          "btnBackSetup"
+        ].forEach(id => {
+          const btn = document.getElementById(id);
+          if (btn) btn.classList.toggle("hidden", isOnline);
+        });
+        ["btnThemeGame", "btnFullscreenGame"].forEach(id => {
+          const btn = document.getElementById(id);
+          if (btn) btn.classList.remove("hidden");
+        });
+        const qmBtn = document.getElementById("btnQuickMsgGame");
+        if (qmBtn) qmBtn.classList.toggle("hidden", !isOnline);
+      }
       const qmDrawer = document.getElementById("gameQuickMsgDrawer");
       if (qmDrawer && !isOnline) qmDrawer.classList.add("hidden");
 
@@ -4276,6 +5043,13 @@
       const skipBtn = document.getElementById("btnSkipQuestion");
       const skipWaitEl = document.getElementById("onlineSkipWaitHint");
       const skipApprovalEl = document.getElementById("onlineSkipApprovalBox");
+
+      if (state.presenterMode && !state.online.active) {
+        if (skipBtn) skipBtn.classList.add("hidden");
+        if (skipWaitEl) skipWaitEl.classList.add("hidden");
+        if (skipApprovalEl) skipApprovalEl.classList.add("hidden");
+        return;
+      }
 
       if (!state.online.active) {
         const activeSkipTeam = state.winnerBuzzTeam || state.turn;
@@ -4433,7 +5207,7 @@
             recordWinnerName,
             state.config.redName,
             state.config.blueName,
-            Number(state.config.boardSize) || 5,
+            normalizeBoardSize(state.config.boardSize),
             elapsedSeconds,
             Number(state.stats.red.correct) || 0,
             Number(state.stats.blue.correct) || 0
@@ -4833,7 +5607,7 @@
       }
 
       bindSegmented("boardSizeGroup", val => {
-        state.config.boardSize = Number(val);
+        state.config.boardSize = normalizeBoardSize(val);
         syncOnlineSettingsFromUI();
       });
       bindSegmented("roundsCountGroup", val => {
@@ -5439,6 +6213,7 @@
       }
 
       if (!room.active) {
+        clearUsedQuestionTracking(state.online.roomCode);
         state.online.active = false;
         state.online.roomCode = "";
         state.online.shareLink = "";
@@ -5450,7 +6225,10 @@
         state.online.status = "";
         state.online.hostReady = false;
         state.online.guestReady = false;
+        state.online.lastRound1StartedAtMs = 0;
         state.online.submittedAnswer = "";
+        state.online.aiJudging = null;
+        state.online.aiJudgeError = "";
         renderOnlineLobbyUI();
         renderOnlineRoomBanner();
         if (wasActive && state.phase !== "home" && state.phase !== "online_lobby") {
@@ -5460,6 +6238,7 @@
         return;
       }
 
+      state.presenterMode = false;
       state.online.active = true;
       state.online.roomCode = room.roomCode || "";
       state.online.shareLink = room.shareLink || "";
@@ -5478,7 +6257,7 @@
         if (room.blueColor && TEAM_COLORS[room.blueColor]) state.config.blueColor = room.blueColor;
         if (room.redTone && BUZZER_TONES[room.redTone]) state.config.redTone = room.redTone;
         if (room.blueTone && BUZZER_TONES[room.blueTone]) state.config.blueTone = room.blueTone;
-        if (room.boardSize) state.config.boardSize = Number(room.boardSize) || 5;
+        if (room.boardSize) state.config.boardSize = normalizeBoardSize(room.boardSize);
         if (room.difficultyMode && ["1", "2", "3", "progressive"].includes(String(room.difficultyMode))) {
           state.config.difficultyMode = String(room.difficultyMode);
         }
@@ -5515,6 +6294,11 @@
           }
         }
 
+        if (state.online.status === "waiting" || state.online.status === "ready") {
+          clearUsedQuestionTracking(state.online.roomCode);
+          state.online.lastRound1StartedAtMs = 0;
+        }
+
         if (state.online.status === "ready") {
           if (state.phase !== "setup" && state.phase !== "general_settings") {
             goToSetup();
@@ -5523,9 +6307,27 @@
         }
 
         if (state.online.status === "playing") {
+          if (state.usedIds.size === 0 && state.usedQuestionTexts.size === 0) {
+            restoreOnlineUsedQuestions(state.online.roomCode);
+          }
+          const remoteRound = Math.min(state.config.totalRounds, Math.max(1, Number(room.currentRound) || 1));
+          const remoteRWins = Math.max(0, Number(room.redRoundWins) || 0);
+          const remoteBWins = Math.max(0, Number(room.blueRoundWins) || 0);
+          const remoteStartMs = Number(room.matchStartedAtMs) || 0;
+          if (
+            remoteRound === 1 && remoteRWins === 0 && remoteBWins === 0 &&
+            remoteStartMs > 0 && state.online.lastRound1StartedAtMs > 0 &&
+            remoteStartMs !== state.online.lastRound1StartedAtMs
+          ) {
+            clearUsedQuestionTracking(state.online.roomCode);
+          }
+          if (remoteRound === 1 && remoteRWins === 0 && remoteBWins === 0 && remoteStartMs > 0) {
+            state.online.lastRound1StartedAtMs = remoteStartMs;
+          }
+
           const letters = Array.isArray(room.boardLetters) ? room.boardLetters : [];
           const owners = Array.isArray(room.boardOwners) ? room.boardOwners : [];
-          const size = Number(room.boardSize) || 5;
+          const size = normalizeBoardSize(room.boardSize);
           if (letters.length === size * size) {
             const rebuilt = [];
             for (let r = 0; r < size; r++) {
@@ -5591,6 +6393,7 @@
               answer: room.questionAnswer || (bankQ ? bankQ.answer : ""),
               alt: bankQ && Array.isArray(bankQ.alt) ? bankQ.alt : []
             };
+            markQuestionUsed(state.currentQuestion);
           } else {
             state.currentQuestion = null;
           }
@@ -5615,6 +6418,10 @@
           }
 
           state.phase = nextPhase;
+          if (nextPhase !== "answering") {
+            state.online.aiJudging = null;
+            state.online.aiJudgeError = "";
+          }
           if (nextPhase === "pick_cell") {
             clearTimers();
             document.getElementById("winModal").classList.add("hidden");
@@ -5698,6 +6505,7 @@
 
     function leaveOnlineRoomIfActive() {
       if (state.online.active || state.online.roomCode) {
+        clearUsedQuestionTracking(state.online.roomCode);
         state.online.active = false;
         state.online.roomCode = "";
         state.online.shareLink = "";
@@ -5709,8 +6517,11 @@
         state.online.status = "";
         state.online.hostReady = false;
         state.online.guestReady = false;
+        state.online.lastRound1StartedAtMs = 0;
         state.online.lastQuickMsgId = "";
         state.online.submittedAnswer = "";
+        state.online.aiJudging = null;
+        state.online.aiJudgeError = "";
         const ansInp = document.getElementById("onlineAnswerInput");
         if (ansInp) ansInp.value = "";
         const feed = document.getElementById("quickMsgFeed");
@@ -5727,6 +6538,7 @@
     function goToHome() {
       clearTimers();
       leaveOnlineRoomIfActive();
+      state.presenterMode = false;
       state.paused = false;
       state.confettiActive = false;
       document.getElementById("confettiCanvas").style.display = "none";
@@ -5783,7 +6595,14 @@
       document.getElementById("pauseModal").classList.add("hidden");
       document.getElementById("winModal").classList.add("hidden");
       hideAllScreens();
-      document.getElementById("setupScreen").classList.remove("hidden");
+      const setupEl = document.getElementById("setupScreen");
+      const isPresenterSetup = Boolean(state.presenterMode && !state.online.active);
+      setupEl.classList.toggle("presenter-mode", isPresenterSetup);
+      setupEl.classList.remove("hidden");
+      const setupTitle = document.getElementById("setupScreenTitle");
+      const setupSub = document.getElementById("setupScreenSubtitle");
+      if (setupTitle) setupTitle.textContent = isPresenterSetup ? "إعدادات وضع المقدم" : "إعدادات المباراة";
+      if (setupSub) setupSub.textContent = isPresenterSetup ? "خصّص أسماء الفرق وألوانها وحجم اللوحة بدون جرس" : "خصّص أسماء الفرق وألوانها ونغمة الجرس وحجم الخلية قبل البدء";
       state.phase = "setup";
       syncSegmentedValue("difficultyModeGroup", state.config.difficultyMode || "progressive");
       if (fromPlayingOnline && state.online.active && state.online.status === "playing") {
@@ -5887,10 +6706,17 @@
       };
 
       document.getElementById("btnHomePlayLocal").addEventListener("click", () => {
+        state.presenterMode = false;
+        leaveOnlineRoomIfActive();
+        goToSetup(false);
+      });
+      document.getElementById("btnHomePlayPresenter").addEventListener("click", () => {
+        state.presenterMode = true;
         leaveOnlineRoomIfActive();
         goToSetup(false);
       });
       document.getElementById("btnHomePlayOnline").addEventListener("click", () => {
+        state.presenterMode = false;
         if (state.online.active) {
           goToSetup(false);
         } else {
@@ -5941,7 +6767,7 @@
             state.config.blueColor,
             state.config.redTone,
             state.config.blueTone,
-            Number(state.config.boardSize) || 5,
+            normalizeBoardSize(state.config.boardSize),
             Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1)),
             ["1", "2", "3", "progressive"].includes(String(state.config.difficultyMode)) ? String(state.config.difficultyMode) : "progressive"
           );
@@ -6075,6 +6901,24 @@
         updateUI();
       });
       document.getElementById("btnSkipQuestion").addEventListener("click", skipCurrentQuestion);
+      // النقر على خلايا اللوحة عبر click لتفادي تسرب حدث اللمس إلى أزرار التحكم بعد تمدد لوحة السؤال
+      const hexSvg = document.getElementById("hexBoardSvg");
+      if (hexSvg) {
+        hexSvg.addEventListener("click", (e) => {
+          const g = e.target && e.target.closest ? e.target.closest(".hex-group") : null;
+          if (!g) return;
+          const r = Number(g.dataset.r);
+          const c = Number(g.dataset.c);
+          if (Number.isInteger(r) && Number.isInteger(c)) {
+            onCellClicked(r, c);
+          }
+        });
+      }
+
+      document.getElementById("btnPresenterAwardRed").addEventListener("click", () => presenterAwardCell("red"));
+      document.getElementById("btnPresenterAwardBlue").addEventListener("click", () => presenterAwardCell("blue"));
+      document.getElementById("btnPresenterSwapQ").addEventListener("click", presenterSwapQuestion);
+      document.getElementById("btnPresenterNoWinner").addEventListener("click", presenterNoWinner);
       document.getElementById("btnApproveSkip").addEventListener("click", () => respondOnlineSkipRequest(true));
       document.getElementById("btnRejectSkip").addEventListener("click", () => respondOnlineSkipRequest(false));
       document.getElementById("btnNextTurn").addEventListener("click", proceedNextTurn);

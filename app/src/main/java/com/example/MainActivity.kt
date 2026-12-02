@@ -50,6 +50,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ai.AnswerJudgeViewModel
+import com.example.ai.JudgeUiState
+import com.example.ai.configureAppCheck
 import com.example.data.GoogleAuthHelper
 import com.example.data.MatchRecord
 import com.example.data.OnlineRoom
@@ -97,6 +101,7 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    configureAppCheck(this, intent)
     applySystemBarTheme(isDark = false)
     parseRoomInviteFromIntent(intent)
 
@@ -339,6 +344,9 @@ fun LetterHiveScreen(
   val credentialManager = remember(context) { CredentialManager.create(context) }
   val userProfileRepository = remember(context) { UserProfileRepository(context.applicationContext) }
   val onlineRoomRepository = remember(context) { OnlineRoomRepository(context.applicationContext) }
+  val answerJudgeViewModel: AnswerJudgeViewModel = viewModel()
+  val judgeUiState by answerJudgeViewModel.uiState.collectAsStateWithLifecycle()
+  var lastDispatchedJudgeRequestId by remember { mutableStateOf<String?>(null) }
 
   val currentUser by Firebase.auth.authStateFlow().collectAsStateWithLifecycle(
     initialValue = Firebase.auth.currentUser
@@ -356,6 +364,47 @@ fun LetterHiveScreen(
   var isImmersive by remember { mutableStateOf(false) }
   var webViewRef by remember { mutableStateOf<WebView?>(null) }
   var filePathCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
+
+  LaunchedEffect(judgeUiState, webViewRef) {
+    val wv = webViewRef ?: return@LaunchedEffect
+    when (val state = judgeUiState) {
+      is JudgeUiState.Success -> {
+        if (lastDispatchedJudgeRequestId != state.requestId) {
+          lastDispatchedJudgeRequestId = state.requestId
+          val payload =
+            JSONObject()
+              .apply {
+                put("requestId", state.requestId)
+                put("ok", true)
+                put("isCorrect", state.isCorrect)
+                put("reason", state.reason)
+                put("error", "")
+              }
+              .toString()
+          wv.evaluateJavascript("window.onAndroidAiJudgeResult && window.onAndroidAiJudgeResult($payload)", null)
+          answerJudgeViewModel.clearResult()
+        }
+      }
+      is JudgeUiState.Error -> {
+        if (lastDispatchedJudgeRequestId != state.requestId) {
+          lastDispatchedJudgeRequestId = state.requestId
+          val payload =
+            JSONObject()
+              .apply {
+                put("requestId", state.requestId)
+                put("ok", false)
+                put("isCorrect", false)
+                put("reason", "")
+                put("error", state.message)
+              }
+              .toString()
+          wv.evaluateJavascript("window.onAndroidAiJudgeResult && window.onAndroidAiJudgeResult($payload)", null)
+          answerJudgeViewModel.clearResult()
+        }
+      }
+      JudgeUiState.Idle, is JudgeUiState.Judging -> Unit
+    }
+  }
 
   LaunchedEffect(Unit) {
     GoogleAuthHelper.attemptAutoSignIn(
@@ -719,6 +768,23 @@ fun LetterHiveScreen(
               },
               onShareInvite = { code, link -> onShareInvite(code, link) },
               onCopyToClipboard = { text -> onCopyToClipboard(text) },
+              onJudgeAnswerWithAi = { requestId, letter, questionText, referenceAnswer, alternativesJson, typedAnswer ->
+                val alts =
+                  runCatching {
+                    val arr = JSONArray(alternativesJson)
+                    (0 until arr.length()).mapNotNull { idx -> arr.optString(idx)?.takeIf { s -> s.isNotBlank() } }
+                  }.getOrDefault(emptyList())
+                coroutineScope.launch(Dispatchers.Main) {
+                  answerJudgeViewModel.judgeOnlineAnswer(
+                    requestId = requestId,
+                    letter = letter,
+                    questionText = questionText,
+                    referenceAnswer = referenceAnswer,
+                    alternatives = alts,
+                    typedAnswer = typedAnswer,
+                  )
+                }
+              },
             ),
             "AndroidBridge",
           )
@@ -801,6 +867,7 @@ class AndroidHiveBridge(
   private val onConsumePendingInvite: () -> String,
   private val onShareInvite: (String, String) -> Unit,
   private val onCopyToClipboard: (String) -> Unit,
+  private val onJudgeAnswerWithAi: (String, String, String, String, String, String) -> Unit,
 ) {
   @JavascriptInterface
   fun vibrate(durationMs: Long) {
@@ -942,5 +1009,24 @@ class AndroidHiveBridge(
   @JavascriptInterface
   fun copyToClipboard(text: String) {
     onCopyToClipboard(text)
+  }
+
+  @JavascriptInterface
+  fun judgeAnswerWithAi(
+    requestId: String,
+    letter: String,
+    questionText: String,
+    referenceAnswer: String,
+    alternativesJson: String,
+    typedAnswer: String,
+  ) {
+    onJudgeAnswerWithAi(
+      requestId,
+      letter,
+      questionText,
+      referenceAnswer,
+      alternativesJson,
+      typedAnswer,
+    )
   }
 }
