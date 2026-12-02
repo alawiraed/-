@@ -70,6 +70,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -531,6 +532,31 @@ fun LetterHiveScreen(
         } else {
           callback.onReceiveValue(null)
         }
+      } else if (uri != null) {
+        coroutineScope.launch(Dispatchers.Main) {
+          val rawText =
+            withContext(Dispatchers.IO) {
+              runCatching {
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                  val bytes = ByteArray(2 * 1024 * 1024)
+                  val out = java.io.ByteArrayOutputStream()
+                  var total = 0
+                  while (total < bytes.size) {
+                    val read = stream.read(bytes, 0, minOf(8192, bytes.size - total))
+                    if (read <= 0) break
+                    out.write(bytes, 0, read)
+                    total += read
+                  }
+                  out.toString(Charsets.UTF_8.name())
+                }
+              }.getOrNull()
+            }
+          val quoted = JSONObject.quote(rawText ?: "")
+          webViewRef?.evaluateJavascript(
+            "window.onAndroidCustomQuestionsFilePicked && window.onAndroidCustomQuestionsFilePicked($quoted)",
+            null,
+          )
+        }
       }
     }
 
@@ -700,7 +726,7 @@ fun LetterHiveScreen(
                   }
                 }
               },
-              onCreateOnlineRoom = { redColor, blueColor, redTone, blueTone, boardSize, totalRounds, difficultyMode ->
+              onCreateOnlineRoom = { redColor, blueColor, redTone, blueTone, boardSize, totalRounds, difficultyMode, playerName ->
                 val user = Firebase.auth.currentUser
                 if (user != null) {
                   coroutineScope.launch(Dispatchers.Main) {
@@ -716,6 +742,7 @@ fun LetterHiveScreen(
                         boardSize = boardSize,
                         totalRounds = totalRounds,
                         difficultyMode = difficultyMode,
+                        customPlayerName = playerName,
                       )
                     isRoomLoading = false
                     res.onSuccess { code -> activeRoomCode = code }
@@ -725,13 +752,13 @@ fun LetterHiveScreen(
                   roomError = "سجّل الدخول بحساب Google أولاً لإنشاء غرفة أونلاين"
                 }
               },
-              onJoinOnlineRoom = { codeOrLink ->
+              onJoinOnlineRoom = { codeOrLink, playerName ->
                 val user = Firebase.auth.currentUser
                 if (user != null) {
                   coroutineScope.launch(Dispatchers.Main) {
                     isRoomLoading = true
                     roomError = null
-                    val res = onlineRoomRepository.joinRoom(user, codeOrLink)
+                    val res = onlineRoomRepository.joinRoom(user, codeOrLink, playerName)
                     isRoomLoading = false
                     res.onSuccess { code -> activeRoomCode = code }
                     res.onFailure { err -> roomError = err.localizedMessage ?: "تعذّر الانضمام للغرفة" }
@@ -783,6 +810,13 @@ fun LetterHiveScreen(
                     alternatives = alts,
                     typedAnswer = typedAnswer,
                   )
+                }
+              },
+              onPickCustomQuestionsJson = {
+                coroutineScope.launch(Dispatchers.Main) {
+                  runCatching {
+                    openJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                  }
                 }
               },
             ),
@@ -859,8 +893,8 @@ class AndroidHiveBridge(
   private val onRecordMatchStarted: () -> Unit,
   private val onRecordMatchResult: (String, String, String, String, Int, Long, Int, Int) -> Unit,
   private val onDeleteMatchRecord: (String) -> Unit,
-  private val onCreateOnlineRoom: (String, String, String, String, Int, Int, String) -> Unit,
-  private val onJoinOnlineRoom: (String) -> Unit,
+  private val onCreateOnlineRoom: (String, String, String, String, Int, Int, String, String) -> Unit,
+  private val onJoinOnlineRoom: (String, String) -> Unit,
   private val onLeaveOnlineRoom: () -> Unit,
   private val onSyncOnlineRoomJson: (String) -> Unit,
   private val onGetRoomStateJson: () -> String,
@@ -868,7 +902,11 @@ class AndroidHiveBridge(
   private val onShareInvite: (String, String) -> Unit,
   private val onCopyToClipboard: (String) -> Unit,
   private val onJudgeAnswerWithAi: (String, String, String, String, String, String) -> Unit,
+  private val onPickCustomQuestionsJson: () -> Unit,
 ) {
+  private val prefs by lazy {
+    context.applicationContext.getSharedPreferences("letterhive_prefs", Context.MODE_PRIVATE)
+  }
   @JavascriptInterface
   fun vibrate(durationMs: Long) {
     val safeDuration = durationMs.coerceIn(10L, 400L)
@@ -973,12 +1011,31 @@ class AndroidHiveBridge(
     totalRounds: Int,
     difficultyMode: String,
   ) {
-    onCreateOnlineRoom(redColor, blueColor, redTone, blueTone, boardSize, totalRounds, difficultyMode)
+    onCreateOnlineRoom(redColor, blueColor, redTone, blueTone, boardSize, totalRounds, difficultyMode, "")
+  }
+
+  @JavascriptInterface
+  fun createOnlineRoomWithName(
+    redColor: String,
+    blueColor: String,
+    redTone: String,
+    blueTone: String,
+    boardSize: Int,
+    totalRounds: Int,
+    difficultyMode: String,
+    playerName: String,
+  ) {
+    onCreateOnlineRoom(redColor, blueColor, redTone, blueTone, boardSize, totalRounds, difficultyMode, playerName)
   }
 
   @JavascriptInterface
   fun joinOnlineRoom(codeOrLink: String) {
-    onJoinOnlineRoom(codeOrLink)
+    onJoinOnlineRoom(codeOrLink, "")
+  }
+
+  @JavascriptInterface
+  fun joinOnlineRoomWithName(codeOrLink: String, playerName: String) {
+    onJoinOnlineRoom(codeOrLink, playerName)
   }
 
   @JavascriptInterface
@@ -1028,5 +1085,31 @@ class AndroidHiveBridge(
       alternativesJson,
       typedAnswer,
     )
+  }
+
+  @JavascriptInterface
+  fun hasSeenHowToPlay(): Boolean {
+    return prefs.getBoolean("seen_how_to_play", false)
+  }
+
+  @JavascriptInterface
+  fun markHowToPlaySeen() {
+    prefs.edit().putBoolean("seen_how_to_play", true).apply()
+  }
+
+  @JavascriptInterface
+  fun pickCustomQuestionsJson() {
+    onPickCustomQuestionsJson()
+  }
+
+  @JavascriptInterface
+  fun getCustomQuestionsJson(): String {
+    return prefs.getString("custom_questions_json", "[]") ?: "[]"
+  }
+
+  @JavascriptInterface
+  fun saveCustomQuestionsJson(jsonStr: String) {
+    val safeJson = if (jsonStr.length <= 2 * 1024 * 1024) jsonStr else "[]"
+    prefs.edit().putString("custom_questions_json", safeJson).apply()
   }
 }

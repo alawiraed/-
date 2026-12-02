@@ -606,7 +606,7 @@
       }
     },
 
-    async createOnlineRoom(redColor, blueColor, redTone, blueTone, boardSize, totalRounds, difficultyMode) {
+    async createOnlineRoom(redColor, blueColor, redTone, blueTone, boardSize, totalRounds, difficultyMode, playerName = "") {
       isRoomLoading = true;
       roomError = "";
       pushRoomState();
@@ -614,7 +614,8 @@
         await ensureFirebase();
         const user = auth.currentUser;
         if (!user) throw new Error("سجّل الدخول بحساب Google أولاً لإنشاء غرفة أونلاين");
-        const hostName = displayNameFor(user);
+        const cleanPlayerName = String(playerName || "").trim().slice(0, 24);
+        const hostName = cleanPlayerName || displayNameFor(user);
         let chosenCode = "";
         for (let i = 0; i < 5; i++) {
           const candidate = generateCode();
@@ -692,7 +693,11 @@
       }
     },
 
-    async joinOnlineRoom(codeOrLink) {
+    createOnlineRoomWithName(redColor, blueColor, redTone, blueTone, boardSize, totalRounds, difficultyMode, playerName) {
+      return this.createOnlineRoom(redColor, blueColor, redTone, blueTone, boardSize, totalRounds, difficultyMode, playerName);
+    },
+
+    async joinOnlineRoom(codeOrLink, playerName = "") {
       isRoomLoading = true;
       roomError = "";
       pushRoomState();
@@ -714,7 +719,8 @@
         if (existing.status !== "waiting" || existing.guestUid != null) {
           throw new Error("هذه الغرفة مكتملة أو لم تعد متاحة");
         }
-        const guestName = displayNameFor(user);
+        const cleanGuestName = String(playerName || "").trim().slice(0, 24);
+        const guestName = cleanGuestName || displayNameFor(user);
         await sdk.updateDoc(roomRef, {
           guestUid: user.uid,
           guestName,
@@ -731,6 +737,10 @@
         isRoomLoading = false;
         pushRoomState();
       }
+    },
+
+    joinOnlineRoomWithName(codeOrLink, playerName) {
+      return this.joinOnlineRoom(codeOrLink, playerName);
     },
 
     async leaveOnlineRoom() {

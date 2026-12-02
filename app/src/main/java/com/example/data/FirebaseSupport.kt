@@ -515,12 +515,13 @@ class OnlineRoomRepository(
     boardSize: Int,
     totalRounds: Int = 1,
     difficultyMode: String = "progressive",
+    customPlayerName: String = "",
   ): Result<String> {
     var lastPath = "rooms"
     return try {
       val uid = requireUserId()
       check(uid == user.uid) { "Signed-in user mismatch" }
-      val hostName = displayNameFor(user)
+      val hostName = customPlayerName.trim().take(24).ifBlank { displayNameFor(user) }
       var chosenCode: String? = null
       for (attempt in 0 until 5) {
         val candidate = generateCode()
@@ -608,7 +609,11 @@ class OnlineRoomRepository(
     }
   }
 
-  suspend fun joinRoom(user: FirebaseUser, rawCodeOrLink: String): Result<String> {
+  suspend fun joinRoom(
+    user: FirebaseUser,
+    rawCodeOrLink: String,
+    customPlayerName: String = "",
+  ): Result<String> {
     val code = extractRoomCode(rawCodeOrLink)
       ?: return Result.failure(IllegalArgumentException("أدخل رمز غرفة صحيح مكوّن من 6 أحرف أو أرقام"))
     val docRef = db.collection("rooms").document(code)
@@ -628,7 +633,7 @@ class OnlineRoomRepository(
       if (existing.status != "waiting" || existing.guestUid != null) {
         return Result.failure(IllegalStateException("هذه الغرفة مكتملة أو لم تعد متاحة"))
       }
-      val guestName = displayNameFor(user)
+      val guestName = customPlayerName.trim().take(24).ifBlank { displayNameFor(user) }
       docRef.update(
         mapOf(
           "guestUid" to uid,

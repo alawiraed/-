@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>خلية الحروف</title>
   <link rel="stylesheet" href="fonts.css" />
   <style>
@@ -376,13 +376,63 @@
     }
 
     .home-mode-title { font-size: 17px; font-weight: 900; line-height: 1.25; }
-    .home-mode-sub { font-size: 13px; font-weight: 500; line-height: 1.3; opacity: 0.9; }
+    .home-mode-sub {
+      font-size: 12.5px;
+      font-weight: 500;
+      line-height: 1.3;
+      opacity: 0.9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
 
-    .google-signin-btn { gap: 10px; }
+    .home-quick-start-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      text-align: start;
+    }
+    .quick-start-main {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 17px;
+      font-weight: 900;
+    }
+    .quick-start-meta {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.72);
+      border: 1.5px solid var(--ink);
+      color: #1B2A41;
+      white-space: nowrap;
+    }
+
+    .home-auth-btn {
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .home-auth-trailing {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .google-signin-btn { gap: 8px; }
 
     .google-icon-badge {
-      width: 24px;
-      height: 24px;
+      width: 22px;
+      height: 22px;
       border-radius: 50%;
       background: #FFFFFF;
       display: inline-flex;
@@ -400,7 +450,13 @@
       color: var(--muted);
     }
 
-    .home-privacy-row { display: flex; justify-content: center; }
+    .home-privacy-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
     .home-privacy-link {
       display: inline-flex;
       align-items: center;
@@ -415,6 +471,96 @@
       min-height: 44px;
       border-radius: 12px;
     }
+
+    .advanced-settings-details {
+      grid-column: 1 / -1;
+      background: var(--surface);
+      border: 2px solid var(--ink);
+      border-radius: 14px;
+      padding: 10px 14px;
+    }
+    .advanced-settings-details summary {
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 36px;
+    }
+    .advanced-settings-details summary::-webkit-details-marker { display: none; }
+    .advanced-settings-details summary::after {
+      content: "▾";
+      font-size: 15px;
+      color: var(--muted);
+    }
+    .advanced-settings-details[open] summary::after { content: "▴"; }
+    .advanced-settings-body { padding-top: 10px; border-top: 1.5px solid var(--ink); margin-top: 8px; }
+
+    .how-to-diagram {
+      width: 100%;
+      background: var(--bg);
+      border: 2px solid var(--ink);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .how-to-diagram svg { width: 100%; max-width: 280px; height: auto; display: block; }
+    .how-to-legend {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .how-to-steps { display: flex; flex-direction: column; gap: 10px; }
+    .how-to-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--bg);
+      border: 2px solid var(--ink);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .how-to-step-num {
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      background: var(--team1);
+      color: #1B2A41;
+      border: 2px solid var(--ink);
+      font-weight: 900;
+      font-size: 15px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .how-to-step:nth-child(2) .how-to-step-num { background: var(--team2); }
+    .how-to-step:nth-child(3) .how-to-step-num { background: var(--surface); color: var(--ink); }
+    .how-to-step-body strong { display: block; font-size: 15px; font-weight: 900; margin-bottom: 2px; color: var(--ink); }
+    .how-to-step-body span { display: block; font-size: 13.5px; font-weight: 500; color: var(--muted); line-height: 1.5; }
+
+    .online-name-bar {
+      background: var(--surface);
+      border: 2px solid var(--ink);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .online-name-bar label { font-size: 14px; font-weight: 700; color: var(--ink); }
+
+    .custom-q-card { grid-column: 1 / -1; }
 
     /* ================= الشاشات الفرعية ================= */
     #setupScreen, #generalSettingsScreen, #historyScreen, #onlineLobbyScreen {
@@ -486,7 +632,7 @@
       #generalSettingsScreen .setup-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
-      #difficultyModeCard, #setupKeyboardGroup { grid-column: 1 / -1; }
+      #difficultyModeCard, #setupKeyboardGroup, #setupAdvancedDetails { grid-column: 1 / -1; }
     }
 
     .field-group {
@@ -675,12 +821,13 @@
     }
 
     @media (hover: none), (max-width: 767px) {
-      #setupKeyboardGroup {
+      #setupAdvancedDetails, #setupKeyboardGroup {
         display: none;
       }
     }
 
     #setupScreen.presenter-mode .tone-section,
+    #setupScreen.presenter-mode #setupAdvancedDetails,
     #setupScreen.presenter-mode #setupKeyboardGroup {
       display: none;
     }
@@ -1616,13 +1763,26 @@
           <div class="home-auth-avatar" id="homeAuthAvatar">ح</div>
           <div class="home-auth-text">
             <span class="home-auth-name" id="homeAuthName">وضع الضيف</span>
-            <span class="home-auth-sub" id="homeAuthSub">سجّل الدخول بحساب Google لحفظ إحصائياتك</span>
+            <span class="home-auth-sub hidden" id="homeAuthSub"></span>
           </div>
         </div>
-        <span class="home-auth-badge hidden" id="homeMatchesBadge">0 فوز</span>
+        <div class="home-auth-trailing">
+          <span class="home-auth-badge hidden" id="homeMatchesBadge">0 فوز</span>
+          <button type="button" class="btn btn-sm google-signin-btn home-auth-btn" id="btnHomeSignIn">
+            <span class="google-icon-badge" id="homeGoogleIcon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="14" height="14">
+                <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+                <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+                <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+              </svg>
+            </span>
+            <span id="homeSignInLabel">تسجيل الدخول</span>
+          </button>
+        </div>
       </div>
 
-      <div class="home-stats-strip" id="homeStatsStrip">
+      <div class="home-stats-strip hidden" id="homeStatsStrip">
         <div class="home-stat-chip">
           <span class="home-stat-label">
             <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
@@ -1647,6 +1807,13 @@
       </div>
 
       <div class="home-actions">
+        <button type="button" class="btn btn-primary home-action-btn home-quick-start-btn" id="btnHomeQuickStart">
+          <span class="quick-start-main">
+            <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span>ابدأ سريعاً</span>
+          </span>
+          <span class="quick-start-meta">4×4 • جولة واحدة • متوسط</span>
+        </button>
         <div class="home-mode-grid">
           <button type="button" class="btn btn-primary home-action-btn home-mode-card" id="btnHomePlayLocal">
             <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -1656,12 +1823,12 @@
           <button type="button" class="btn home-action-btn home-online-btn home-mode-card" id="btnHomePlayOnline">
             <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
             <span class="home-mode-title">اللعب أونلاين</span>
-            <span class="home-mode-sub">غرفة برمز ورابط دعوة</span>
+            <span class="home-mode-sub">غرفة برمز ودعوة</span>
           </button>
           <button type="button" class="btn home-action-btn home-mode-card" id="btnHomePlayPresenter">
             <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
             <span class="home-mode-title">وضع المقدم</span>
-            <span class="home-mode-sub">إدارة المسابقة بدون جرس وإظهار الإجابة للمقدّم</span>
+            <span class="home-mode-sub">يحكم المقدّم على الإجابات</span>
           </button>
         </div>
         <button type="button" class="btn home-action-btn" id="btnHomeHistory">
@@ -1672,21 +1839,14 @@
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <span>الإعدادات العامة</span>
         </button>
-        <button type="button" class="btn home-action-btn google-signin-btn" id="btnHomeSignIn">
-          <span class="google-icon-badge" id="homeGoogleIcon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16">
-              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
-              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
-              <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
-              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
-            </svg>
-          </span>
-          <span id="homeSignInLabel">تسجيل الدخول بحساب Google</span>
-        </button>
       </div>
 
-      <div class="home-meta-note" id="homeStatusNote">اختر «اللعب المحلي»، «اللعب أونلاين» أو «وضع المقدم» لإدارة المسابقة</div>
+      <div class="home-meta-note" id="homeStatusNote">اللعب المحلي ووضع المقدّم متاحان دون تسجيل — وGoogle اختياري لحفظ الإحصائيات</div>
       <div class="home-privacy-row">
+        <button type="button" class="home-privacy-link" id="btnHomeHowToPlay">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>كيف تلعب؟</span>
+        </button>
         <button type="button" class="home-privacy-link" id="btnHomePrivacyPolicy">
           <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           <span>سياسة الخصوصية وحقوق البيانات</span>
@@ -1782,6 +1942,27 @@
             <button type="button" class="btn btn-danger-outline hidden" id="btnOpenDeleteAccountModal" style="width:100%;">
               <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
               <span>حذف الحساب والبيانات نهائياً</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="field-group custom-q-card">
+          <label>
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            الأسئلة المخصصة (JSON)
+          </label>
+          <div class="privacy-account-status" id="customQuestionsStatusText">لا توجد أسئلة مخصصة مضافة — يمكنك استيراد ملف JSON لإضافتها إلى بنك الأسئلة</div>
+          <input type="file" id="customQuestionsFileInput" accept=".json,application/json" class="hidden" />
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" id="btnImportCustomQuestions" style="flex:1; min-width:170px;">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>استيراد أسئلة JSON</span>
+            </button>
+            <button type="button" class="btn" id="btnExportSampleQuestionsJson" style="flex:1; min-width:140px;">
+              <span>تصدير نموذج JSON</span>
+            </button>
+            <button type="button" class="btn btn-danger-outline hidden" id="btnClearCustomQuestions">
+              <span>حذف المخصصة</span>
             </button>
           </div>
         </div>
@@ -1906,6 +2087,10 @@
       </div>
 
       <div id="onlineLobbyContent">
+        <div class="online-name-bar">
+          <label for="onlinePlayerNameInput">اسمك الظاهر في الغرفة</label>
+          <input id="onlinePlayerNameInput" class="text-input" type="text" placeholder="اكتب اسمك أو لقبك داخل الغرفة" maxlength="24" autocomplete="off" />
+        </div>
         <div class="online-lobby-grid">
           <div class="online-lobby-card create-room-card">
             <div>
@@ -2112,16 +2297,19 @@
             <button type="button" class="seg-btn active" data-val="progressive">عشوائي</button>
           </div>
         </div>
-        <div class="field-group" id="setupKeyboardGroup">
-          <label>
-            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 16h10"/></svg>
-            مفاتيح الكيبورد للجرس (event.code)
-          </label>
-          <div style="display:flex; gap:8px;">
-            <button type="button" class="seg-btn" id="btnBindRedKey"><span class="team-dot" id="redBindDot"></span> <span id="redKeyLabel">KeyL</span></button>
-            <button type="button" class="seg-btn" id="btnBindBlueKey"><span class="team-dot" id="blueBindDot"></span> <span id="blueKeyLabel">KeyA</span></button>
+        <details class="advanced-settings-details" id="setupAdvancedDetails">
+          <summary>متقدّم: اختصارات لوحة المفاتيح</summary>
+          <div class="advanced-settings-body" id="setupKeyboardGroup">
+            <label style="display:flex; align-items:center; gap:6px; font-size:14px; font-weight:700; margin-bottom:8px;">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 16h10"/></svg>
+              <span>تخصيص مفاتيح الجرس</span>
+            </label>
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="seg-btn" id="btnBindRedKey"><span class="team-dot" id="redBindDot"></span> <span id="redKeyLabel">اضغط حرف L</span></button>
+              <button type="button" class="seg-btn" id="btnBindBlueKey"><span class="team-dot" id="blueBindDot"></span> <span id="blueKeyLabel">اضغط حرف A</span></button>
+            </div>
           </div>
-        </div>
+        </details>
       </div>
 
       <div class="setup-footer">
@@ -2288,7 +2476,7 @@
             <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
             <span>الفريق الثاني</span>
           </button>
-          <button type="button" class="btn btn-sm hidden" id="btnPresenterSwapQ">تبديل السؤال</button>
+          <button type="button" class="btn btn-sm hidden" id="btnPresenterSwapQ">استبدال السؤال</button>
           <button type="button" class="btn btn-sm hidden" id="btnPresenterNoWinner">بدون إجابة</button>
           <button type="button" class="btn btn-sm btn-info hidden" id="btnNextTurn">متابعة اللعب</button>
         </div>
@@ -2305,8 +2493,8 @@
         <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
       </span>
       <span class="buzzer-label" id="redBuzzerName">الفريق الأول</span>
-      <span class="buzzer-sub" id="redBuzzerSub">اضغط أو [KeyL]</span>
-      <div class="foul-banner hidden" id="redFoulBanner">استعجال! تم القفل</div>
+      <span class="buzzer-sub" id="redBuzzerSub">اضغط حرف L</span>
+      <div class="foul-banner hidden" id="redFoulBanner">ضغط مبكر! تم القفل</div>
     </button>
 
     <button type="button" class="buzzer-btn" id="blueBuzzer" aria-label="جرس الفريق الثاني">
@@ -2315,8 +2503,8 @@
         <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
       </span>
       <span class="buzzer-label" id="blueBuzzerName">الفريق الثاني</span>
-      <span class="buzzer-sub" id="blueBuzzerSub">اضغط أو [KeyA]</span>
-      <div class="foul-banner hidden" id="blueFoulBanner">استعجال! تم القفل</div>
+      <span class="buzzer-sub" id="blueBuzzerSub">اضغط حرف A</span>
+      <div class="foul-banner hidden" id="blueFoulBanner">ضغط مبكر! تم القفل</div>
     </button>
   </section>
 
@@ -2351,14 +2539,14 @@
           <div class="stat-row"><span>الإجابات الصحيحة</span><strong id="statRedCorrect">0</strong></div>
           <div class="stat-row"><span>متوسط الجرس</span><strong id="statRedAvg">-</strong></div>
           <div class="stat-row"><span>أسرع ضغطة</span><strong id="statRedFastest">-</strong></div>
-          <div class="stat-row"><span>الاستعجالات</span><strong id="statRedFouls">0</strong></div>
+          <div class="stat-row"><span>الضغط المبكر</span><strong id="statRedFouls">0</strong></div>
         </div>
         <div class="stat-box blue">
           <strong>◆ <span id="statBlueName">الفريق الثاني</span></strong>
           <div class="stat-row"><span>الإجابات الصحيحة</span><strong id="statBlueCorrect">0</strong></div>
           <div class="stat-row"><span>متوسط الجرس</span><strong id="statBlueAvg">-</strong></div>
           <div class="stat-row"><span>أسرع ضغطة</span><strong id="statBlueFastest">-</strong></div>
-          <div class="stat-row"><span>الاستعجالات</span><strong id="statBlueFouls">0</strong></div>
+          <div class="stat-row"><span>الضغط المبكر</span><strong id="statBlueFouls">0</strong></div>
         </div>
       </div>
 
@@ -2417,6 +2605,81 @@
       <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
         <button type="button" class="btn btn-danger" id="btnConfirmDeleteAccount">نعم، احذف حسابي نهائياً</button>
         <button type="button" class="btn" id="btnCancelDeleteAccount">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= نافذة كيف تلعب؟ ================= -->
+  <div id="howToPlayModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">كيف تلعب خلية الحروف؟</h3>
+        <button type="button" class="btn btn-sm" id="btnCloseHowToPlay" aria-label="إغلاق">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="how-to-diagram" aria-hidden="true">
+        <svg viewBox="0 0 260 156" xmlns="http://www.w3.org/2000/svg">
+          <rect x="44" y="6" width="172" height="14" rx="6" fill="var(--team1)" stroke="var(--ink)" stroke-width="2"/>
+          <rect x="44" y="136" width="172" height="14" rx="6" fill="var(--team1)" stroke="var(--ink)" stroke-width="2"/>
+          <rect x="24" y="22" width="14" height="112" rx="6" fill="var(--team2)" stroke="var(--ink)" stroke-width="2"/>
+          <rect x="222" y="22" width="14" height="112" rx="6" fill="var(--team2)" stroke="var(--ink)" stroke-width="2"/>
+          <polygon points="88,28 103,37 103,54 88,63 73,54 73,37" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>
+          <polygon points="124,28 139,37 139,54 124,63 109,54 109,37" fill="var(--team1)" stroke="var(--ink)" stroke-width="2.6"/>
+          <polygon points="160,28 175,37 175,54 160,63 145,54 145,37" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>
+          <polygon points="106,59 121,68 121,85 106,94 91,85 91,68" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>
+          <polygon points="142,59 157,68 157,85 142,94 127,85 127,68" fill="var(--team1)" stroke="var(--ink)" stroke-width="2.6"/>
+          <polygon points="178,59 193,68 193,85 178,94 163,85 163,68" fill="var(--team2)" stroke="var(--ink)" stroke-width="2"/>
+          <polygon points="88,90 103,99 103,116 88,125 73,116 73,99" fill="var(--team2)" stroke="var(--ink)" stroke-width="2"/>
+          <polygon points="124,90 139,99 139,116 124,125 109,116 109,99" fill="var(--team1)" stroke="var(--ink)" stroke-width="2.6"/>
+          <polygon points="160,90 175,99 175,116 160,125 145,116 145,99" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="130" y="16.5" text-anchor="middle" font-size="10" font-weight="900" fill="#1B2A41">▲</text>
+          <text x="130" y="146.5" text-anchor="middle" font-size="10" font-weight="900" fill="#1B2A41">▲</text>
+          <text x="31" y="81" text-anchor="middle" font-size="10" font-weight="900" fill="#1B2A41">◆</text>
+          <text x="229" y="81" text-anchor="middle" font-size="10" font-weight="900" fill="#1B2A41">◆</text>
+          <text x="88" y="49" text-anchor="middle" font-size="13" font-weight="900" fill="var(--ink)">أ</text>
+          <text x="124" y="49" text-anchor="middle" font-size="12" font-weight="900" fill="#1B2A41">▲</text>
+          <text x="160" y="49" text-anchor="middle" font-size="13" font-weight="900" fill="var(--ink)">ج</text>
+          <text x="106" y="80" text-anchor="middle" font-size="13" font-weight="900" fill="var(--ink)">ر</text>
+          <text x="142" y="80" text-anchor="middle" font-size="12" font-weight="900" fill="#1B2A41">▲</text>
+          <text x="178" y="80" text-anchor="middle" font-size="12" font-weight="900" fill="#1B2A41">◆</text>
+          <text x="88" y="111" text-anchor="middle" font-size="12" font-weight="900" fill="#1B2A41">◆</text>
+          <text x="124" y="111" text-anchor="middle" font-size="12" font-weight="900" fill="#1B2A41">▲</text>
+          <text x="160" y="111" text-anchor="middle" font-size="13" font-weight="900" fill="var(--ink)">ن</text>
+        </svg>
+        <div class="how-to-legend">
+          <span>▲ الفريق الأول: من الأعلى إلى الأسفل</span>
+          <span>◆ الفريق الثاني: من اليمين إلى اليسار</span>
+        </div>
+      </div>
+
+      <div class="how-to-steps">
+        <div class="how-to-step">
+          <div class="how-to-step-num">1</div>
+          <div class="how-to-step-body">
+            <strong>اختر خلية الحرف</strong>
+            <span>اضغط على أي خلية فارغة على اللوحة ليظهر سؤال تبدأ إجابته بنفس الحرف.</span>
+          </div>
+        </div>
+        <div class="how-to-step">
+          <div class="how-to-step-num">2</div>
+          <div class="how-to-step-body">
+            <strong>اضغط الجرس وأجب بسرعة</strong>
+            <span>من يضغط الجرس أولاً بعد فتحه يكسب فرصة الإجابة وتُلوَّن الخلية لفريقه، وتجنّب الضغط المبكر قبل الفتح.</span>
+          </div>
+        </div>
+        <div class="how-to-step">
+          <div class="how-to-step-num">3</div>
+          <div class="how-to-step-body">
+            <strong>اربط الضلعين المتقابلين للفوز</strong>
+            <span>الفائز هو أول فريق يشكّل سلسلة خلايا متصلة بين ضلعيه الملونين.</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end;">
+        <button type="button" class="btn btn-primary" id="btnHowToPlayDone" style="width:100%;">فهمت، لنبدأ!</button>
       </div>
     </div>
   </div>
@@ -2786,8 +3049,25 @@
         blue: { correct: 0, buzzTimes: [], fouls: 0 }
       },
       gamepadPrev: {},
-      confettiActive: false
+      confettiActive: false,
+      guestSessionStats: { wins: 0, totalDurationSeconds: 0 }
     };
+
+    function formatKeyLabel(code) {
+      const c = String(code || "").trim();
+      if (!c) return "-";
+      const keyMatch = /^Key([A-Z])$/i.exec(c);
+      if (keyMatch) return `حرف ${keyMatch[1].toUpperCase()}`;
+      const digitMatch = /^Digit([0-9])$/.exec(c);
+      if (digitMatch) return `رقم ${digitMatch[1]}`;
+      if (c === "Space") return "مسافة";
+      if (c === "Enter" || c === "NumpadEnter") return "إدخال";
+      if (c === "ArrowUp") return "سهم أعلى";
+      if (c === "ArrowDown") return "سهم أسفل";
+      if (c === "ArrowLeft") return "سهم يسار";
+      if (c === "ArrowRight") return "سهم يمين";
+      return c;
+    }
 
     /* ================= دوال مساعدة للنصوص العربية ================= */
     function normalizeArabicChar(ch) {
@@ -2929,6 +3209,105 @@
       return copy;
     }
 
+    function normalizeImportedQuestion(raw, idx = 0) {
+      if (!raw || typeof raw !== "object") return null;
+      const question = String(raw.question || raw.q || "").trim();
+      const answer = String(raw.answer || raw.a || "").trim();
+      let letter = normalizeArabicChar(String(raw.letter || "").trim().charAt(0));
+      if (!letter && answer) letter = extractFirstLetter(answer);
+      if (!question || !answer || !letter) return null;
+      const alt = Array.isArray(raw.alt)
+        ? raw.alt.map(x => String(x || "").trim()).filter(Boolean).slice(0, 6)
+        : [];
+      const diff = [1, 2, 3].includes(Number(raw.difficulty)) ? Number(raw.difficulty) : 2;
+      const category = String(raw.category || "أسئلة مخصصة").trim() || "أسئلة مخصصة";
+      const type = String(raw.type || "مباشر").trim() || "مباشر";
+      const id = String(raw.id || `custom_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`);
+      return { id, letter, category, difficulty: diff, type, question, answer, alt };
+    }
+
+    function updateCustomQuestionsUI() {
+      const count = Array.isArray(state.customQuestions) ? state.customQuestions.length : 0;
+      const statusEl = document.getElementById("customQuestionsStatusText");
+      const clearBtn = document.getElementById("btnClearCustomQuestions");
+      if (statusEl) {
+        statusEl.textContent = count > 0
+          ? `تم تحميل ${count.toLocaleString("ar-EG")} سؤالاً مخصصاً وإضافتها إلى بنك الأسئلة`
+          : "لا توجد أسئلة مخصصة مضافة — يمكنك استيراد ملف JSON لإضافتها إلى بنك الأسئلة";
+      }
+      if (clearBtn) {
+        clearBtn.classList.toggle("hidden", count === 0);
+      }
+    }
+
+    function saveCustomQuestionsToStorage(list) {
+      const payload = JSON.stringify(Array.isArray(list) ? list : []);
+      if (window.AndroidBridge && typeof window.AndroidBridge.saveCustomQuestionsJson === "function") {
+        try { window.AndroidBridge.saveCustomQuestionsJson(payload); } catch (_) {}
+      }
+      try { localStorage.setItem("horoof_custom_questions", payload); } catch (_) {}
+    }
+
+    function loadSavedCustomQuestions() {
+      let raw = "";
+      if (window.AndroidBridge && typeof window.AndroidBridge.getCustomQuestionsJson === "function") {
+        try { raw = window.AndroidBridge.getCustomQuestionsJson() || ""; } catch (_) {}
+      }
+      if (!raw) {
+        try { raw = localStorage.getItem("horoof_custom_questions") || ""; } catch (_) {}
+      }
+      if (!raw || raw === "[]") {
+        state.customQuestions = [];
+        updateCustomQuestionsUI();
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          state.customQuestions = parsed.map((q, i) => normalizeImportedQuestion(q, i)).filter(Boolean);
+        }
+      } catch (_) {
+        state.customQuestions = [];
+      }
+      updateCustomQuestionsUI();
+    }
+
+    function importCustomQuestionsFromText(rawText) {
+      if (!rawText || typeof rawText !== "string") {
+        showToast("الملف المختار فارغ");
+        return false;
+      }
+      let parsed = null;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch (_) {
+        showToast("تنسيق ملف JSON غير صالح");
+        return false;
+      }
+      const list = Array.isArray(parsed)
+        ? parsed
+        : (parsed && Array.isArray(parsed.questions) ? parsed.questions : null);
+      if (!list) {
+        showToast("يجب أن يحتوي الملف على مصفوفة أسئلة JSON");
+        return false;
+      }
+      const normalized = list.map((item, idx) => normalizeImportedQuestion(item, idx)).filter(Boolean);
+      if (normalized.length === 0) {
+        showToast("لم يُعثر على أسئلة صالحة داخل الملف (يلزم question و answer)");
+        return false;
+      }
+      state.customQuestions = normalized;
+      saveCustomQuestionsToStorage(normalized);
+      buildUnifiedBank();
+      updateCustomQuestionsUI();
+      showToast(`تم استيراد ${normalized.length} سؤالاً مخصصاً بنجاح`);
+      return true;
+    }
+
+    window.onAndroidCustomQuestionsFilePicked = (rawText) => {
+      if (rawText) importCustomQuestionsFromText(rawText);
+    };
+
     /* ================= دمج الأسئلة من window.QBANK ================= */
     function buildUnifiedBank() {
       const merged = [];
@@ -2937,6 +3316,12 @@
         ? window.QBANK
         : (Array.isArray(window.BUILT_IN_SAMPLE_100) ? window.BUILT_IN_SAMPLE_100 : []);
 
+      for (const cq of (state.customQuestions || [])) {
+        if (!cq || !cq.id || !cq.letter || !cq.question || !cq.answer) continue;
+        if (seenIds.has(cq.id)) continue;
+        seenIds.add(cq.id);
+        merged.push(cq);
+      }
       for (const q of primary) {
         if (!q || !q.id || !q.letter || !q.question || !q.answer) continue;
         if (seenIds.has(q.id)) continue;
@@ -2944,7 +3329,10 @@
         merged.push(q);
       }
       state.allQuestions = merged;
-      const bankSummary = "بنك الأسئلة جاهز ومتاح بدون إنترنت";
+      const customCount = Array.isArray(state.customQuestions) ? state.customQuestions.length : 0;
+      const bankSummary = customCount > 0
+        ? `بنك الأسئلة جاهز (+${customCount.toLocaleString("ar-EG")} مخصصة)`
+        : "بنك الأسئلة جاهز ومتاح بدون إنترنت";
       const bankStatusEl = document.getElementById("bankStatusText");
       if (bankStatusEl) bankStatusEl.textContent = bankSummary;
       const genBank = document.getElementById("generalBankStatus");
@@ -3827,7 +4215,7 @@
       const now = performance.now();
       triggerVibrate(45);
 
-      // حالة الاستعجال قبل فتح الجرس!
+      // حالة الضغط المبكر قبل فتح الجرس!
       if (state.phase === "question") {
         clearTimeout(state.preOpenTimerId);
         clearInterval(state.answerTimerId);
@@ -3836,12 +4224,12 @@
         state.lockedOut[team] = true;
         state.stats[team].fouls += 1;
         SoundFX.wrong();
-        showToast(`استعجال من ${team === "red" ? state.config.redName : state.config.blueName}!`);
+        showToast(`ضغط مبكر من ${team === "red" ? state.config.redName : state.config.blueName}!`);
 
         const other = team === "red" ? "blue" : "red";
         if (state.lockedOut[other]) {
           if (state.online.active) {
-            swapOnlineQuestionSameLetter("أخطأ اللاعبان! تم تبديل السؤال بنفس الحرف");
+            swapOnlineQuestionSameLetter("أخطأ اللاعبان! تم استبدال السؤال بنفس الحرف");
           } else {
             state.answerRevealed = true;
             state.phase = "resolved";
@@ -4398,8 +4786,8 @@
           // في الأونلاين: عندما يخطئ اللاعبان يتبدل السؤال بنفس الحرف المختار
           swapOnlineQuestionSameLetter(
             fromTimeout
-              ? "انتهى الوقت للطرفين! تم تبديل السؤال بنفس الحرف"
-              : "أخطأ اللاعبان! تم تبديل السؤال بنفس الحرف"
+              ? "انتهى الوقت للطرفين! تم استبدال السؤال بنفس الحرف"
+              : "أخطأ اللاعبان! تم استبدال السؤال بنفس الحرف"
           );
         } else {
           // أخطأ الفريقان في اللعب المحلي: تبقى الخلية فارغة ويُكشف الجواب
@@ -4735,8 +5123,8 @@
         document.getElementById("blueBuzzerSub").textContent =
           state.online.mySlot === "blue" ? `جرسك • ${t2.freqLabel}` : "جرس اللاعب الثاني (مقفل)";
       } else {
-        document.getElementById("redBuzzerSub").textContent = `اضغط أو [${state.config.redKey}] • ${t1.freqLabel}`;
-        document.getElementById("blueBuzzerSub").textContent = `اضغط أو [${state.config.blueKey}] • ${t2.freqLabel}`;
+        document.getElementById("redBuzzerSub").textContent = `اضغط ${formatKeyLabel(state.config.redKey)} • ${t1.freqLabel}`;
+        document.getElementById("blueBuzzerSub").textContent = `اضغط ${formatKeyLabel(state.config.blueKey)} • ${t2.freqLabel}`;
       }
 
       if (state.board.length > 0) {
@@ -4957,7 +5345,7 @@
         }
       }
 
-      // أزرار المقدم / التحكيم (في المحلي للتحكيم اليدوي، وفي وضع المقدم بدون جرس، وفي الأونلاين تلقائي)
+      // أزرار المقدم / التحكيم (في المحلي للتحكيم اليدوي، وفي وضع المقدم يحكم المقدم على الإجابات، وفي الأونلاين تلقائي)
       const showManualJudge = !isOnline && !isPresenter;
       document.getElementById("btnOpenBuzzNow").classList.toggle("hidden", isPresenter || state.phase !== "question");
       document.getElementById("btnJudgeCorrect").classList.toggle("hidden", state.phase !== "answering" || !showManualJudge);
@@ -5200,19 +5588,27 @@
         }
       }
 
-      if (seriesFinished && !alreadyRecorded && window.AndroidBridge && typeof window.AndroidBridge.recordMatchResult === "function") {
-        try {
-          window.AndroidBridge.recordMatchResult(
-            recordWinnerTeam,
-            recordWinnerName,
-            state.config.redName,
-            state.config.blueName,
-            normalizeBoardSize(state.config.boardSize),
-            elapsedSeconds,
-            Number(state.stats.red.correct) || 0,
-            Number(state.stats.blue.correct) || 0
-          );
-        } catch (_) {}
+      if (seriesFinished && !alreadyRecorded) {
+        if (!state.auth.signedIn) {
+          state.guestSessionStats.wins = (state.guestSessionStats.wins || 0) + 1;
+          state.guestSessionStats.totalDurationSeconds =
+            (state.guestSessionStats.totalDurationSeconds || 0) + elapsedSeconds;
+          renderAuthUI();
+        }
+        if (window.AndroidBridge && typeof window.AndroidBridge.recordMatchResult === "function") {
+          try {
+            window.AndroidBridge.recordMatchResult(
+              recordWinnerTeam,
+              recordWinnerName,
+              state.config.redName,
+              state.config.blueName,
+              normalizeBoardSize(state.config.boardSize),
+              elapsedSeconds,
+              Number(state.stats.red.correct) || 0,
+              Number(state.stats.blue.correct) || 0
+            );
+          } catch (_) {}
+        }
       }
 
       function fmtStats(team) {
@@ -5848,35 +6244,50 @@
       const googleIcon = document.getElementById("homeGoogleIcon");
       if (!nameEl || !subEl || !avatarEl || !matchesBadge || !signInBtn) return;
 
-      if (statsStrip) statsStrip.classList.remove("hidden");
-
       if (auth.signedIn) {
         const displayName = auth.displayName || auth.email || "لاعب مسجّل";
         nameEl.textContent = displayName;
         subEl.textContent = auth.email || "حساب Google متصل";
+        subEl.classList.remove("hidden");
         avatarEl.textContent = displayName.trim().charAt(0).toUpperCase() || "ح";
         const wins = Number(auth.winsCount) || 0;
         const totalTimeSec = Number(auth.totalDurationSeconds) || 0;
         const avgTimeSec = Number(auth.avgDurationSeconds) || 0;
+        const showStats = wins > 0 || totalTimeSec > 0;
+        if (statsStrip) statsStrip.classList.toggle("hidden", !showStats);
         matchesBadge.textContent = `${wins.toLocaleString("ar-EG")} فوز`;
-        matchesBadge.classList.remove("hidden");
+        matchesBadge.classList.toggle("hidden", !showStats);
         if (statWinsEl) statWinsEl.textContent = wins.toLocaleString("ar-EG");
         if (statTimeEl) statTimeEl.textContent = formatDurationArabic(totalTimeSec);
         if (statAvgEl) statAvgEl.textContent = formatDurationArabic(avgTimeSec);
         if (googleIcon) googleIcon.classList.add("hidden");
-        if (signInLabel) signInLabel.textContent = auth.isLoading ? "جاري التنفيذ..." : "تسجيل الخروج";
+        if (signInLabel) signInLabel.textContent = auth.isLoading ? "جاري التنفيذ..." : "خروج";
+        const nameInput = document.getElementById("onlinePlayerNameInput");
+        if (nameInput && !nameInput.value.trim()) {
+          nameInput.value = auth.displayName || "";
+        }
       } else {
+        const guestWins = Number(state.guestSessionStats && state.guestSessionStats.wins) || 0;
+        const guestTotalSec = Number(state.guestSessionStats && state.guestSessionStats.totalDurationSeconds) || 0;
+        const guestAvgSec = guestWins > 0 ? Math.round(guestTotalSec / guestWins) : 0;
+        const showGuestStats = guestWins > 0;
         nameEl.textContent = "وضع الضيف";
-        subEl.textContent = auth.error
-          ? auth.error
-          : "سجّل الدخول بحساب Google لحفظ إحصائياتك";
-        avatarEl.textContent = "ح";
-        matchesBadge.classList.add("hidden");
-        if (statWinsEl) statWinsEl.textContent = "0";
-        if (statTimeEl) statTimeEl.textContent = "0 ث";
-        if (statAvgEl) statAvgEl.textContent = "0 ث";
+        if (auth.error) {
+          subEl.textContent = auth.error;
+          subEl.classList.remove("hidden");
+        } else {
+          subEl.textContent = "";
+          subEl.classList.add("hidden");
+        }
+        avatarEl.textContent = "ض";
+        if (statsStrip) statsStrip.classList.toggle("hidden", !showGuestStats);
+        matchesBadge.textContent = `${guestWins.toLocaleString("ar-EG")} فوز`;
+        matchesBadge.classList.toggle("hidden", !showGuestStats);
+        if (statWinsEl) statWinsEl.textContent = guestWins.toLocaleString("ar-EG");
+        if (statTimeEl) statTimeEl.textContent = formatDurationArabic(guestTotalSec);
+        if (statAvgEl) statAvgEl.textContent = formatDurationArabic(guestAvgSec);
         if (googleIcon) googleIcon.classList.toggle("hidden", Boolean(auth.isLoading));
-        if (signInLabel) signInLabel.textContent = auth.isLoading ? "جاري تسجيل الدخول..." : "تسجيل الدخول بحساب Google";
+        if (signInLabel) signInLabel.textContent = auth.isLoading ? "جاري الدخول..." : "حفظ الإحصائيات";
       }
       signInBtn.disabled = Boolean(auth.isLoading);
 
@@ -6059,7 +6470,7 @@
 
     function renderOnlineRoomBanner() {
       const banner = document.getElementById("onlineRoomBanner");
-      const kbGroup = document.getElementById("setupKeyboardGroup");
+      const kbGroup = document.getElementById("setupAdvancedDetails") || document.getElementById("setupKeyboardGroup");
       const startBtn = document.getElementById("btnStartGame");
       const cancelBtn = document.getElementById("btnCancelReady");
       const active = Boolean(state.online.active);
@@ -6441,7 +6852,7 @@
             if (inGameScreen && prevPhase === "win" && room.questionLetter) {
               showToast(`اختار النظام أول حرف عشوائياً: (${room.questionLetter})`);
             } else if (inGameScreen && (prevPhase === "answering" || prevPhase === "buzz_open") && prevSkipStatus !== "pending") {
-              showToast("أخطأ اللاعبان! تم تبديل السؤال بنفس الحرف");
+              showToast("أخطأ اللاعبان! تم استبدال السؤال بنفس الحرف");
             }
           } else if (nextPhase === "buzz_open" && prevPhase !== "buzz_open") {
             clearTimeout(state.preOpenTimerId);
@@ -6602,7 +7013,7 @@
       const setupTitle = document.getElementById("setupScreenTitle");
       const setupSub = document.getElementById("setupScreenSubtitle");
       if (setupTitle) setupTitle.textContent = isPresenterSetup ? "إعدادات وضع المقدم" : "إعدادات المباراة";
-      if (setupSub) setupSub.textContent = isPresenterSetup ? "خصّص أسماء الفرق وألوانها وحجم اللوحة بدون جرس" : "خصّص أسماء الفرق وألوانها ونغمة الجرس وحجم الخلية قبل البدء";
+      if (setupSub) setupSub.textContent = isPresenterSetup ? "خصّص أسماء الفرق وألوانها وحجم اللوحة — يحكم المقدّم على الإجابات" : "خصّص أسماء الفرق وألوانها ونغمة الجرس وحجم اللوحة قبل البدء";
       state.phase = "setup";
       syncSegmentedValue("difficultyModeGroup", state.config.difficultyMode || "progressive");
       if (fromPlayingOnline && state.online.active && state.online.status === "playing") {
@@ -6705,6 +7116,18 @@
         }
       };
 
+      document.getElementById("btnHomeQuickStart").addEventListener("click", () => {
+        state.presenterMode = false;
+        leaveOnlineRoomIfActive();
+        state.config.boardSize = 4;
+        state.config.totalRounds = 1;
+        state.config.difficultyMode = "2";
+        syncSegmentedValue("boardSizeGroup", 4);
+        syncSegmentedValue("roundsCountGroup", 1);
+        syncSegmentedValue("difficultyModeGroup", "2");
+        startNewMatch();
+      });
+
       document.getElementById("btnHomePlayLocal").addEventListener("click", () => {
         state.presenterMode = false;
         leaveOnlineRoomIfActive();
@@ -6755,21 +7178,89 @@
       document.getElementById("btnMuteHome").addEventListener("click", toggleMute);
       document.getElementById("btnFullscreenGeneral").addEventListener("click", toggleFullscreen);
 
+      // استيراد وتصدير الأسئلة المخصصة (JSON)
+      document.getElementById("btnImportCustomQuestions").addEventListener("click", () => {
+        if (window.AndroidBridge && typeof window.AndroidBridge.pickCustomQuestionsJson === "function") {
+          window.AndroidBridge.pickCustomQuestionsJson();
+        } else {
+          const fileInput = document.getElementById("customQuestionsFileInput");
+          if (fileInput) {
+            fileInput.value = "";
+            fileInput.click();
+          }
+        }
+      });
+      document.getElementById("customQuestionsFileInput").addEventListener("change", (e) => {
+        const file = e.target && e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          importCustomQuestionsFromText(String(reader.result || ""));
+        };
+        reader.readAsText(file, "UTF-8");
+      });
+      document.getElementById("btnExportSampleQuestionsJson").addEventListener("click", () => {
+        const sample = [
+          { letter: "أ", question: "ما عاصمة المملكة الأردنية الهاشمية؟", answer: "عمّان", alt: ["عمان"], difficulty: 1 },
+          { letter: "ب", question: "ما عاصمة العراق؟", answer: "بغداد", alt: [], difficulty: 1 }
+        ];
+        const jsonContent = JSON.stringify(sample, null, 2);
+        if (window.AndroidBridge && typeof window.AndroidBridge.exportJson === "function") {
+          window.AndroidBridge.exportJson("horoof_custom_questions_sample.json", jsonContent);
+          showToast("تم تجهيز ملف النموذج JSON للمشاركة");
+        } else {
+          const blob = new Blob([jsonContent], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "horoof_custom_questions_sample.json";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+        }
+      });
+      document.getElementById("btnClearCustomQuestions").addEventListener("click", () => {
+        state.customQuestions = [];
+        saveCustomQuestionsToStorage([]);
+        buildUnifiedBank();
+        updateCustomQuestionsUI();
+        showToast("تم حذف الأسئلة المخصصة");
+      });
+
+      const getPreferredOnlinePlayerName = () => {
+        const el = document.getElementById("onlinePlayerNameInput");
+        return el ? el.value.trim().slice(0, 24) : "";
+      };
+
       // أحداث غرفة الأونلاين
       document.getElementById("btnCreateOnlineRoom").addEventListener("click", () => {
         if (!state.auth.signedIn) {
           triggerGoogleSignIn();
           return;
         }
-        if (window.AndroidBridge && typeof window.AndroidBridge.createOnlineRoom === "function") {
+        const playerName = getPreferredOnlinePlayerName();
+        const bSize = normalizeBoardSize(state.config.boardSize);
+        const rounds = Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1));
+        const diff = ["1", "2", "3", "progressive"].includes(String(state.config.difficultyMode)) ? String(state.config.difficultyMode) : "progressive";
+        if (window.AndroidBridge && typeof window.AndroidBridge.createOnlineRoomWithName === "function") {
+          window.AndroidBridge.createOnlineRoomWithName(
+            state.config.redColor,
+            state.config.blueColor,
+            state.config.redTone,
+            state.config.blueTone,
+            bSize,
+            rounds,
+            diff,
+            playerName
+          );
+        } else if (window.AndroidBridge && typeof window.AndroidBridge.createOnlineRoom === "function") {
           window.AndroidBridge.createOnlineRoom(
             state.config.redColor,
             state.config.blueColor,
             state.config.redTone,
             state.config.blueTone,
-            normalizeBoardSize(state.config.boardSize),
-            Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1)),
-            ["1", "2", "3", "progressive"].includes(String(state.config.difficultyMode)) ? String(state.config.difficultyMode) : "progressive"
+            bSize,
+            rounds,
+            diff
           );
         } else {
           showToast("إنشاء الغرف متاح داخل تطبيق أندرويد");
@@ -6786,7 +7277,10 @@
           showToast("أدخل رمز الغرفة أو الصق رابط الدعوة أولاً");
           return;
         }
-        if (window.AndroidBridge && typeof window.AndroidBridge.joinOnlineRoom === "function") {
+        const playerName = getPreferredOnlinePlayerName();
+        if (window.AndroidBridge && typeof window.AndroidBridge.joinOnlineRoomWithName === "function") {
+          window.AndroidBridge.joinOnlineRoomWithName(raw, playerName);
+        } else if (window.AndroidBridge && typeof window.AndroidBridge.joinOnlineRoom === "function") {
           window.AndroidBridge.joinOnlineRoom(raw);
         } else {
           showToast("الانضمام للغرف متاح داخل تطبيق أندرويد");
@@ -6864,19 +7358,20 @@
         handleBuzz("blue");
       });
 
-      // لوحة المفاتيح عبر event.code لتعمل مع أي لغة كتابة
+      // لوحة المفاتيح للعمل مع أي لغة كتابة
       window.addEventListener("keydown", (e) => {
         if (state.bindingTarget) {
           e.preventDefault();
+          const readable = `اضغط ${formatKeyLabel(e.code)}`;
           if (state.bindingTarget === "red") {
             state.config.redKey = e.code;
-            document.getElementById("redKeyLabel").textContent = e.code;
+            document.getElementById("redKeyLabel").textContent = readable;
           } else {
             state.config.blueKey = e.code;
-            document.getElementById("blueKeyLabel").textContent = e.code;
+            document.getElementById("blueKeyLabel").textContent = readable;
           }
           state.bindingTarget = null;
-          showToast(`تم التعيين: ${e.code}`);
+          showToast(`تم التعيين: ${formatKeyLabel(e.code)}`);
           return;
         }
         if (e.repeat) return;
@@ -7010,8 +7505,40 @@
         }
       });
 
+      // نافذة كيف تلعب؟
+      const howToModal = document.getElementById("howToPlayModal");
+      const markHowToSeen = () => {
+        if (window.AndroidBridge && typeof window.AndroidBridge.markHowToPlaySeen === "function") {
+          try { window.AndroidBridge.markHowToPlaySeen(); } catch (_) {}
+        }
+        try { localStorage.setItem("horoof_seen_howto", "1"); } catch (_) {}
+      };
+      const hasSeenHowTo = () => {
+        if (window.AndroidBridge && typeof window.AndroidBridge.hasSeenHowToPlay === "function") {
+          try { return Boolean(window.AndroidBridge.hasSeenHowToPlay()); } catch (_) {}
+        }
+        try { return localStorage.getItem("horoof_seen_howto") === "1"; } catch (_) {}
+        return false;
+      };
+      const openHowToPlayModal = () => {
+        if (howToModal) howToModal.classList.remove("hidden");
+        markHowToSeen();
+      };
+      const closeHowToPlayModal = () => {
+        if (howToModal) howToModal.classList.add("hidden");
+        markHowToSeen();
+      };
+      document.getElementById("btnHomeHowToPlay").addEventListener("click", openHowToPlayModal);
+      document.getElementById("btnCloseHowToPlay").addEventListener("click", closeHowToPlayModal);
+      document.getElementById("btnHowToPlayDone").addEventListener("click", closeHowToPlayModal);
+      window.__shouldAutoShowHowTo = !hasSeenHowTo();
+
       // دعم زر الرجوع في أندرويد
       window.handleAndroidBack = () => {
+        if (!document.getElementById("howToPlayModal").classList.contains("hidden")) {
+          closeHowToPlayModal();
+          return "handled";
+        }
         if (!document.getElementById("deleteAccountModal").classList.contains("hidden")) {
           document.getElementById("deleteAccountModal").classList.add("hidden");
           return "handled";
@@ -7083,6 +7610,9 @@
       applyTheme(state.theme);
       setMuted(state.muted);
       bindEvents();
+      document.getElementById("redKeyLabel").textContent = `اضغط ${formatKeyLabel(state.config.redKey)}`;
+      document.getElementById("blueKeyLabel").textContent = `اضغط ${formatKeyLabel(state.config.blueKey)}`;
+      loadSavedCustomQuestions();
       buildUnifiedBank();
       renderAuthUI();
       if (window.AndroidBridge && typeof window.AndroidBridge.getAuthStateJson === "function") {
@@ -7097,11 +7627,25 @@
           window.onAndroidRoomState(initialRoom);
         } catch (_) {}
       }
+      let hasInvite = false;
       if (window.AndroidBridge && typeof window.AndroidBridge.consumePendingRoomInvite === "function") {
         try {
           const invite = window.AndroidBridge.consumePendingRoomInvite();
-          if (invite) window.onAndroidRoomInvite(invite);
+          if (invite) {
+            hasInvite = true;
+            window.onAndroidRoomInvite(invite);
+          }
         } catch (_) {}
+      }
+      if (window.__shouldAutoShowHowTo && !hasInvite) {
+        const howTo = document.getElementById("howToPlayModal");
+        if (howTo) {
+          howTo.classList.remove("hidden");
+          if (window.AndroidBridge && typeof window.AndroidBridge.markHowToPlaySeen === "function") {
+            try { window.AndroidBridge.markHowToPlaySeen(); } catch (_) {}
+          }
+          try { localStorage.setItem("horoof_seen_howto", "1"); } catch (_) {}
+        }
       }
       runBoardTests();
       requestAnimationFrame(pollGamepads);
