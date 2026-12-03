@@ -831,7 +831,7 @@ class QuestionReportRepository(
   }
 
   companion object {
-    const val ADMIN_EMAIL = "lapbshaery10@gmail.com"
+    const val ADMIN_EMAIL = "lwyrayd77@gmail.com"
     private const val MAX_REPORTS_PER_HOUR = 10
     private const val ONE_HOUR_MS = 3_600_000L
     private val REASON_LABELS = mapOf(

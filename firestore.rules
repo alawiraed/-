@@ -28,7 +28,7 @@ service cloud.firestore {
     function isAdminEmail() {
       return isSignedIn() &&
              request.auth.token.email_verified == true &&
-             request.auth.token.email == 'lapbshaery10@gmail.com';
+             request.auth.token.email == 'lwyrayd77@gmail.com';
     }
 
     function isValidQuestionReport(data) {

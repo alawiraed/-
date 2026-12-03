@@ -1066,7 +1066,7 @@
       try {
         await ensureFirebase();
         const user = auth.currentUser;
-        if (!user || !user.emailVerified || String(user.email || "").toLowerCase() !== "lapbshaery10@gmail.com") {
+        if (!user || !user.emailVerified || String(user.email || "").toLowerCase() !== "lwyrayd77@gmail.com") {
           dispatch(false, [], "هذا القسم متاح لمشرف التطبيق فقط");
           return;
         }

@@ -637,12 +637,16 @@ test("Question reports (/question_reports/{reportId}): guests can create, only v
     email: "alice@example.com",
     email_verified: true,
   }).firestore();
-  const spoofedAdminDb = testEnv.authenticatedContext("spoof_uid", {
+  const previousAdminDb = testEnv.authenticatedContext("prev_admin_uid", {
     email: "lapbshaery10@gmail.com",
+    email_verified: true,
+  }).firestore();
+  const spoofedAdminDb = testEnv.authenticatedContext("spoof_uid", {
+    email: "lwyrayd77@gmail.com",
     email_verified: false,
   }).firestore();
   const adminDb = testEnv.authenticatedContext("admin_uid", {
-    email: "lapbshaery10@gmail.com",
+    email: "lwyrayd77@gmail.com",
     email_verified: true,
   }).firestore();
 
@@ -688,12 +692,14 @@ test("Question reports (/question_reports/{reportId}): guests can create, only v
     })
   );
 
-  // Neither guest, ordinary user, nor unverified-email spoof can read/list/update/delete reports
+  // Neither guest, ordinary user, previous admin email, nor unverified-email spoof can read/list/update/delete reports
   await assertFails(unauthDb.collection("question_reports").doc("rep_guest_1").get());
   await assertFails(unauthDb.collection("question_reports").get());
   await assertFails(aliceDb.collection("question_reports").doc("rep_guest_1").get());
   await assertFails(aliceDb.collection("question_reports").get());
   await assertFails(aliceDb.collection("question_reports").doc("rep_alice_1").delete());
+  await assertFails(previousAdminDb.collection("question_reports").doc("rep_guest_1").get());
+  await assertFails(previousAdminDb.collection("question_reports").get());
   await assertFails(spoofedAdminDb.collection("question_reports").get());
 
   // Verified admin email can read, list, mark reviewed, and delete reports
