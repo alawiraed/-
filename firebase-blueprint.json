@@ -174,6 +174,10 @@
         "quickMsgSender": { "type": "string" },
         "quickMsgText": { "type": "string" },
         "submittedAnswer": { "type": "string" },
+        "revengeRequestStatus": { "type": "string" },
+        "revengeRequestBy": { "type": "string" },
+        "revengeRequestFromName": { "type": "string" },
+        "revengeStarterTurn": { "type": "string" },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -193,6 +197,41 @@
         "redCorrect", "blueCorrect", "answerRevealed", "winnerTeam", "winningPath",
         "matchStartedAtMs", "quickMsgId", "quickMsgKey", "quickMsgSender", "quickMsgText",
         "submittedAnswer", "createdAt", "updatedAt"
+      ]
+    },
+    "QuestionReport": {
+      "title": "QuestionReport",
+      "description": "User-submitted report flagging an issue with a trivia question.",
+      "type": "object",
+      "properties": {
+        "questionId": { "type": "string" },
+        "questionLetter": { "type": "string" },
+        "questionText": { "type": "string" },
+        "reason": {
+          "type": "string",
+          "enum": ["wrong_answer", "ambiguous", "duplicate", "inappropriate", "other"]
+        },
+        "reasonLabel": { "type": "string" },
+        "note": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "reporterUid": { "type": "string" },
+        "reviewed": { "type": "boolean" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "questionId",
+        "questionLetter",
+        "questionText",
+        "reason",
+        "reasonLabel",
+        "note",
+        "deviceId",
+        "reporterUid",
+        "reviewed",
+        "createdAt"
       ]
     }
   },
@@ -214,6 +253,12 @@
         "$ref": "#/entities/OnlineRoom"
       },
       "description": "Real-time multiplayer game room keyed by 6-character uppercase room code."
+    },
+    "/question_reports/{reportId}": {
+      "schema": {
+        "$ref": "#/entities/QuestionReport"
+      },
+      "description": "Question quality reports submittable by guests and readable/manageable only by the verified app admin."
     }
   }
 }

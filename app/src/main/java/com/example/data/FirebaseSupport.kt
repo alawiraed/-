@@ -421,6 +421,10 @@ data class OnlineRoom(
   val quickMsgSender: String = "",
   val quickMsgText: String = "",
   val submittedAnswer: String = "",
+  val revengeRequestStatus: String = "",
+  val revengeRequestBy: String = "",
+  val revengeRequestFromName: String = "",
+  val revengeStarterTurn: String = "",
   @ServerTimestamp val createdAt: Timestamp? = null,
   @ServerTimestamp val updatedAt: Timestamp? = null,
 )
@@ -596,6 +600,10 @@ class OnlineRoomRepository(
         "quickMsgSender" to "",
         "quickMsgText" to "",
         "submittedAnswer" to "",
+        "revengeRequestStatus" to "",
+        "revengeRequestBy" to "",
+        "revengeRequestFromName" to "",
+        "revengeStarterTurn" to "",
         "createdAt" to FieldValue.serverTimestamp(),
         "updatedAt" to FieldValue.serverTimestamp(),
       )
@@ -727,6 +735,10 @@ class OnlineRoomRepository(
       str("quickMsgSender", 10)?.takeIf { it == "" || it == "red" || it == "blue" }?.let { payload["quickMsgSender"] = it }
       str("quickMsgText", 60)?.let { payload["quickMsgText"] = it }
       str("submittedAnswer", 160)?.let { payload["submittedAnswer"] = it }
+      str("revengeRequestStatus", 16)?.takeIf { it in VALID_SKIP_STATUSES }?.let { payload["revengeRequestStatus"] = it }
+      str("revengeRequestBy", 10)?.takeIf { it == "" || it == "red" || it == "blue" }?.let { payload["revengeRequestBy"] = it }
+      str("revengeRequestFromName", 60)?.let { payload["revengeRequestFromName"] = it }
+      str("revengeStarterTurn", 10)?.takeIf { it == "" || it == "red" || it == "blue" }?.let { payload["revengeStarterTurn"] = it }
 
       if (payload.isEmpty()) return Result.success(Unit)
       payload["updatedAt"] = FieldValue.serverTimestamp()
@@ -764,6 +776,192 @@ class OnlineRoomRepository(
       throw e
     } catch (e: Exception) {
       handleFirestoreError(e, OperationType.WRITE, docPath)
+      Result.failure(e)
+    }
+  }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class QuestionReport(
+  @DocumentId val id: String = "",
+  val questionId: String = "",
+  val questionLetter: String = "",
+  val questionText: String = "",
+  val reason: String = "other",
+  val reasonLabel: String = "",
+  val note: String = "",
+  val deviceId: String = "",
+  val reporterUid: String = "",
+  val reviewed: Boolean = false,
+  @ServerTimestamp val createdAt: Timestamp? = null,
+)
+
+class QuestionReportRepository(
+  private val context: Context,
+  private val db: FirebaseFirestore,
+  private val auth: FirebaseAuth = Firebase.auth,
+) {
+  constructor(
+    context: Context
+  ) : this(
+    context.applicationContext,
+    FirebaseFirestore.getInstance(
+      context.applicationContext.getString(R.string.firestore_database_id)
+    ),
+  )
+
+  private val prefs by lazy {
+    context.applicationContext.getSharedPreferences("letterhive_prefs", Context.MODE_PRIVATE)
+  }
+
+  companion object {
+    const val ADMIN_EMAIL = "lapbshaery10@gmail.com"
+    private const val MAX_REPORTS_PER_HOUR = 10
+    private const val ONE_HOUR_MS = 3_600_000L
+    private val REASON_LABELS = mapOf(
+      "wrong_answer" to "الإجابة خاطئة",
+      "ambiguous" to "السؤال غامض",
+      "duplicate" to "السؤال مكرر",
+      "inappropriate" to "غير مناسب",
+      "other" to "سبب آخر",
+    )
+  }
+
+  private fun getOrCreateDeviceId(): String {
+    val existing = prefs.getString("report_device_id", null)
+    if (!existing.isNullOrBlank() && existing.length >= 8) return existing.take(64)
+    val generated = "dev_${java.util.UUID.randomUUID().toString().replace("-", "").take(24)}"
+    prefs.edit().putString("report_device_id", generated).apply()
+    return generated
+  }
+
+  private fun readRecentReportTimestamps(nowMs: Long): MutableList<Long> {
+    val raw = prefs.getString("report_timestamps_json", "[]") ?: "[]"
+    val list = mutableListOf<Long>()
+    runCatching {
+      val arr = JSONArray(raw)
+      for (i in 0 until arr.length()) {
+        val ts = arr.optLong(i, 0L)
+        if (ts > 0L && nowMs - ts < ONE_HOUR_MS) {
+          list.add(ts)
+        }
+      }
+    }
+    return list
+  }
+
+  private fun saveRecentReportTimestamps(list: List<Long>) {
+    val arr = JSONArray()
+    list.forEach { arr.put(it) }
+    prefs.edit().putString("report_timestamps_json", arr.toString()).apply()
+  }
+
+  private fun requireVerifiedAdmin() {
+    val user = auth.currentUser
+    if (user == null || !user.isEmailVerified || !ADMIN_EMAIL.equals(user.email, ignoreCase = true)) {
+      throw IllegalStateException("هذا القسم متاح لمشرف التطبيق فقط")
+    }
+  }
+
+  suspend fun submitReport(
+    questionId: String,
+    questionLetter: String,
+    questionText: String,
+    reason: String,
+    note: String = "",
+  ): Result<Unit> {
+    val nowMs = System.currentTimeMillis()
+    val recent = readRecentReportTimestamps(nowMs)
+    if (recent.size >= MAX_REPORTS_PER_HOUR) {
+      return Result.failure(IllegalStateException("وصلت للحد الأقصى للبلاغات (10 في الساعة). حاول لاحقاً."))
+    }
+
+    val safeReason = if (reason in REASON_LABELS) reason else "other"
+    val safeReasonLabel = REASON_LABELS[safeReason] ?: "سبب آخر"
+    val safeQId = questionId.trim().ifEmpty { "q_unknown" }.take(80)
+    val safeLetter = questionLetter.trim().ifEmpty { "؟" }.take(8)
+    val safeText = questionText.trim().ifEmpty { "سؤال غير محدد" }.take(500)
+    val safeNote = note.trim().take(300)
+    val deviceId = getOrCreateDeviceId()
+    val uid = auth.currentUser?.uid ?: ""
+    val reportId = "rep_${java.util.UUID.randomUUID().toString().replace("-", "").take(20)}"
+    val docRef = db.collection("question_reports").document(reportId)
+
+    return try {
+      val payload = mapOf(
+        "questionId" to safeQId,
+        "questionLetter" to safeLetter,
+        "questionText" to safeText,
+        "reason" to safeReason,
+        "reasonLabel" to safeReasonLabel,
+        "note" to safeNote,
+        "deviceId" to deviceId,
+        "reporterUid" to uid,
+        "reviewed" to false,
+        "createdAt" to FieldValue.serverTimestamp(),
+      )
+      docRef.set(payload).await()
+      recent.add(nowMs)
+      saveRecentReportTimestamps(recent)
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.CREATE, docRef.path)
+      Result.failure(e)
+    }
+  }
+
+  suspend fun fetchReportsForAdmin(): Result<List<QuestionReport>> {
+    val colRef = db.collection("question_reports")
+    return try {
+      requireVerifiedAdmin()
+      val snap = colRef
+        .orderBy("createdAt", Query.Direction.DESCENDING)
+        .limit(200)
+        .get()
+        .await()
+      val list = snap.documents.mapNotNull { doc ->
+        doc.toObject(QuestionReport::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+      }
+      Result.success(list)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.LIST, colRef.path)
+      Result.failure(e)
+    }
+  }
+
+  suspend fun markReportReviewed(reportId: String, reviewed: Boolean): Result<Unit> {
+    val safeId = reportId.trim()
+    val docRef = db.collection("question_reports").document(safeId)
+    return try {
+      requireVerifiedAdmin()
+      require(safeId.isNotEmpty() && safeId.length <= 128) { "Invalid reportId" }
+      docRef.update(mapOf("reviewed" to reviewed)).await()
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.UPDATE, docRef.path)
+      Result.failure(e)
+    }
+  }
+
+  suspend fun deleteReport(reportId: String): Result<Unit> {
+    val safeId = reportId.trim()
+    val docRef = db.collection("question_reports").document(safeId)
+    return try {
+      requireVerifiedAdmin()
+      require(safeId.isNotEmpty() && safeId.length <= 128) { "Invalid reportId" }
+      docRef.delete().await()
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.DELETE, docRef.path)
       Result.failure(e)
     }
   }

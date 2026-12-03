@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F6A04D" />
   <title>خلية الحروف</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="stylesheet" href="fonts.css" />
   <style>
     :root {
@@ -69,6 +72,11 @@
       font-size: 16px;
       font-weight: 500;
       position: relative;
+    }
+
+    body.in-game-screen {
+      overflow: hidden;
+      height: 100%;
     }
 
     h1, h2, h3, h4 {
@@ -820,10 +828,16 @@
       border-radius: 10px;
     }
 
-    @media (hover: none), (max-width: 767px) {
-      #setupAdvancedDetails, #setupKeyboardGroup {
-        display: none;
+    @media (hover: none), (pointer: coarse), (max-width: 767px) {
+      #setupAdvancedDetails, #setupKeyboardGroup, .kb-shortcut-hint {
+        display: none !important;
       }
+    }
+    .kb-shortcut-hint {
+      font-size: 11px;
+      font-weight: 700;
+      opacity: 0.78;
+      margin-inline-start: 2px;
     }
 
     #setupScreen.presenter-mode .tone-section,
@@ -1235,23 +1249,38 @@
       line-height: 1.45;
     }
 
+    body.web-landscape-rotated {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 100dvh;
+      height: 100dvw;
+      transform: translate(-50%, -50%) rotate(90deg);
+      transform-origin: center center;
+      overflow: hidden;
+    }
+
     /* ================= شاشة اللعب ================= */
     #gameScreen {
-      min-height: 100dvh;
+      height: 100%;
+      max-height: 100%;
       width: 100%;
-      padding: 20px;
+      padding: 8px 10px max(8px, env(safe-area-inset-bottom));
       display: grid;
-      gap: 14px;
-      grid-template-rows: auto auto auto auto;
-      grid-template-columns: 1fr;
+      gap: 8px;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       grid-template-areas:
-        "hud"
-        "stage"
-        "redBuzzer"
-        "blueBuzzer";
-      overflow-y: auto;
-      overflow-x: hidden;
+        "hud hud"
+        "stage stage"
+        "redBuzzer blueBuzzer";
+      overflow: hidden;
       position: relative;
+    }
+
+    body.web-landscape-rotated #gameScreen {
+      height: 100%;
+      max-height: 100%;
     }
 
     .hud-bar {
@@ -1259,27 +1288,27 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 12px 14px;
+      gap: 8px;
+      padding: 8px 12px;
       background: var(--surface);
       border: 2px solid var(--ink);
-      border-radius: 16px;
+      border-radius: 14px;
       flex-wrap: wrap;
       z-index: 20;
     }
 
     .hud-brand { display: flex; align-items: center; gap: 8px; }
-    .hud-brand svg { width: 38px; height: 32px; display: block; }
+    .hud-brand svg { width: 34px; height: 28px; display: block; }
 
-    .team-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .team-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
     .team-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      border-radius: 12px;
-      font-size: 14px;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 10px;
+      font-size: 13px;
       font-weight: 700;
       border: 2px solid var(--ink);
       color: #1B2A41;
@@ -1292,9 +1321,9 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 6px 12px;
-      border-radius: 12px;
-      font-size: 13px;
+      padding: 5px 10px;
+      border-radius: 10px;
+      font-size: 12px;
       font-weight: 900;
       background: var(--bg);
       border: 2px solid var(--ink);
@@ -1308,36 +1337,42 @@
       padding: 1px 6px;
       border-radius: 8px;
       background: rgba(27, 42, 65, 0.14);
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 900;
     }
 
-    .hud-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .hud-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
     .center-stage {
       grid-area: stage;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: flex-start;
-      gap: 14px;
+      justify-content: stretch;
+      gap: 8px;
+      min-width: 0;
       min-height: 0;
+      overflow: hidden;
       position: relative;
     }
 
     .board-wrap {
+      flex: 1 1 0;
       width: 100%;
+      min-width: 0;
+      min-height: 0;
       display: flex;
       align-items: center;
       justify-content: center;
       position: relative;
+      overflow: hidden;
     }
 
     #hexBoardSvg {
+      width: 100%;
+      height: 100%;
       max-width: 100%;
-      max-height: 44dvh;
-      width: auto;
-      height: auto;
+      max-height: 100%;
       display: block;
       touch-action: manipulation;
     }
@@ -1353,15 +1388,18 @@
     .hex-group.selected { transform: scale(1.05); }
 
     .question-panel {
+      flex: 0 1 auto;
       width: 100%;
       max-width: 780px;
+      max-height: 45%;
+      overflow-y: auto;
       background: var(--surface);
       border: 2px solid var(--ink);
       border-radius: 16px;
-      padding: 14px 16px;
+      padding: 10px 12px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
       z-index: 10;
     }
 
@@ -1402,7 +1440,15 @@
     }
     .timer-pill.urgent { background: var(--team1); color: #1B2A41; }
 
+    .q-text-row {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+    }
+
     .q-text {
+      flex: 1 1 auto;
+      min-width: 0;
       padding: 12px;
       border-radius: 12px;
       background: var(--bg);
@@ -1412,6 +1458,32 @@
       line-height: 1.55;
       text-align: center;
       color: var(--ink);
+    }
+
+    .btn-report-q {
+      flex: 0 0 auto;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-width: 68px;
+      min-height: 48px;
+      padding: 6px 8px;
+      border-radius: 12px;
+      border: 2px solid var(--ink);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .btn-report-q:hover {
+      background: var(--surface);
+      border-color: var(--danger);
+      color: var(--danger);
     }
 
     .q-word { display: none; margin-inline-end: 0.28em; }
@@ -1486,15 +1558,18 @@
       align-items: center;
       justify-content: center;
       gap: 2px;
-      border-radius: 16px;
+      border-radius: 18px;
       border: 2px solid var(--ink);
       font-family: inherit;
       font-weight: 900;
       cursor: pointer;
       touch-action: manipulation;
-      min-height: 64px;
-      padding: 8px 14px;
-      transition: transform 0.08s ease, opacity 0.16s ease;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      min-height: 80px;
+      padding: 10px 14px;
+      transition: transform 0.08s ease, opacity 0.16s ease, filter 0.12s ease;
     }
 
     #redBuzzer {
@@ -1511,7 +1586,13 @@
 
     .buzzer-btn.buzz-ready, .buzzer-btn.buzzed-winner {
       outline: 3px solid var(--ink);
-      outline-offset: 2px;
+      outline-offset: -6px;
+    }
+    .buzzer-btn.buzz-flash {
+      outline: 4px solid var(--ink);
+      outline-offset: -7px;
+      filter: brightness(1.16) saturate(1.18);
+      transform: scale(0.97);
     }
     .buzzer-btn:active, .buzzer-btn.pressed { transform: scale(0.98); }
     .buzzer-btn.locked-out { opacity: 0.42; }
@@ -1531,7 +1612,7 @@
     .foul-banner {
       position: absolute;
       inset: 0;
-      border-radius: 14px;
+      border-radius: 16px;
       background: var(--ink);
       color: var(--bg);
       display: grid;
@@ -1542,17 +1623,99 @@
     }
 
     @media (min-width: 600px) {
-      #homeScreen, #setupScreen, #generalSettingsScreen, #historyScreen, #onlineLobbyScreen, #gameScreen {
+      #homeScreen, #setupScreen, #generalSettingsScreen, #historyScreen, #onlineLobbyScreen {
         padding: 24px;
       }
     }
 
-    @media (min-width: 900px) {
+    /* الجوال بالوضع العمودي: كل العناصر بما فيها الجرسان في شاشة واحدة متجاورة دون تقطيع أو سكرول */
+    @media (max-width: 899px) {
+      #gameScreen .hud-brand {
+        display: none;
+      }
+      #gameScreen .hud-bar {
+        padding: 6px 8px;
+        gap: 6px;
+      }
+      #gameScreen .team-pills {
+        width: 100%;
+        justify-content: space-between;
+        gap: 5px;
+      }
+      #gameScreen .team-pill,
+      #gameScreen .round-pill {
+        padding: 4px 7px;
+        font-size: 11.5px;
+      }
+      #gameScreen .hud-actions {
+        width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        justify-content: flex-start;
+        gap: 5px;
+      }
+      #gameScreen .hud-actions::-webkit-scrollbar {
+        display: none;
+      }
+      #gameScreen .hud-actions .btn-sm {
+        flex-shrink: 0;
+        min-height: 36px;
+        padding: 4px 8px;
+        font-size: 12px;
+        border-radius: 10px;
+      }
+      #gameScreen .question-panel {
+        padding: 8px 10px;
+        gap: 6px;
+      }
+      #gameScreen .q-text {
+        padding: 8px 10px;
+        font-size: calc(15px * var(--q-font-scale));
+        line-height: 1.45;
+      }
+      #gameScreen .buzzer-btn {
+        min-height: 80px;
+        width: 100%;
+        min-width: 0;
+        padding: 6px 8px;
+      }
+      #gameScreen .buzzer-label {
+        font-size: 15px;
+      }
+    }
+
+    @media (orientation: portrait) and (max-width: 899px) {
+      #gameScreen .buzzer-btn {
+        min-height: clamp(128px, 17.5dvh, 172px);
+        padding: 12px 10px;
+        gap: 4px;
+      }
+      #gameScreen .buzzer-icon {
+        font-size: 17px;
+      }
+      #gameScreen .buzzer-icon .ui-icon {
+        width: 22px;
+        height: 22px;
+      }
+      #gameScreen .buzzer-label {
+        font-size: 18px;
+      }
+      #gameScreen .buzzer-sub {
+        font-size: 12.5px;
+      }
+    }
+
+    /* الحاسوب والشاشات الكبيرة */
+    @media (min-width: 900px) and (min-height: 621px) {
       #gameScreen {
-        height: 100dvh;
+        height: 100%;
+        max-height: 100%;
         overflow: hidden;
-        grid-template-rows: auto 1fr;
-        grid-template-columns: 200px 1fr 200px;
+        padding: 14px 18px;
+        gap: 12px;
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-columns: 185px minmax(0, 1fr) 185px;
         grid-template-areas:
           "hud hud hud"
           "redBuzzer stage blueBuzzer";
@@ -1560,38 +1723,459 @@
       .center-stage { justify-content: center; overflow: hidden; }
       .board-wrap { flex: 1 1 auto; min-height: 0; }
       #hexBoardSvg { max-height: 100%; }
-      .buzzer-btn { min-height: 64px; align-self: stretch; }
+      .buzzer-btn { min-height: 80px; align-self: stretch; }
       .buzzer-label { font-size: 20px; }
     }
 
-    @media (orientation: landscape) and (max-height: 540px) {
-      #gameScreen {
-        height: 100dvh;
-        padding: 12px;
+    /* الوضع الأفقي على أي شاشة: الأسئلة والخلية جنباً إلى جنب أفقياً */
+    @media (orientation: landscape) {
+      #gameScreen:not(.vertical-stage) .center-stage {
+        flex-direction: row;
+        align-items: stretch;
+        justify-content: center;
         gap: 10px;
+        min-height: 0;
         overflow: hidden;
-        grid-template-rows: auto 1fr;
-        grid-template-columns: 140px 1fr 140px;
-        grid-template-areas:
-          "hud hud hud"
-          "redBuzzer stage blueBuzzer";
       }
-      .center-stage { gap: 8px; overflow: hidden; }
-      .board-wrap { flex: 1 1 auto; min-height: 0; }
-      #hexBoardSvg { max-height: 100%; }
-      .buzzer-btn { min-height: 64px; padding: 6px; }
+      #gameScreen:not(.vertical-stage) .board-wrap {
+        order: 1;
+        flex: 1 1 54%;
+        min-width: 0;
+        min-height: 0;
+        height: 100%;
+      }
+      #gameScreen:not(.vertical-stage) .question-panel {
+        order: 2;
+        flex: 1 1 46%;
+        min-width: 0;
+        max-width: none;
+        max-height: 100%;
+        height: 100%;
+        overflow-y: auto;
+        justify-content: flex-start;
+      }
+    }
+
+    /* الجوال بالوضع الأفقي أو عند تدوير الشاشة يدوياً: كلا الجرسين بأسفل الشاشة والأفقي للأسئلة والخلية */
+    @media (orientation: landscape) and (max-height: 620px),
+           (orientation: landscape) and (max-width: 960px) and (hover: none) {
+      #gameScreen {
+        height: 100%;
+        max-height: 100%;
+        padding: 6px 10px max(8px, env(safe-area-inset-bottom));
+        gap: 6px;
+        overflow: hidden;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas:
+          "hud hud"
+          "stage stage"
+          "redBuzzer blueBuzzer";
+      }
+      #gameScreen .hud-brand {
+        display: none;
+      }
+      #gameScreen .hud-bar {
+        padding: 4px 8px;
+        gap: 6px;
+        flex-wrap: nowrap;
+      }
+      #gameScreen .team-pills {
+        width: auto;
+        min-width: 0;
+        max-width: none;
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+        overflow: visible;
+        justify-content: flex-start;
+        gap: 4px;
+      }
+      #gameScreen .team-pill,
+      #gameScreen .round-pill {
+        flex-shrink: 0;
+        white-space: nowrap;
+        padding: 3px 6px;
+        font-size: 11px;
+        gap: 3px;
+        border-radius: 8px;
+      }
+      #gameScreen #hudRedName,
+      #gameScreen #hudBlueName {
+        max-width: 66px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #gameScreen .hud-actions {
+        width: auto;
+        min-width: 0;
+        flex: 1 1 0;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        justify-content: flex-start;
+        gap: 5px;
+      }
+      #gameScreen .hud-actions::-webkit-scrollbar {
+        display: none;
+      }
+      #gameScreen .hud-actions .btn-sm {
+        flex-shrink: 0;
+        min-height: 36px;
+        padding: 4px 8px;
+        font-size: 12px;
+        border-radius: 10px;
+        white-space: nowrap;
+      }
+      #gameScreen .question-panel {
+        padding: 8px;
+        gap: 6px;
+        justify-content: flex-start;
+      }
+      #gameScreen .q-meta {
+        gap: 5px;
+      }
+      #gameScreen .badge,
+      #gameScreen .timer-pill {
+        padding: 3px 8px;
+        font-size: 12px;
+      }
+      #gameScreen .q-text {
+        padding: 7px 10px;
+        font-size: calc(14px * var(--q-font-scale));
+        line-height: 1.4;
+      }
+      #gameScreen .answer-box {
+        padding: 6px 10px;
+        font-size: calc(14px * var(--q-font-scale));
+      }
+      #gameScreen .btn-report-q {
+        min-width: 56px;
+        min-height: 40px;
+        padding: 4px 6px;
+        font-size: 10.5px;
+      }
+      #gameScreen .host-controls {
+        gap: 6px;
+      }
+      #gameScreen .host-controls .btn-sm {
+        min-height: 36px;
+        padding: 4px 10px;
+        font-size: 12.5px;
+      }
+      #gameScreen .buzzer-btn {
+        min-height: 80px;
+        width: 100%;
+        max-width: none;
+        min-width: 0;
+        align-self: stretch;
+        justify-self: stretch;
+        padding: 6px 10px;
+      }
+      #gameScreen .buzzer-label {
+        font-size: 15px;
+      }
+    }
+
+    #gameScreen.horizontal-stage .center-stage,
+    body.web-landscape-rotated #gameScreen .center-stage {
+      flex-direction: row;
+      align-items: stretch;
+      justify-content: center;
+      gap: 10px;
+      min-height: 0;
+      overflow: hidden;
+    }
+    #gameScreen.horizontal-stage .board-wrap,
+    body.web-landscape-rotated #gameScreen .board-wrap {
+      order: 1;
+      flex: 1 1 54%;
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+    }
+    #gameScreen.horizontal-stage .question-panel,
+    body.web-landscape-rotated #gameScreen .question-panel {
+      order: 2;
+      flex: 1 1 46%;
+      min-width: 0;
+      max-width: none;
+      max-height: 100%;
+      height: 100%;
+      overflow-y: auto;
+      justify-content: flex-start;
+      padding: 8px;
+      gap: 6px;
+    }
+
+    body.web-landscape-rotated #gameScreen {
+      height: 100%;
+      max-height: 100%;
+      padding: 6px 10px 8px;
+      gap: 6px;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-areas:
+        "hud hud"
+        "stage stage"
+        "redBuzzer blueBuzzer";
+    }
+    body.web-landscape-rotated #gameScreen .hud-brand { display: none; }
+    body.web-landscape-rotated #gameScreen .hud-bar { padding: 4px 8px; gap: 6px; flex-wrap: nowrap; }
+    body.web-landscape-rotated #gameScreen .team-pills {
+      width: auto;
+      min-width: 0;
+      max-width: none;
+      flex: 0 0 auto;
+      flex-wrap: nowrap;
+      overflow: visible;
+      justify-content: flex-start;
+      gap: 4px;
+    }
+    body.web-landscape-rotated #gameScreen .team-pill,
+    body.web-landscape-rotated #gameScreen .round-pill {
+      flex-shrink: 0;
+      white-space: nowrap;
+      padding: 3px 6px;
+      font-size: 11px;
+      gap: 3px;
+      border-radius: 8px;
+    }
+    body.web-landscape-rotated #gameScreen #hudRedName,
+    body.web-landscape-rotated #gameScreen #hudBlueName {
+      max-width: 66px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    body.web-landscape-rotated #gameScreen .hud-actions {
+      width: auto;
+      min-width: 0;
+      flex: 1 1 0;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      justify-content: flex-start;
+      gap: 5px;
+    }
+    body.web-landscape-rotated #gameScreen .hud-actions::-webkit-scrollbar { display: none; }
+    body.web-landscape-rotated #gameScreen .hud-actions .btn-sm {
+      flex-shrink: 0;
+      min-height: 36px;
+      padding: 4px 8px;
+      font-size: 12px;
+      border-radius: 10px;
+      white-space: nowrap;
+    }
+    body.web-landscape-rotated #gameScreen .q-text {
+      padding: 7px 10px;
+      font-size: calc(14px * var(--q-font-scale));
+      line-height: 1.4;
+    }
+    body.web-landscape-rotated #gameScreen .answer-box {
+      padding: 6px 10px;
+      font-size: calc(14px * var(--q-font-scale));
+    }
+    body.web-landscape-rotated #gameScreen .host-controls { gap: 6px; }
+    body.web-landscape-rotated #gameScreen .host-controls .btn-sm {
+      min-height: 36px;
+      padding: 4px 10px;
+      font-size: 12.5px;
+    }
+    body.web-landscape-rotated #gameScreen .buzzer-btn {
+      min-height: 80px;
+      width: 100%;
+      max-width: none;
+      min-width: 0;
+      align-self: stretch;
+      justify-self: stretch;
+      padding: 6px 10px;
     }
 
     #gameScreen.presenter-mode {
-      grid-template-rows: auto 1fr;
-      grid-template-columns: 1fr;
+      grid-template-rows: auto minmax(0, 1fr) !important;
+      grid-template-columns: minmax(0, 1fr) !important;
       grid-template-areas:
         "hud"
-        "stage";
+        "stage" !important;
     }
     #gameScreen.presenter-mode #redBuzzer,
     #gameScreen.presenter-mode #blueBuzzer {
       display: none !important;
+    }
+
+    /* ================= وضع العرض الكبير (Big Display Mode) ================= */
+    #btnBigDisplayMode.active,
+    #btnRotateScreen.active {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--ink);
+    }
+
+    #gameScreen.big-display-mode {
+      padding: 10px 14px;
+      gap: 10px;
+    }
+    #gameScreen.big-display-mode .hud-bar {
+      padding: 8px 12px;
+    }
+    #gameScreen.big-display-mode #btnQuickMsgGame,
+    #gameScreen.big-display-mode #gameQuickMsgDrawer,
+    #gameScreen.big-display-mode #btnBackSetup,
+    #gameScreen.big-display-mode #btnThemeGame,
+    #gameScreen.big-display-mode #btnShuffleBoard,
+    #gameScreen.big-display-mode #btnUndo,
+    #gameScreen.big-display-mode #btnNewRound,
+    #gameScreen.big-display-mode #btnPause,
+    #gameScreen.big-display-mode #btnMuteGame,
+    #gameScreen.big-display-mode #btnFontMinus,
+    #gameScreen.big-display-mode #btnFontPlus {
+      display: none !important;
+    }
+    #gameScreen.big-display-mode .q-text {
+      font-size: clamp(20px, 2.7vw, 34px);
+      line-height: 1.45;
+      padding: 14px;
+    }
+    #gameScreen.big-display-mode .answer-box {
+      font-size: clamp(18px, 2.2vw, 30px);
+    }
+    @media (min-width: 720px), (orientation: landscape) {
+      #gameScreen.big-display-mode.presenter-mode .center-stage,
+      #gameScreen.big-display-mode .center-stage {
+        display: grid;
+        grid-template-columns: minmax(0, 70%) minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
+        align-items: center;
+        gap: 14px;
+        width: 100%;
+        min-height: 0;
+        overflow: hidden;
+      }
+      #gameScreen.big-display-mode .board-wrap {
+        order: 1;
+        width: 100%;
+        height: 100%;
+        min-width: 0;
+        min-height: 0;
+      }
+      #gameScreen.big-display-mode .question-panel {
+        order: 2;
+        max-width: none;
+        width: 100%;
+        min-width: 0;
+        min-height: 0;
+        max-height: 100%;
+        overflow-y: auto;
+      }
+      #gameScreen.big-display-mode #hexBoardSvg {
+        width: 100%;
+        height: 100%;
+        max-width: 100%;
+        max-height: 100%;
+      }
+    }
+    #gameScreen.big-display-mode.horizontal-stage .center-stage,
+    body.web-landscape-rotated #gameScreen.big-display-mode .center-stage {
+      display: grid;
+      grid-template-columns: minmax(0, 70%) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+    #gameScreen.big-display-mode.horizontal-stage .board-wrap,
+    body.web-landscape-rotated #gameScreen.big-display-mode .board-wrap {
+      order: 1;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+    }
+    #gameScreen.big-display-mode.horizontal-stage .question-panel,
+    body.web-landscape-rotated #gameScreen.big-display-mode .question-panel {
+      order: 2;
+      max-width: none;
+      width: 100%;
+      min-width: 0;
+      min-height: 0;
+      max-height: 100%;
+      overflow-y: auto;
+    }
+    #gameScreen.big-display-mode.horizontal-stage #hexBoardSvg,
+    body.web-landscape-rotated #gameScreen.big-display-mode #hexBoardSvg {
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    /* ================= الإبلاغ عن الأسئلة وإدارة البلاغات ================= */
+    .report-reasons-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    @media (max-width: 480px) {
+      .report-reasons-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .report-reason-btn {
+      min-height: 46px;
+      justify-content: flex-start;
+      text-align: right;
+    }
+    .report-reason-btn.active {
+      background: var(--team1);
+      color: #1B2A41;
+      border-color: var(--ink);
+      outline: 2px solid var(--ink);
+    }
+
+    .admin-reports-card {
+      grid-column: 1 / -1;
+    }
+    .admin-report-item {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 2px solid var(--ink);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .admin-report-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .admin-report-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pwa-install-banner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .ios-install-hint {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      background: var(--bg);
+      border: 2px solid var(--ink);
+      border-radius: 12px;
+      padding: 8px 14px;
+      text-align: center;
     }
 
     /* ================= النوافذ المنبثقة والتنبيهات ================= */
@@ -1842,6 +2426,13 @@
       </div>
 
       <div class="home-meta-note" id="homeStatusNote">اللعب المحلي ووضع المقدّم متاحان دون تسجيل — وGoogle اختياري لحفظ الإحصائيات</div>
+      <div class="pwa-install-banner">
+        <button type="button" class="btn btn-primary hidden" id="btnInstallPwa">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>ثبّت التطبيق</span>
+        </button>
+        <div class="ios-install-hint hidden" id="iosInstallHint">اضغط مشاركة ثم أضف إلى الشاشة الرئيسية</div>
+      </div>
       <div class="home-privacy-row">
         <button type="button" class="home-privacy-link" id="btnHomeHowToPlay">
           <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -1965,6 +2556,18 @@
               <span>حذف المخصصة</span>
             </button>
           </div>
+        </div>
+
+        <div class="field-group admin-reports-card hidden" id="adminReportsCard">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            <label style="margin:0;">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+              <span>مراجعة بلاغات الأسئلة (للمشرف)</span>
+            </label>
+            <button type="button" class="btn btn-sm" id="btnRefreshAdminReports">تحديث البلاغات</button>
+          </div>
+          <div class="privacy-account-status" id="adminReportsSummary">اضغط «تحديث البلاغات» لعرض الأسئلة الأكثر بلاغاً ومراجعتها.</div>
+          <div id="adminReportsList" style="display:flex; flex-direction:column; gap:8px;"></div>
         </div>
       </div>
 
@@ -2357,12 +2960,18 @@
       </div>
 
       <div class="hud-actions">
-        <button type="button" class="btn btn-sm" id="btnShuffleBoard" title="ترتيب عشوائي للحروف">
-          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
-          <span>ترتيب</span>
+        <button type="button" class="btn btn-sm" id="btnRotateScreen" title="قلب الشاشة أفقياً" aria-label="قلب الشاشة" aria-pressed="false">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+          <span id="btnRotateScreenLabel">قلب الشاشة</span>
         </button>
-        <button type="button" class="btn btn-sm" id="btnFontMinus" title="تصغير الخط">أ-</button>
-        <button type="button" class="btn btn-sm" id="btnFontPlus" title="تكبير الخط">أ+</button>
+        <button type="button" class="btn btn-sm" id="btnBigDisplayMode" title="عرض كبير" aria-label="عرض كبير" aria-pressed="false">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <span id="btnBigDisplayLabel">عرض كبير</span>
+          <span class="kb-shortcut-hint">(B)</span>
+        </button>
+        <button type="button" class="btn btn-sm" id="btnFullscreenGame" title="ملء الشاشة" aria-label="ملء الشاشة">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        </button>
         <button type="button" class="btn btn-sm" id="btnUndo" title="تراجع عن آخر حركة">
           <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
           <span>تراجع</span>
@@ -2371,18 +2980,21 @@
           <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
           <span>مؤقت</span>
         </button>
+        <button type="button" class="btn btn-sm" id="btnShuffleBoard" title="ترتيب عشوائي للحروف">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+          <span>ترتيب</span>
+        </button>
+        <button type="button" class="btn btn-sm hidden" id="btnQuickMsgGame" title="رسائل سريعة">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>رسائل</span>
+        </button>
+        <button type="button" class="btn btn-sm" id="btnFontMinus" title="تصغير الخط">أ-</button>
+        <button type="button" class="btn btn-sm" id="btnFontPlus" title="تكبير الخط">أ+</button>
         <button type="button" class="btn btn-sm" id="btnMuteGame" title="كتم الصوت" aria-label="كتم الصوت">
           <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
         </button>
         <button type="button" class="btn btn-sm" id="btnThemeGame" title="تبديل المظهر" aria-label="تبديل المظهر">
           <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>
-        </button>
-        <button type="button" class="btn btn-sm" id="btnFullscreenGame" title="ملء الشاشة" aria-label="ملء الشاشة">
-          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
-        </button>
-        <button type="button" class="btn btn-sm hidden" id="btnQuickMsgGame" title="رسائل سريعة">
-          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          <span>رسائل</span>
         </button>
         <button type="button" class="btn btn-sm" id="btnNewRound" title="جولة جديدة">
           <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
@@ -2415,8 +3027,14 @@
           <div class="timer-pill" id="timerDisplay">--</div>
         </div>
 
-        <div class="q-text" id="qTextDisplay">
-          على الفريق صاحب الدور اختيار خلية سداسية فارغة للبدء!
+        <div class="q-text-row">
+          <div class="q-text" id="qTextDisplay">
+            على الفريق صاحب الدور اختيار خلية سداسية فارغة للبدء!
+          </div>
+          <button type="button" class="btn-report-q hidden" id="btnReportQuestion" title="إبلاغ عن السؤال" aria-label="إبلاغ عن السؤال">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+            <span>إبلاغ عن السؤال</span>
+          </button>
         </div>
 
         <div class="submitted-answer-box hidden" id="submittedAnswerDisplay"></div>
@@ -2494,7 +3112,7 @@
       </span>
       <span class="buzzer-label" id="redBuzzerName">الفريق الأول</span>
       <span class="buzzer-sub" id="redBuzzerSub">اضغط حرف L</span>
-      <div class="foul-banner hidden" id="redFoulBanner">ضغط مبكر! تم القفل</div>
+      <span class="foul-banner hidden" id="redFoulBanner">ضغط مبكر! تم القفل</span>
     </button>
 
     <button type="button" class="buzzer-btn" id="blueBuzzer" aria-label="جرس الفريق الثاني">
@@ -2504,7 +3122,7 @@
       </span>
       <span class="buzzer-label" id="blueBuzzerName">الفريق الثاني</span>
       <span class="buzzer-sub" id="blueBuzzerSub">اضغط حرف A</span>
-      <div class="foul-banner hidden" id="blueFoulBanner">ضغط مبكر! تم القفل</div>
+      <span class="foul-banner hidden" id="blueFoulBanner">ضغط مبكر! تم القفل</span>
     </button>
   </section>
 
@@ -2550,10 +3168,22 @@
         </div>
       </div>
 
+      <div class="online-skip-approval hidden" id="onlineRevengeApprovalBox">
+        <div class="online-skip-approval-title" id="onlineRevengePromptText">يطلب اللاعب الآخر جولة ثأر، هل توافق؟</div>
+        <div class="online-skip-approval-actions">
+          <button type="button" class="btn btn-sm btn-success" id="btnAcceptRevenge">موافقة</button>
+          <button type="button" class="btn btn-sm" id="btnRejectRevenge">لاحقاً</button>
+        </div>
+      </div>
+      <div class="online-wait-hint hidden" id="onlineRevengeWaitHint"></div>
+
       <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
-        <button type="button" class="btn btn-primary hidden" id="btnNextRoundWin">الجولة التالية</button>
-        <button type="button" class="btn btn-primary" id="btnPlayAgainSame">جولة جديدة بنفس الإعدادات</button>
-        <button type="button" class="btn" id="btnWinToSetup">إعدادات المباراة</button>
+        <button type="button" class="btn btn-primary" id="btnRevengeRound">جولة ثأر</button>
+        <button type="button" class="btn btn-info" id="btnShareWinResult">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          <span>شارك النتيجة</span>
+        </button>
+        <button type="button" class="btn" id="btnWinToSetup">مباراة جديدة</button>
         <button type="button" class="btn" id="btnWinToHome">الرئيسية</button>
         <button type="button" class="btn" id="btnViewWinningBoard">مشاهدة اللوحة</button>
       </div>
@@ -2680,6 +3310,43 @@
 
       <div style="display:flex; justify-content:flex-end;">
         <button type="button" class="btn btn-primary" id="btnHowToPlayDone" style="width:100%;">فهمت، لنبدأ!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= نافذة الإبلاغ عن سؤال ================= -->
+  <div id="reportQuestionModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">إبلاغ عن السؤال</h3>
+        <button type="button" class="btn btn-sm" id="btnCloseReportModal" aria-label="إغلاق">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="privacy-account-status" id="reportQuestionPreview"></div>
+      <div class="report-reasons-grid" id="reportReasonsGrid">
+        <button type="button" class="btn report-reason-btn" data-reason="wrong_answer" data-label="الإجابة خاطئة">الإجابة خاطئة</button>
+        <button type="button" class="btn report-reason-btn" data-reason="ambiguous" data-label="السؤال غامض">السؤال غامض</button>
+        <button type="button" class="btn report-reason-btn" data-reason="duplicate" data-label="السؤال مكرر">السؤال مكرر</button>
+        <button type="button" class="btn report-reason-btn" data-reason="inappropriate" data-label="غير مناسب">غير مناسب</button>
+        <button type="button" class="btn report-reason-btn" data-reason="other" data-label="سبب آخر">سبب آخر</button>
+      </div>
+      <textarea id="reportOtherNote" class="text-input" rows="2" maxlength="240" placeholder="ملاحظة اختيارية لتوضيح المشكلة..."></textarea>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn" id="btnCancelReport">إلغاء</button>
+        <button type="button" class="btn btn-primary" id="btnSubmitReport">إرسال البلاغ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= نافذة اقتراح العرض الكبير في وضع المقدم ================= -->
+  <div id="bigScreenPromptModal" class="modal-backdrop hidden">
+    <div class="modal-card" style="text-align:center;">
+      <h3 style="margin-top:0;">هل تعرض اللعبة على شاشة كبيرة؟</h3>
+      <p style="color:var(--muted); margin:0;">في وضع العرض الكبير تكبر اللوحة إلى 70% من الشاشة ويرتفع خط السؤال تلقائياً مع ملء الشاشة.</p>
+      <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:8px;">
+        <button type="button" class="btn btn-primary" id="btnPresenterEnableBig">نعم، تفعيل العرض الكبير</button>
+        <button type="button" class="btn" id="btnPresenterKeepNormal">لا، الوضع العادي</button>
       </div>
     </div>
   </div>
@@ -2986,9 +3653,22 @@
         aiJudgeError: "",
         questionStartedAtMs: 0,
         skipRequestStatus: "",
-        skipRequestBy: ""
+        skipRequestBy: "",
+        revengeRequestStatus: "",
+        revengeRequestBy: "",
+        revengeRequestFromName: "",
+        revengeStarterTurn: ""
       },
       matchStartedAt: 0,
+      lastWinnerTeam: "",
+      lastWinDurationSeconds: 0,
+      bigDisplayMode: false,
+      landscapeScreenMode: false,
+      verticalStageOverride: false,
+      fontScaleBeforeBigDisplay: 1,
+      pendingBigDisplayForPresenter: false,
+      selectedReportReason: "",
+      adminReports: [],
       presenterMode: false,
       presenterActionGuardUntil: 0,
       paused: false,
@@ -3052,6 +3732,16 @@
       confettiActive: false,
       guestSessionStats: { wins: 0, totalDurationSeconds: 0 }
     };
+
+    const ADMIN_EMAIL = "lapbshaery10@gmail.com";
+    const PUBLIC_GAME_URL = "https://ais-pre-tppf6vs7wj6lbzsmexruka-68197029196.europe-west2.run.app";
+
+    function isTouchPrimaryDevice() {
+      return Boolean(
+        (window.matchMedia && window.matchMedia("(hover: none), (pointer: coarse)").matches) ||
+        (typeof window.ontouchstart !== "undefined" && (navigator.maxTouchPoints || 0) > 0 && window.innerWidth < 1024)
+      );
+    }
 
     function formatKeyLabel(code) {
       const c = String(code || "").trim();
@@ -4013,9 +4703,12 @@
         state.online.lastRound1StartedAtMs = 0;
       }
 
+      const requestedStarter = (options && (options.starterTurn === "red" || options.starterTurn === "blue"))
+        ? options.starterTurn
+        : null;
       state.board = createBoard(state.config.boardSize);
       state.winningPath = new Set();
-      state.turn = state.round.current % 2 === 1 ? "red" : "blue";
+      state.turn = requestedStarter || (state.round.current % 2 === 1 ? "red" : "blue");
       state.selectedCell = null;
       state.currentQuestion = null;
       state.renderedQuestionId = null;
@@ -4037,6 +4730,10 @@
       state.online.lastWinKey = "";
       state.online.lastQuestionId = "";
       state.online.submittedAnswer = "";
+      state.online.revengeRequestStatus = "";
+      state.online.revengeRequestBy = "";
+      state.online.revengeRequestFromName = "";
+      state.online.revengeStarterTurn = "";
 
       document.getElementById("homeScreen").classList.add("hidden");
       document.getElementById("onlineLobbyScreen").classList.add("hidden");
@@ -4044,6 +4741,13 @@
       document.getElementById("historyScreen").classList.add("hidden");
       document.getElementById("setupScreen").classList.add("hidden");
       document.getElementById("gameScreen").classList.remove("hidden");
+      document.body.classList.add("in-game-screen");
+      window.scrollTo(0, 0);
+      syncAndroidInGameScreen(true);
+      if (state.presenterMode && !state.online.active && state.pendingBigDisplayForPresenter) {
+        state.pendingBigDisplayForPresenter = false;
+        setBigDisplayMode(true);
+      }
       if (!continueSeries && window.AndroidBridge && typeof window.AndroidBridge.recordMatchStarted === "function") {
         window.AndroidBridge.recordMatchStarted();
       }
@@ -4099,7 +4803,11 @@
           matchStartedAtMs: state.matchStartedAt,
           questionStartedAtMs: qStartMs,
           skipRequestStatus: "",
-          skipRequestBy: ""
+          skipRequestBy: "",
+          revengeRequestStatus: "",
+          revengeRequestBy: "",
+          revengeRequestFromName: "",
+          revengeStarterTurn: ""
         });
         updateUI();
         showToast(`اختار النظام أول حرف عشوائياً: (${firstCell.letter})`);
@@ -4264,6 +4972,17 @@
         state.phase = "answering";
         state.timerRemaining = state.config.answerSeconds;
         state.online.submittedAnswer = "";
+
+        const buzzBtnEl = document.getElementById(team === "red" ? "redBuzzer" : "blueBuzzer");
+        if (buzzBtnEl) {
+          buzzBtnEl.classList.remove("buzz-flash");
+          void buzzBtnEl.offsetWidth;
+          buzzBtnEl.classList.add("buzz-flash");
+          setTimeout(() => buzzBtnEl.classList.remove("buzz-flash"), 480);
+        }
+        triggerVibrate(55);
+        const buzzTeamName = team === "red" ? state.config.redName : state.config.blueName;
+        showToast(`سبق ${buzzTeamName}!`);
 
         if (team === "red") SoundFX.buzzRed();
         else SoundFX.buzzBlue();
@@ -5104,11 +5823,46 @@
       }
     }
 
+    function isCompactLandscapeHud() {
+      return Boolean(
+        document.body.classList.contains("web-landscape-rotated") ||
+        (window.innerWidth > window.innerHeight && (window.innerHeight <= 620 || window.innerWidth <= 960))
+      );
+    }
+
+    function syncHudCompactLabels() {
+      const compact = isCompactLandscapeHud();
+      if (state.board.length > 0) {
+        const rDist = shortestRemainingPath(state.board, "red");
+        const bDist = shortestRemainingPath(state.board, "blue");
+        document.getElementById("hudRedDist").textContent = compact ? `•${rDist}` : `• مسار: ${rDist}`;
+        document.getElementById("hudBlueDist").textContent = compact ? `•${bDist}` : `• مسار: ${bDist}`;
+      }
+      const redSkipsEl = document.getElementById("hudRedSkips");
+      const blueSkipsEl = document.getElementById("hudBlueSkips");
+      redSkipsEl.textContent = compact ? `ت:${state.skipsLeft.red}` : `تخطّي: ${state.skipsLeft.red}`;
+      blueSkipsEl.textContent = compact ? `ت:${state.skipsLeft.blue}` : `تخطّي: ${state.skipsLeft.blue}`;
+
+      const totalRounds = Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1));
+      const curRound = Math.min(totalRounds, Math.max(1, Number(state.round.current) || 1));
+      const roundPillEl = document.getElementById("hudRoundPill");
+      if (roundPillEl) {
+        roundPillEl.textContent = compact ? `${curRound}/${totalRounds}` : `الجولة ${curRound} / ${totalRounds}`;
+      }
+    }
+
     function updateUI() {
       const isOnline = Boolean(state.online.active);
       const isPresenter = Boolean(state.presenterMode && !isOnline);
+      const isTouch = isTouchPrimaryDevice();
       const gameScreenEl = document.getElementById("gameScreen");
-      if (gameScreenEl) gameScreenEl.classList.toggle("presenter-mode", isPresenter);
+      if (gameScreenEl) {
+        gameScreenEl.classList.toggle("presenter-mode", isPresenter);
+        gameScreenEl.classList.toggle("online-mode", isOnline);
+        gameScreenEl.classList.toggle("big-display-mode", Boolean(state.bigDisplayMode));
+        gameScreenEl.classList.toggle("horizontal-stage", Boolean(state.landscapeScreenMode));
+        gameScreenEl.classList.toggle("vertical-stage", Boolean(state.verticalStageOverride));
+      }
 
       // الأسماء والأدوار وأقصر مسار متبقٍّ
       document.getElementById("hudRedName").textContent = state.config.redName;
@@ -5122,30 +5876,23 @@
           state.online.mySlot === "red" ? `جرسك • ${t1.freqLabel}` : "جرس اللاعب الثاني (مقفل)";
         document.getElementById("blueBuzzerSub").textContent =
           state.online.mySlot === "blue" ? `جرسك • ${t2.freqLabel}` : "جرس اللاعب الثاني (مقفل)";
+      } else if (isTouch) {
+        document.getElementById("redBuzzerSub").textContent = `المس للإجابة • ${t1.freqLabel}`;
+        document.getElementById("blueBuzzerSub").textContent = `المس للإجابة • ${t2.freqLabel}`;
       } else {
         document.getElementById("redBuzzerSub").textContent = `اضغط ${formatKeyLabel(state.config.redKey)} • ${t1.freqLabel}`;
         document.getElementById("blueBuzzerSub").textContent = `اضغط ${formatKeyLabel(state.config.blueKey)} • ${t2.freqLabel}`;
       }
 
-      if (state.board.length > 0) {
-        document.getElementById("hudRedDist").textContent = `• مسار: ${shortestRemainingPath(state.board, "red")}`;
-        document.getElementById("hudBlueDist").textContent = `• مسار: ${shortestRemainingPath(state.board, "blue")}`;
-      }
+      syncHudCompactLabels();
       const redSkipsEl = document.getElementById("hudRedSkips");
       const blueSkipsEl = document.getElementById("hudBlueSkips");
-      redSkipsEl.textContent = `تخطّي: ${state.skipsLeft.red}`;
-      blueSkipsEl.textContent = `تخطّي: ${state.skipsLeft.blue}`;
       redSkipsEl.classList.toggle("hidden", isPresenter);
       blueSkipsEl.classList.toggle("hidden", isPresenter);
       const timerEl = document.getElementById("timerDisplay");
       if (timerEl) timerEl.classList.toggle("hidden", isPresenter);
 
       const totalRounds = Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1));
-      const curRound = Math.min(totalRounds, Math.max(1, Number(state.round.current) || 1));
-      const roundPillEl = document.getElementById("hudRoundPill");
-      if (roundPillEl) {
-        roundPillEl.textContent = `الجولة ${curRound} / ${totalRounds}`;
-      }
       const redRWEl = document.getElementById("hudRedRoundWins");
       const blueRWEl = document.getElementById("hudBlueRoundWins");
       if (redRWEl) {
@@ -5380,9 +6127,56 @@
           : "متابعة اللعب";
       }
 
-      if (isPresenter) {
-        // في وضع المقدم تظهر فقط: ملء الشاشة، المظهر، التراجع، الترتيب العشوائي، العودة للإعدادات
-        ["btnShuffleBoard", "btnUndo", "btnThemeGame", "btnFullscreenGame", "btnBackSetup"].forEach(id => {
+      const reportBtn = document.getElementById("btnReportQuestion");
+      if (reportBtn) {
+        const showReport = Boolean(q && state.selectedCell && !state.paused && state.phase !== "pick_cell");
+        reportBtn.classList.toggle("hidden", !showReport);
+      }
+
+      const bigDisplayBtn = document.getElementById("btnBigDisplayMode");
+      const bigDisplayLabel = document.getElementById("btnBigDisplayLabel");
+      if (bigDisplayBtn) {
+        bigDisplayBtn.classList.toggle("active", Boolean(state.bigDisplayMode));
+        bigDisplayBtn.setAttribute("aria-pressed", String(Boolean(state.bigDisplayMode)));
+      }
+      if (bigDisplayLabel) {
+        bigDisplayLabel.textContent = state.bigDisplayMode ? "إلغاء العرض الكبير" : "عرض كبير";
+      }
+
+      const inGameNow = Boolean(gameScreenEl && !gameScreenEl.classList.contains("hidden"));
+      document.body.classList.toggle("in-game-screen", inGameNow);
+      syncAndroidInGameScreen(inGameNow);
+
+      const rotateBtn = document.getElementById("btnRotateScreen");
+      const rotateLabel = document.getElementById("btnRotateScreenLabel");
+      const isAndroidNative = Boolean(window.AndroidBridge && typeof window.AndroidBridge.setScreenOrientation === "function");
+      const isRotatedActive = isAndroidNative
+        ? Boolean(state.landscapeScreenMode)
+        : Boolean(
+            state.landscapeScreenMode ||
+            document.body.classList.contains("web-landscape-rotated") ||
+            (window.innerWidth > window.innerHeight && !state.verticalStageOverride)
+          );
+      if (rotateBtn) {
+        rotateBtn.classList.toggle("active", isRotatedActive);
+        rotateBtn.setAttribute("aria-pressed", String(isRotatedActive));
+      }
+      if (rotateLabel) {
+        rotateLabel.textContent = isRotatedActive ? "الوضع العمودي" : "قلب الشاشة";
+      }
+
+      if (state.bigDisplayMode) {
+        ["btnShuffleBoard", "btnFontMinus", "btnFontPlus", "btnUndo", "btnPause", "btnMuteGame", "btnThemeGame", "btnQuickMsgGame", "btnNewRound", "btnBackSetup"].forEach(id => {
+          const btn = document.getElementById(id);
+          if (btn) btn.classList.add("hidden");
+        });
+        ["btnFullscreenGame", "btnRotateScreen", "btnBigDisplayMode"].forEach(id => {
+          const btn = document.getElementById(id);
+          if (btn) btn.classList.remove("hidden");
+        });
+      } else if (isPresenter) {
+        // في وضع المقدم تظهر فقط: ملء الشاشة، قلب الشاشة، العرض الكبير، المظهر، التراجع، الترتيب العشوائي، العودة للإعدادات
+        ["btnShuffleBoard", "btnUndo", "btnThemeGame", "btnFullscreenGame", "btnRotateScreen", "btnBigDisplayMode", "btnBackSetup"].forEach(id => {
           const btn = document.getElementById(id);
           if (btn) btn.classList.remove("hidden");
         });
@@ -5404,7 +6198,7 @@
           const btn = document.getElementById(id);
           if (btn) btn.classList.toggle("hidden", isOnline);
         });
-        ["btnThemeGame", "btnFullscreenGame"].forEach(id => {
+        ["btnThemeGame", "btnFullscreenGame", "btnRotateScreen", "btnBigDisplayMode"].forEach(id => {
           const btn = document.getElementById(id);
           if (btn) btn.classList.remove("hidden");
         });
@@ -5412,7 +6206,7 @@
         if (qmBtn) qmBtn.classList.toggle("hidden", !isOnline);
       }
       const qmDrawer = document.getElementById("gameQuickMsgDrawer");
-      if (qmDrawer && !isOnline) qmDrawer.classList.add("hidden");
+      if (qmDrawer && (!isOnline || state.bigDisplayMode)) qmDrawer.classList.add("hidden");
 
       updateTimerDOM();
       renderBoard();
@@ -5508,11 +6302,160 @@
     }
 
     /* ================= احتفال الفوز + الكونفيتي بالـ Canvas ================= */
+    function formatShareDurationArabic(totalSeconds) {
+      const sec = Math.max(1, Math.round(Number(totalSeconds) || 0));
+      const mins = Math.round(sec / 60);
+      if (sec >= 50) {
+        if (mins === 1) return "دقيقة واحدة";
+        if (mins === 2) return "دقيقتين";
+        if (mins >= 3 && mins <= 10) return `${mins} دقائق`;
+        return `${mins} دقيقة`;
+      }
+      if (sec === 1) return "ثانية واحدة";
+      if (sec === 2) return "ثانيتين";
+      if (sec <= 10) return `${sec} ثوانٍ`;
+      return `${sec} ثانية`;
+    }
+
+    function updateRevengeUI() {
+      const btn = document.getElementById("btnRevengeRound");
+      const approvalBox = document.getElementById("onlineRevengeApprovalBox");
+      const promptEl = document.getElementById("onlineRevengePromptText");
+      const waitEl = document.getElementById("onlineRevengeWaitHint");
+      const isOnline = Boolean(state.online.active);
+      const reqStatus = state.online.revengeRequestStatus || "";
+      const reqBy = state.online.revengeRequestBy || "";
+      const mySlot = state.online.mySlot || (state.online.isHost ? "red" : "blue");
+
+      if (!isOnline) {
+        if (approvalBox) approvalBox.classList.add("hidden");
+        if (waitEl) waitEl.classList.add("hidden");
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "جولة ثأر";
+        }
+        return;
+      }
+
+      const incomingPending = reqStatus === "pending" && reqBy && reqBy !== mySlot;
+      const outgoingPending = reqStatus === "pending" && reqBy === mySlot;
+      const outgoingRejected = reqStatus === "rejected" && reqBy === mySlot;
+
+      if (approvalBox) {
+        approvalBox.classList.toggle("hidden", !incomingPending);
+        if (incomingPending && promptEl) {
+          const fromName = state.online.revengeRequestFromName ||
+            (reqBy === "blue" ? state.config.blueName : state.config.redName) ||
+            "اللاعب الآخر";
+          promptEl.textContent = `يطلب ${fromName} جولة ثأر، هل توافق؟`;
+        }
+      }
+      if (waitEl) {
+        waitEl.classList.toggle("hidden", !(outgoingPending || outgoingRejected));
+        if (outgoingPending) {
+          waitEl.textContent = "تم إرسال طلب جولة الثأر — بانتظار موافقة اللاعب الآخر...";
+        } else if (outgoingRejected) {
+          waitEl.textContent = "فضّل اللاعب الآخر التأجيل لاحقاً";
+        }
+      }
+      if (btn) {
+        btn.disabled = outgoingPending;
+        btn.textContent = outgoingPending ? "بانتظار الموافقة..." : "جولة ثأر";
+      }
+    }
+
+    function requestOrStartRevengeRound() {
+      const totalRounds = Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1));
+      const loserTurn = state.lastWinnerTeam === "red" ? "blue" : "red";
+      const continueCurrentSeries = Boolean(!state.round.seriesFinished && state.round.current < totalRounds);
+
+      if (!state.online.active) {
+        startNewMatch({ continueSeries: continueCurrentSeries, starterTurn: loserTurn });
+        return;
+      }
+
+      const mySlot = state.online.mySlot || (state.online.isHost ? "red" : "blue");
+      const reqStatus = state.online.revengeRequestStatus || "";
+      if (reqStatus === "pending" && state.online.revengeRequestBy && state.online.revengeRequestBy !== mySlot) {
+        respondOnlineRevengeRequest(true);
+        return;
+      }
+      const myName = mySlot === "blue"
+        ? (state.config.blueName || state.online.guestName || "اللاعب الثاني")
+        : (state.config.redName || state.online.hostName || "اللاعب الأول");
+
+      state.online.revengeRequestStatus = "pending";
+      state.online.revengeRequestBy = mySlot;
+      state.online.revengeRequestFromName = myName;
+      state.online.revengeStarterTurn = loserTurn;
+      syncOnlineRoomPayload({
+        revengeRequestStatus: "pending",
+        revengeRequestBy: mySlot,
+        revengeRequestFromName: myName,
+        revengeStarterTurn: loserTurn
+      });
+      updateRevengeUI();
+      showToast("تم إرسال طلب جولة الثأر إلى اللاعب الآخر");
+    }
+
+    function respondOnlineRevengeRequest(approved) {
+      if (!state.online.active) return;
+      if (approved) {
+        const totalRounds = Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1));
+        const loserTurn = state.online.revengeStarterTurn || (state.lastWinnerTeam === "red" ? "blue" : "red");
+        const continueCurrentSeries = Boolean(!state.round.seriesFinished && state.round.current < totalRounds);
+        startNewMatch({ continueSeries: continueCurrentSeries, starterTurn: loserTurn });
+      } else {
+        state.online.revengeRequestStatus = "rejected";
+        syncOnlineRoomPayload({
+          revengeRequestStatus: "rejected",
+          revengeRequestBy: state.online.revengeRequestBy || "",
+          revengeRequestFromName: state.online.revengeRequestFromName || "",
+          revengeStarterTurn: ""
+        });
+        updateRevengeUI();
+        showToast("تم تأجيل جولة الثأر لاحقاً");
+      }
+    }
+
+    function shareMatchResult() {
+      const winnerTeam = state.lastWinnerTeam === "blue" ? "blue" : "red";
+      const loserTeam = winnerTeam === "red" ? "blue" : "red";
+      const winnerMarker = winnerTeam === "red" ? "▲" : "◆";
+      const loserMarker = loserTeam === "red" ? "▲" : "◆";
+      const winnerName = winnerTeam === "red" ? state.config.redName : state.config.blueName;
+      const loserName = loserTeam === "red" ? state.config.redName : state.config.blueName;
+      const winnerScore = Number(state.stats[winnerTeam].correct) || 0;
+      const loserScore = Number(state.stats[loserTeam].correct) || 0;
+      const durationText = formatShareDurationArabic(state.lastWinDurationSeconds || 1);
+      const text = `🏆 فاز ${winnerMarker} ${winnerName} على ${loserMarker} ${loserName} (${winnerScore}-${loserScore}) في ${durationText}\nتحدَّني في خلية الحروف: ${PUBLIC_GAME_URL}`;
+
+      const isNativeAndroid = Boolean(window.AndroidBridge && !window.AndroidBridge.isWebBridge);
+      if (isNativeAndroid && typeof window.AndroidBridge.shareText === "function") {
+        window.AndroidBridge.shareText(text);
+        return;
+      }
+      if (isTouchPrimaryDevice() && typeof navigator.share === "function") {
+        navigator.share({ title: "خلية الحروف", text }).catch(() => {});
+        return;
+      }
+      if (window.AndroidBridge && typeof window.AndroidBridge.copyToClipboard === "function") {
+        window.AndroidBridge.copyToClipboard(text);
+        showToast("تم نسخ النتيجة");
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast("تم نسخ النتيجة")).catch(() => {});
+      }
+    }
+
     function showWinCelebration(winnerTeam) {
       const winnerName = winnerTeam === "red" ? state.config.redName : state.config.blueName;
       const elapsedSeconds = state.matchStartedAt > 0
         ? Math.max(1, Math.round((Date.now() - state.matchStartedAt) / 1000))
         : 1;
+      state.lastWinnerTeam = winnerTeam;
+      state.lastWinDurationSeconds = elapsedSeconds;
       const winKey = state.online.active ? `${state.online.roomCode}_${state.matchStartedAt}_${state.round.current}` : "";
       const alreadyRecorded = Boolean(state.online.active && winKey && state.online.lastWinKey === winKey);
       if (state.online.active && winKey) {
@@ -5530,8 +6473,6 @@
       const titleEl = document.getElementById("winTitle");
       const subEl = document.getElementById("winSubtitle");
       const roundSummaryEl = document.getElementById("winRoundSummary");
-      const nextRoundBtn = document.getElementById("btnNextRoundWin");
-      const playAgainBtn = document.getElementById("btnPlayAgainSame");
 
       let recordWinnerTeam = winnerTeam;
       let recordWinnerName = winnerName;
@@ -5541,11 +6482,6 @@
         subEl.textContent =
           `فاز ${winnerName} • تم تكوين سلسلة خلايا متصلة بنجاح • الوقت المستغرق: ${formatDurationArabic(elapsedSeconds)}`;
         if (roundSummaryEl) roundSummaryEl.classList.add("hidden");
-        if (nextRoundBtn) nextRoundBtn.classList.add("hidden");
-        if (playAgainBtn) {
-          playAgainBtn.classList.remove("hidden");
-          playAgainBtn.textContent = "جولة جديدة بنفس الإعدادات";
-        }
       } else if (!seriesFinished) {
         titleEl.textContent = "مبروك الفوز!";
         subEl.textContent =
@@ -5555,11 +6491,6 @@
             `نتيجة الجولات الحالية: ▲ ${state.config.redName} (${rWins}) — (${bWins}) ◆ ${state.config.blueName}`;
           roundSummaryEl.classList.remove("hidden");
         }
-        if (nextRoundBtn) {
-          nextRoundBtn.textContent = `الجولة التالية (${curRound + 1} / ${totalRounds})`;
-          nextRoundBtn.classList.remove("hidden");
-        }
-        if (playAgainBtn) playAgainBtn.classList.add("hidden");
       } else {
         titleEl.textContent = "مبروك الفوز!";
         if (rWins > bWins) {
@@ -5580,11 +6511,6 @@
           roundSummaryEl.textContent =
             `النتيجة النهائية للجولات: ▲ ${state.config.redName} (${rWins}) — (${bWins}) ◆ ${state.config.blueName}`;
           roundSummaryEl.classList.remove("hidden");
-        }
-        if (nextRoundBtn) nextRoundBtn.classList.add("hidden");
-        if (playAgainBtn) {
-          playAgainBtn.classList.remove("hidden");
-          playAgainBtn.textContent = `مباراة جديدة (${totalRounds} جولات)`;
         }
       }
 
@@ -5644,6 +6570,7 @@
         winPreview.appendChild(clone);
       }
 
+      updateRevengeUI();
       document.getElementById("winModal").classList.remove("hidden");
       startConfetti();
     }
@@ -6308,6 +7235,12 @@
         confirmDelBtn.textContent = auth.isLoading ? "جاري حذف الحساب..." : "نعم، احذف حسابي نهائياً";
       }
 
+      const adminCard = document.getElementById("adminReportsCard");
+      const isAdmin = Boolean(auth.signedIn && String(auth.email || "").toLowerCase() === ADMIN_EMAIL);
+      if (adminCard) {
+        adminCard.classList.toggle("hidden", !isAdmin);
+      }
+
       renderHistoryUI();
     }
 
@@ -6640,6 +7573,10 @@
         state.online.submittedAnswer = "";
         state.online.aiJudging = null;
         state.online.aiJudgeError = "";
+        state.online.revengeRequestStatus = "";
+        state.online.revengeRequestBy = "";
+        state.online.revengeRequestFromName = "";
+        state.online.revengeStarterTurn = "";
         renderOnlineLobbyUI();
         renderOnlineRoomBanner();
         if (wasActive && state.phase !== "home" && state.phase !== "online_lobby") {
@@ -6756,6 +7693,7 @@
           const prevPhase = state.phase;
           const prevWinner = state.winnerBuzzTeam;
           const prevSkipStatus = state.online.skipRequestStatus;
+          const prevRevengeStatus = state.online.revengeRequestStatus;
           state.turn = room.turn === "blue" ? "blue" : "red";
           state.round.current = Math.min(state.config.totalRounds, Math.max(1, Number(room.currentRound) || 1));
           state.round.redWins = Math.max(0, Number(room.redRoundWins) || 0);
@@ -6776,6 +7714,10 @@
           state.online.questionStartedAtMs = Number.isFinite(Number(room.questionStartedAtMs)) ? Number(room.questionStartedAtMs) : 0;
           state.online.skipRequestStatus = room.skipRequestStatus || "";
           state.online.skipRequestBy = room.skipRequestBy || "";
+          state.online.revengeRequestStatus = room.revengeRequestStatus || "";
+          state.online.revengeRequestBy = room.revengeRequestBy || "";
+          state.online.revengeRequestFromName = room.revengeRequestFromName || "";
+          state.online.revengeStarterTurn = room.revengeStarterTurn || "";
           state.winnerBuzzTeam = room.buzzWinner === "red" || room.buzzWinner === "blue" ? room.buzzWinner : null;
           state.winningPath = new Set(Array.isArray(room.winningPath) ? room.winningPath : []);
           if (room.matchStartedAtMs) state.matchStartedAt = Number(room.matchStartedAtMs);
@@ -6873,6 +7815,18 @@
             const winTeam = room.winnerTeam === "blue" ? "blue" : "red";
             SoundFX.win();
             showWinCelebration(winTeam);
+          } else if (nextPhase === "win") {
+            const mySlot = state.online.mySlot || (state.online.isHost ? "red" : "blue");
+            if (state.online.revengeRequestStatus === "pending" && state.online.revengeRequestBy && state.online.revengeRequestBy !== mySlot) {
+              document.getElementById("winModal").classList.remove("hidden");
+              if (prevRevengeStatus !== "pending") {
+                const fromName = state.online.revengeRequestFromName || "اللاعب الآخر";
+                showToast(`يطلب ${fromName} جولة ثأر`);
+              }
+            } else if (state.online.revengeRequestStatus === "rejected" && prevRevengeStatus !== "rejected" && state.online.revengeRequestBy === mySlot) {
+              showToast("فضّل اللاعب الآخر التأجيل لاحقاً");
+            }
+            updateRevengeUI();
           }
           updateUI();
         }
@@ -6905,7 +7859,22 @@
       }
     };
 
+    let _lastAndroidInGameScreen = null;
+    function syncAndroidInGameScreen(active) {
+      const flag = Boolean(active);
+      if (flag) {
+        window.scrollTo(0, 0);
+      }
+      if (_lastAndroidInGameScreen === flag) return;
+      _lastAndroidInGameScreen = flag;
+      if (window.AndroidBridge && typeof window.AndroidBridge.setInGameScreen === "function") {
+        try { window.AndroidBridge.setInGameScreen(flag); } catch (_) {}
+      }
+    }
+
     function hideAllScreens() {
+      document.body.classList.remove("in-game-screen");
+      syncAndroidInGameScreen(false);
       document.getElementById("gameScreen").classList.add("hidden");
       document.getElementById("setupScreen").classList.add("hidden");
       document.getElementById("generalSettingsScreen").classList.add("hidden");
@@ -6949,6 +7918,9 @@
     function goToHome() {
       clearTimers();
       leaveOnlineRoomIfActive();
+      if (state.bigDisplayMode) setBigDisplayMode(false);
+      resetScreenOrientationToAuto();
+      state.pendingBigDisplayForPresenter = false;
       state.presenterMode = false;
       state.paused = false;
       state.confettiActive = false;
@@ -6983,6 +7955,9 @@
       hideAllScreens();
       document.getElementById("generalSettingsScreen").classList.remove("hidden");
       state.phase = "general_settings";
+      if (state.auth.signedIn && String(state.auth.email || "").toLowerCase() === ADMIN_EMAIL) {
+        loadAdminReports();
+      }
     }
 
     function goToHistory() {
@@ -7000,6 +7975,8 @@
 
     function goToSetup(fromPlayingOnline = false) {
       clearTimers();
+      if (state.bigDisplayMode) setBigDisplayMode(false);
+      resetScreenOrientationToAuto();
       state.paused = false;
       state.confettiActive = false;
       document.getElementById("confettiCanvas").style.display = "none";
@@ -7033,19 +8010,306 @@
       renderOnlineRoomBanner();
     }
 
-    function toggleFullscreen() {
-      const isFull = Boolean(document.fullscreenElement);
+    function setFullscreen(enabled) {
+      const target = Boolean(enabled);
       if (window.AndroidBridge && typeof window.AndroidBridge.setFullscreen === "function") {
-        window._androidFull = !window._androidFull;
-        window.AndroidBridge.setFullscreen(window._androidFull);
+        window._androidFull = target;
+        window.AndroidBridge.setFullscreen(target);
         return;
       }
-      if (!isFull && document.documentElement.requestFullscreen) {
+      const isFull = Boolean(document.fullscreenElement);
+      if (target && !isFull && document.documentElement.requestFullscreen) {
         document.documentElement.requestFullscreen().catch(() => {});
-      } else if (isFull && document.exitFullscreen) {
+      } else if (!target && isFull && document.exitFullscreen) {
         document.exitFullscreen().catch(() => {});
       }
     }
+
+    function toggleFullscreen() {
+      const currentlyFull = (window.AndroidBridge && typeof window.AndroidBridge.setFullscreen === "function")
+        ? Boolean(window._androidFull)
+        : Boolean(document.fullscreenElement);
+      setFullscreen(!currentlyFull);
+    }
+
+    function resetScreenOrientationToAuto() {
+      state.landscapeScreenMode = false;
+      state.verticalStageOverride = false;
+      document.body.classList.remove("web-landscape-rotated");
+      if (window.AndroidBridge && typeof window.AndroidBridge.setScreenOrientation === "function") {
+        try { window.AndroidBridge.setScreenOrientation("auto"); } catch (_) {}
+      } else if (window.screen && window.screen.orientation && typeof window.screen.orientation.unlock === "function") {
+        try { window.screen.orientation.unlock(); } catch (_) {}
+      }
+    }
+
+    async function toggleScreenRotation() {
+      const hasAndroidBridge = Boolean(window.AndroidBridge && typeof window.AndroidBridge.setScreenOrientation === "function");
+      const currentlyLandscapeViewport = window.innerWidth > window.innerHeight;
+      const isTouch = isTouchPrimaryDevice();
+
+      if (hasAndroidBridge) {
+        const currentlyRotated = Boolean(state.landscapeScreenMode || currentlyLandscapeViewport);
+        const goLandscape = !currentlyRotated;
+        state.landscapeScreenMode = goLandscape;
+        state.verticalStageOverride = false;
+        document.body.classList.remove("web-landscape-rotated");
+        try {
+          window.AndroidBridge.setScreenOrientation(goLandscape ? "landscape" : "portrait");
+        } catch (_) {}
+        if (!document.getElementById("gameScreen").classList.contains("hidden")) {
+          updateUI();
+        }
+        return;
+      }
+
+      // متصفح الجوال أو PWA
+      if (isTouch || currentlyLandscapeViewport === false) {
+        const currentlyRotated = Boolean(
+          state.landscapeScreenMode ||
+          document.body.classList.contains("web-landscape-rotated") ||
+          currentlyLandscapeViewport
+        );
+        const goLandscape = !currentlyRotated;
+        state.landscapeScreenMode = goLandscape;
+        state.verticalStageOverride = false;
+
+        if (goLandscape) {
+          let lockedNatively = false;
+          if (window.screen && window.screen.orientation && typeof window.screen.orientation.lock === "function") {
+            try {
+              if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+                await document.documentElement.requestFullscreen().catch(() => {});
+              }
+              await window.screen.orientation.lock("landscape");
+              lockedNatively = true;
+            } catch (_) {
+              lockedNatively = false;
+            }
+          }
+          if (!lockedNatively && window.innerHeight > window.innerWidth) {
+            document.body.classList.add("web-landscape-rotated");
+          } else {
+            document.body.classList.remove("web-landscape-rotated");
+          }
+        } else {
+          document.body.classList.remove("web-landscape-rotated");
+          if (window.screen && window.screen.orientation && typeof window.screen.orientation.unlock === "function") {
+            try { window.screen.orientation.unlock(); } catch (_) {}
+          }
+        }
+        if (!document.getElementById("gameScreen").classList.contains("hidden")) {
+          updateUI();
+        }
+        return;
+      }
+
+      // سطح المكتب: تبديل بين الترتيب الأفقي والعمودي للخلية والأسئلة
+      const currentlyHorizontal = !state.verticalStageOverride;
+      state.verticalStageOverride = currentlyHorizontal;
+      state.landscapeScreenMode = !currentlyHorizontal;
+      if (!document.getElementById("gameScreen").classList.contains("hidden")) {
+        updateUI();
+      }
+    }
+
+    function setBigDisplayMode(enabled) {
+      const target = Boolean(enabled);
+      if (target && !state.bigDisplayMode) {
+        state.fontScaleBeforeBigDisplay = state.fontScale;
+        state.bigDisplayMode = true;
+        setFontScale(1.6);
+        setFullscreen(true);
+        const drawer = document.getElementById("gameQuickMsgDrawer");
+        if (drawer) drawer.classList.add("hidden");
+      } else if (!target && state.bigDisplayMode) {
+        state.bigDisplayMode = false;
+        setFontScale(state.fontScaleBeforeBigDisplay || 1);
+      } else {
+        state.bigDisplayMode = target;
+      }
+      if (!document.getElementById("gameScreen").classList.contains("hidden")) {
+        updateUI();
+      }
+    }
+
+    function openReportQuestionModal() {
+      if (!state.currentQuestion || !state.selectedCell) return;
+      state.selectedReportReason = "";
+      document.querySelectorAll("#reportReasonsGrid .report-reason-btn").forEach(btn => {
+        btn.classList.remove("active");
+      });
+      const noteEl = document.getElementById("reportOtherNote");
+      if (noteEl) noteEl.value = "";
+      const previewEl = document.getElementById("reportQuestionPreview");
+      if (previewEl) {
+        previewEl.textContent = `السؤال (${state.currentQuestion.letter || "-"}): ${state.currentQuestion.question || ""}`;
+      }
+      const submitBtn = document.getElementById("btnSubmitReport");
+      if (submitBtn) submitBtn.disabled = false;
+      document.getElementById("reportQuestionModal").classList.remove("hidden");
+    }
+
+    function closeReportQuestionModal() {
+      document.getElementById("reportQuestionModal").classList.add("hidden");
+    }
+
+    function submitQuestionReportModal() {
+      if (!state.currentQuestion) return;
+      if (!state.selectedReportReason) {
+        showToast("اختر سبب البلاغ أولاً");
+        return;
+      }
+      const activeBtn = document.querySelector("#reportReasonsGrid .report-reason-btn.active");
+      const reasonLabel = activeBtn ? (activeBtn.dataset.label || activeBtn.textContent.trim()) : state.selectedReportReason;
+      const noteEl = document.getElementById("reportOtherNote");
+      const note = noteEl ? noteEl.value.trim().slice(0, 240) : "";
+      const submitBtn = document.getElementById("btnSubmitReport");
+      if (submitBtn) submitBtn.disabled = true;
+
+      const payload = {
+        questionId: String(state.currentQuestion.id || "q_unknown"),
+        questionLetter: String(state.currentQuestion.letter || "-"),
+        questionText: String(state.currentQuestion.question || "").slice(0, 400),
+        reason: state.selectedReportReason,
+        reasonLabel,
+        note
+      };
+      if (window.AndroidBridge && typeof window.AndroidBridge.submitQuestionReport === "function") {
+        window.AndroidBridge.submitQuestionReport(JSON.stringify(payload));
+      } else {
+        if (submitBtn) submitBtn.disabled = false;
+        closeReportQuestionModal();
+        showToast("شكراً، سنراجع السؤال");
+      }
+    }
+
+    window.onAndroidQuestionReportResult = (res) => {
+      const submitBtn = document.getElementById("btnSubmitReport");
+      if (submitBtn) submitBtn.disabled = false;
+      if (res && res.ok) {
+        closeReportQuestionModal();
+        showToast(res.message || "شكراً، سنراجع السؤال");
+      } else {
+        showToast((res && res.message) || "تعذر إرسال البلاغ");
+      }
+    };
+
+    function loadAdminReports() {
+      if (!state.auth.signedIn || String(state.auth.email || "").toLowerCase() !== ADMIN_EMAIL) return;
+      const summaryEl = document.getElementById("adminReportsSummary");
+      if (summaryEl) summaryEl.textContent = "جاري تحميل البلاغات...";
+      if (window.AndroidBridge && typeof window.AndroidBridge.fetchQuestionReportsAdmin === "function") {
+        window.AndroidBridge.fetchQuestionReportsAdmin();
+      }
+    }
+
+    window.onAndroidAdminReportsLoaded = (payload) => {
+      const summaryEl = document.getElementById("adminReportsSummary");
+      const listEl = document.getElementById("adminReportsList");
+      if (!listEl) return;
+      if (!payload || !payload.ok) {
+        if (summaryEl) summaryEl.textContent = (payload && payload.error) || "تعذر تحميل البلاغات";
+        return;
+      }
+      const reports = Array.isArray(payload.reports) ? payload.reports : [];
+      state.adminReports = reports;
+      listEl.innerHTML = "";
+      if (reports.length === 0) {
+        if (summaryEl) summaryEl.textContent = "لا توجد بلاغات مسجلة حالياً.";
+        return;
+      }
+
+      const grouped = {};
+      reports.forEach(r => {
+        const key = r.questionId || r.questionText || r.id;
+        if (!grouped[key]) {
+          grouped[key] = {
+            questionId: r.questionId || "",
+            questionLetter: r.questionLetter || "-",
+            questionText: r.questionText || "",
+            total: 0,
+            unreviewed: 0,
+            reasons: new Set(),
+            items: []
+          };
+        }
+        grouped[key].total += 1;
+        if (!r.reviewed) grouped[key].unreviewed += 1;
+        if (r.reasonLabel || r.reason) grouped[key].reasons.add(r.reasonLabel || r.reason);
+        grouped[key].items.push(r);
+      });
+
+      const sortedGroups = Object.values(grouped).sort((a, b) => b.unreviewed - a.unreviewed || b.total - a.total);
+      const pendingTotal = reports.filter(r => !r.reviewed).length;
+      if (summaryEl) {
+        summaryEl.textContent = `إجمالي البلاغات: ${reports.length} (قيد المراجعة: ${pendingTotal}) — مرتبة حسب الأكثر بلاغاً`;
+      }
+
+      sortedGroups.slice(0, 20).forEach(group => {
+        const card = document.createElement("div");
+        card.className = "admin-report-item";
+
+        const head = document.createElement("div");
+        head.className = "admin-report-head";
+        const titleSpan = document.createElement("strong");
+        titleSpan.textContent = `[${group.questionLetter}] (${group.questionId || "-"}) • ${group.total} بلاغ (${group.unreviewed} جديد)`;
+        const reasonsBadge = document.createElement("span");
+        reasonsBadge.className = "badge";
+        reasonsBadge.textContent = Array.from(group.reasons).join("، ");
+        head.appendChild(titleSpan);
+        head.appendChild(reasonsBadge);
+
+        const qDiv = document.createElement("div");
+        qDiv.style.fontSize = "13px";
+        qDiv.textContent = group.questionText;
+
+        const latest = group.items[0];
+        const actions = document.createElement("div");
+        actions.className = "admin-report-actions";
+
+        if (latest && !latest.reviewed) {
+          const revBtn = document.createElement("button");
+          revBtn.type = "button";
+          revBtn.className = "btn btn-sm btn-success";
+          revBtn.textContent = "تمت المراجعة";
+          revBtn.addEventListener("click", () => {
+            if (window.AndroidBridge && typeof window.AndroidBridge.markQuestionReportReviewed === "function") {
+              group.items.filter(it => !it.reviewed).forEach(it => {
+                window.AndroidBridge.markQuestionReportReviewed(it.id, true);
+              });
+              setTimeout(loadAdminReports, 350);
+            }
+          });
+          actions.appendChild(revBtn);
+        }
+        if (latest) {
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn btn-sm btn-danger";
+          delBtn.textContent = "حذف البلاغات";
+          delBtn.addEventListener("click", () => {
+            if (window.AndroidBridge && typeof window.AndroidBridge.deleteQuestionReport === "function") {
+              group.items.forEach(it => window.AndroidBridge.deleteQuestionReport(it.id));
+              setTimeout(loadAdminReports, 350);
+            }
+          });
+          actions.appendChild(delBtn);
+        }
+
+        card.appendChild(head);
+        card.appendChild(qDiv);
+        if (latest && latest.note) {
+          const noteDiv = document.createElement("div");
+          noteDiv.style.fontSize = "12px";
+          noteDiv.style.color = "var(--muted)";
+          noteDiv.textContent = `ملاحظة: ${latest.note}`;
+          card.appendChild(noteDiv);
+        }
+        card.appendChild(actions);
+        listEl.appendChild(card);
+      });
+    };
 
     function shuffleBoardLetters() {
       if (!state.board || state.board.length === 0) return;
@@ -7134,7 +8398,26 @@
         goToSetup(false);
       });
       document.getElementById("btnHomePlayPresenter").addEventListener("click", () => {
+        const promptModal = document.getElementById("bigScreenPromptModal");
+        if (promptModal) {
+          promptModal.classList.remove("hidden");
+        } else {
+          state.presenterMode = true;
+          leaveOnlineRoomIfActive();
+          goToSetup(false);
+        }
+      });
+      document.getElementById("btnPresenterEnableBig").addEventListener("click", () => {
+        document.getElementById("bigScreenPromptModal").classList.add("hidden");
         state.presenterMode = true;
+        state.pendingBigDisplayForPresenter = true;
+        leaveOnlineRoomIfActive();
+        goToSetup(false);
+      });
+      document.getElementById("btnPresenterKeepNormal").addEventListener("click", () => {
+        document.getElementById("bigScreenPromptModal").classList.add("hidden");
+        state.presenterMode = true;
+        state.pendingBigDisplayForPresenter = false;
         leaveOnlineRoomIfActive();
         goToSetup(false);
       });
@@ -7347,16 +8630,49 @@
       document.getElementById("btnMuteGame").addEventListener("click", toggleMute);
       document.getElementById("btnFullscreenSetup").addEventListener("click", toggleFullscreen);
       document.getElementById("btnFullscreenGame").addEventListener("click", toggleFullscreen);
+      document.getElementById("btnRotateScreen").addEventListener("click", toggleScreenRotation);
+      document.getElementById("btnBigDisplayMode").addEventListener("click", () => {
+        setBigDisplayMode(!state.bigDisplayMode);
+      });
+      window.addEventListener("resize", () => {
+        if (document.body.classList.contains("web-landscape-rotated") && window.innerWidth > window.innerHeight) {
+          document.body.classList.remove("web-landscape-rotated");
+        }
+        const isAndroidNative = Boolean(window.AndroidBridge && typeof window.AndroidBridge.setScreenOrientation === "function");
+        if (isAndroidNative && !document.getElementById("gameScreen").classList.contains("hidden")) {
+          state.landscapeScreenMode = window.innerWidth > window.innerHeight;
+        }
+        if (!document.getElementById("gameScreen").classList.contains("hidden")) {
+          const gameScreenEl = document.getElementById("gameScreen");
+          gameScreenEl.classList.toggle("horizontal-stage", Boolean(state.landscapeScreenMode));
+          const rotateBtn = document.getElementById("btnRotateScreen");
+          const rotateLabel = document.getElementById("btnRotateScreenLabel");
+          const isRotatedActive = isAndroidNative
+            ? Boolean(state.landscapeScreenMode)
+            : Boolean(
+                state.landscapeScreenMode ||
+                document.body.classList.contains("web-landscape-rotated") ||
+                (window.innerWidth > window.innerHeight && !state.verticalStageOverride)
+              );
+          if (rotateBtn) {
+            rotateBtn.classList.toggle("active", isRotatedActive);
+            rotateBtn.setAttribute("aria-pressed", String(isRotatedActive));
+          }
+          if (rotateLabel) rotateLabel.textContent = isRotatedActive ? "الوضع العمودي" : "قلب الشاشة";
+          syncHudCompactLabels();
+          renderBoard();
+        }
+      });
 
-      // الجرسان عبر pointerdown لأقل زمن استجابة ودعم Multi-touch
+      // الجرسان عبر pointerdown لأقل زمن استجابة ودعم Multi-touch ومنع تأخر اللمس أو التكبير
       document.getElementById("redBuzzer").addEventListener("pointerdown", (e) => {
         e.preventDefault();
         handleBuzz("red");
-      });
+      }, { passive: false });
       document.getElementById("blueBuzzer").addEventListener("pointerdown", (e) => {
         e.preventDefault();
         handleBuzz("blue");
-      });
+      }, { passive: false });
 
       // لوحة المفاتيح للعمل مع أي لغة كتابة
       window.addEventListener("keydown", (e) => {
@@ -7377,6 +8693,19 @@
         if (e.repeat) return;
         const tag = (document.activeElement && document.activeElement.tagName) || "";
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+        const gameVisible = !document.getElementById("gameScreen").classList.contains("hidden");
+        const anyModalOpen = ["pauseModal", "winModal", "privacyModal", "deleteAccountModal", "howToPlayModal", "reportQuestionModal", "bigScreenPromptModal"]
+          .some(id => {
+            const el = document.getElementById(id);
+            return el && !el.classList.contains("hidden");
+          });
+        if (gameVisible && !state.paused && !anyModalOpen && e.code === "KeyB" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          setBigDisplayMode(!state.bigDisplayMode);
+          return;
+        }
+
         if (e.code === state.config.redKey) {
           e.preventDefault();
           handleBuzz("red");
@@ -7459,8 +8788,10 @@
 
       document.getElementById("btnNewRound").addEventListener("click", startNewMatch);
       document.getElementById("btnRestartSame").addEventListener("click", startNewMatch);
-      document.getElementById("btnNextRoundWin").addEventListener("click", () => startNewMatch({ continueSeries: true }));
-      document.getElementById("btnPlayAgainSame").addEventListener("click", startNewMatch);
+      document.getElementById("btnRevengeRound").addEventListener("click", requestOrStartRevengeRound);
+      document.getElementById("btnShareWinResult").addEventListener("click", shareMatchResult);
+      document.getElementById("btnAcceptRevenge").addEventListener("click", () => respondOnlineRevengeRequest(true));
+      document.getElementById("btnRejectRevenge").addEventListener("click", () => respondOnlineRevengeRequest(false));
       document.getElementById("btnBackSetup").addEventListener("click", () => goToSetup(true));
       document.getElementById("btnPauseToSetup").addEventListener("click", () => goToSetup(true));
       document.getElementById("btnPauseToHome").addEventListener("click", goToHome);
@@ -7471,6 +8802,19 @@
         state.confettiActive = false;
         document.getElementById("confettiCanvas").style.display = "none";
       });
+
+      document.getElementById("btnReportQuestion").addEventListener("click", openReportQuestionModal);
+      document.getElementById("btnCloseReportModal").addEventListener("click", closeReportQuestionModal);
+      document.getElementById("btnCancelReport").addEventListener("click", closeReportQuestionModal);
+      document.getElementById("btnSubmitReport").addEventListener("click", submitQuestionReportModal);
+      document.querySelectorAll("#reportReasonsGrid .report-reason-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#reportReasonsGrid .report-reason-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.selectedReportReason = btn.dataset.reason || "other";
+        });
+      });
+      document.getElementById("btnRefreshAdminReports").addEventListener("click", loadAdminReports);
 
       // نافذة سياسة الخصوصية وحذف الحساب
       const privacyModal = document.getElementById("privacyModal");
@@ -7535,6 +8879,14 @@
 
       // دعم زر الرجوع في أندرويد
       window.handleAndroidBack = () => {
+        if (!document.getElementById("reportQuestionModal").classList.contains("hidden")) {
+          closeReportQuestionModal();
+          return "handled";
+        }
+        if (!document.getElementById("bigScreenPromptModal").classList.contains("hidden")) {
+          document.getElementById("bigScreenPromptModal").classList.add("hidden");
+          return "handled";
+        }
         if (!document.getElementById("howToPlayModal").classList.contains("hidden")) {
           closeHowToPlayModal();
           return "handled";
@@ -7604,12 +8956,70 @@
       console.groupEnd();
     }
 
+    /* ================= دعم PWA والعمل دون اتصال ================= */
+    function initPwaSupport() {
+      const isNativeAndroidWebView = Boolean(window.AndroidBridge && !window.AndroidBridge.isWebBridge);
+      if (isNativeAndroidWebView) return;
+
+      const installBtn = document.getElementById("btnInstallPwa");
+      const iosHint = document.getElementById("iosInstallHint");
+      const isStandalone = Boolean(
+        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+        window.navigator.standalone === true
+      );
+
+      if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+
+      if (isStandalone) {
+        if (installBtn) installBtn.classList.add("hidden");
+        if (iosHint) iosHint.classList.add("hidden");
+        return;
+      }
+
+      let deferredInstallPrompt = null;
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (installBtn) installBtn.classList.remove("hidden");
+        if (iosHint) iosHint.classList.add("hidden");
+      });
+
+      if (installBtn) {
+        installBtn.addEventListener("click", async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          try {
+            const choice = await deferredInstallPrompt.userChoice;
+            if (choice && choice.outcome === "accepted") {
+              installBtn.classList.add("hidden");
+            }
+          } catch (_) {}
+          deferredInstallPrompt = null;
+        });
+      }
+
+      window.addEventListener("appinstalled", () => {
+        deferredInstallPrompt = null;
+        if (installBtn) installBtn.classList.add("hidden");
+        if (iosHint) iosHint.classList.add("hidden");
+      });
+
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || "") ||
+        (navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1);
+      if (isIos && iosHint && !window.navigator.standalone) {
+        iosHint.classList.remove("hidden");
+      }
+    }
+
     /* ================= التشغيل الأولي ================= */
     window.addEventListener("DOMContentLoaded", () => {
       initSetupUI();
       applyTheme(state.theme);
       setMuted(state.muted);
       bindEvents();
+      initPwaSupport();
       document.getElementById("redKeyLabel").textContent = `اضغط ${formatKeyLabel(state.config.redKey)}`;
       document.getElementById("blueKeyLabel").textContent = `اضغط ${formatKeyLabel(state.config.blueKey)}`;
       loadSavedCustomQuestions();

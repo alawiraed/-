@@ -1,0 +1,27 @@
+{
+  "name": "خلية الحروف",
+  "short_name": "خلية الحروف",
+  "description": "لعبة مسابقات ثقافية جماعية على لوحة سداسية عربية بالذكاء الاصطناعي واللعب أونلاين والمحلي.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FBF6EC",
+  "theme_color": "#F6A04D",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

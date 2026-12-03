@@ -584,6 +584,33 @@ test("Online rooms (/rooms/{roomCode}): host creates, guest joins, both edit set
     })
   );
 
+  // Members can request, reject, and accept online revenge round while keeping valid schema
+  await assertSucceeds(
+    roomRefBob.update({
+      revengeRequestStatus: "pending",
+      revengeRequestBy: "blue",
+      revengeRequestFromName: "سارة الذكية",
+      revengeStarterTurn: "blue",
+      updatedAt: new Date(Date.now() - 250),
+    })
+  );
+  await assertFails(
+    roomRefBob.update({
+      revengeRequestStatus: "invalid_status",
+      updatedAt: new Date(Date.now() - 245),
+    })
+  );
+  await assertSucceeds(
+    roomRefAlice.update({
+      revengeRequestStatus: "",
+      revengeRequestBy: "",
+      revengeRequestFromName: "",
+      revengeStarterTurn: "",
+      turn: "blue",
+      updatedAt: new Date(Date.now() - 240),
+    })
+  );
+
   // Terminal state lock: once status reaches 'finished', no further updates allowed
   await assertSucceeds(
     roomRefAlice.update({
@@ -603,4 +630,82 @@ test("Online rooms (/rooms/{roomCode}): host creates, guest joins, both edit set
   await assertFails(roomRefBob.delete());
   await assertSucceeds(roomRefAlice.delete());
 });
+
+test("Question reports (/question_reports/{reportId}): guests can create, only verified admin email can read/update/delete", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const spoofedAdminDb = testEnv.authenticatedContext("spoof_uid", {
+    email: "lapbshaery10@gmail.com",
+    email_verified: false,
+  }).firestore();
+  const adminDb = testEnv.authenticatedContext("admin_uid", {
+    email: "lapbshaery10@gmail.com",
+    email_verified: true,
+  }).firestore();
+
+  const validReport = {
+    questionId: "q_baa_12",
+    questionLetter: "ب",
+    questionText: "ما اسم الدولة التي عاصمتها بيروت؟",
+    reason: "wrong_answer",
+    reasonLabel: "الإجابة خاطئة",
+    note: "يرجى مراجعة الإجابة",
+    deviceId: "dev_1234567890",
+    reporterUid: "",
+    reviewed: false,
+    createdAt: new Date(Date.now() - 1500),
+  };
+
+  // Guest can create valid report without sign-in
+  await assertSucceeds(unauthDb.collection("question_reports").doc("rep_guest_1").set(validReport));
+
+  // Signed-in user can create with matching reporterUid, cannot spoof another UID or pre-mark reviewed
+  await assertSucceeds(
+    aliceDb.collection("question_reports").doc("rep_alice_1").set({
+      ...validReport,
+      reporterUid: ALICE_UID,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("question_reports").doc("rep_spoof_uid").set({
+      ...validReport,
+      reporterUid: BOB_UID,
+    })
+  );
+  await assertFails(
+    unauthDb.collection("question_reports").doc("rep_reviewed_true").set({
+      ...validReport,
+      reviewed: true,
+    })
+  );
+  await assertFails(
+    unauthDb.collection("question_reports").doc("rep_bad_reason").set({
+      ...validReport,
+      reason: "random_reason",
+    })
+  );
+
+  // Neither guest, ordinary user, nor unverified-email spoof can read/list/update/delete reports
+  await assertFails(unauthDb.collection("question_reports").doc("rep_guest_1").get());
+  await assertFails(unauthDb.collection("question_reports").get());
+  await assertFails(aliceDb.collection("question_reports").doc("rep_guest_1").get());
+  await assertFails(aliceDb.collection("question_reports").get());
+  await assertFails(aliceDb.collection("question_reports").doc("rep_alice_1").delete());
+  await assertFails(spoofedAdminDb.collection("question_reports").get());
+
+  // Verified admin email can read, list, mark reviewed, and delete reports
+  await assertSucceeds(adminDb.collection("question_reports").doc("rep_guest_1").get());
+  await assertSucceeds(adminDb.collection("question_reports").get());
+  await assertSucceeds(
+    adminDb.collection("question_reports").doc("rep_guest_1").update({ reviewed: true })
+  );
+  await assertFails(
+    adminDb.collection("question_reports").doc("rep_guest_1").update({ reason: "ambiguous" })
+  );
+  await assertSucceeds(adminDb.collection("question_reports").doc("rep_alice_1").delete());
+});
+
 

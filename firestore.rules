@@ -25,6 +25,26 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isAdminEmail() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'lapbshaery10@gmail.com';
+    }
+
+    function isValidQuestionReport(data) {
+      return data.questionId is string && data.questionId.size() >= 1 && data.questionId.size() <= 80 &&
+             data.questionLetter is string && data.questionLetter.size() >= 1 && data.questionLetter.size() <= 8 &&
+             data.questionText is string && data.questionText.size() >= 1 && data.questionText.size() <= 500 &&
+             data.reason in ['wrong_answer', 'ambiguous', 'duplicate', 'inappropriate', 'other'] &&
+             data.reasonLabel is string && data.reasonLabel.size() >= 1 && data.reasonLabel.size() <= 60 &&
+             data.note is string && data.note.size() <= 300 &&
+             data.deviceId is string && data.deviceId.size() >= 8 && data.deviceId.size() <= 80 &&
+             data.reporterUid is string && data.reporterUid.size() <= 128 &&
+             (data.reporterUid == '' || (isSignedIn() && data.reporterUid == request.auth.uid)) &&
+             data.reviewed == false &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
     function isValidUserProfile(data) {
       return data.userId is string &&
              data.userId == request.auth.uid &&
@@ -167,7 +187,12 @@ service cloud.firestore {
              d.matchStartedAtMs is int && d.matchStartedAtMs >= 0 &&
              d.questionStartedAtMs is int && d.questionStartedAtMs >= 0 &&
              d.skipRequestStatus in ['', 'pending', 'rejected'] &&
-             d.skipRequestBy in ['', 'red', 'blue'];
+             d.skipRequestBy in ['', 'red', 'blue'] &&
+             d.get('revengeRequestStatus', '') in ['', 'pending', 'rejected'] &&
+             d.get('revengeRequestBy', '') in ['', 'red', 'blue'] &&
+             d.get('revengeRequestFromName', '') is string &&
+             d.get('revengeRequestFromName', '').size() <= 60 &&
+             d.get('revengeStarterTurn', '') in ['', 'red', 'blue'];
     }
 
     function canJoinWaitingRoom(roomId, d, p) {
@@ -208,7 +233,9 @@ service cloud.firestore {
                'redCorrect', 'blueCorrect', 'answerRevealed', 'winnerTeam', 'winningPath',
                'matchStartedAtMs', 'questionStartedAtMs', 'skipRequestStatus', 'skipRequestBy',
                'quickMsgId', 'quickMsgKey', 'quickMsgSender', 'quickMsgText',
-               'submittedAnswer', 'updatedAt'
+               'submittedAnswer',
+               'revengeRequestStatus', 'revengeRequestBy', 'revengeRequestFromName', 'revengeStarterTurn',
+               'updatedAt'
              ]);
     }
 
@@ -297,7 +324,9 @@ service cloud.firestore {
                          'redCorrect', 'blueCorrect', 'answerRevealed', 'winnerTeam', 'winningPath',
                          'matchStartedAtMs', 'questionStartedAtMs', 'skipRequestStatus', 'skipRequestBy',
                          'quickMsgId', 'quickMsgKey', 'quickMsgSender', 'quickMsgText',
-                         'submittedAnswer', 'createdAt', 'updatedAt'
+                         'submittedAnswer',
+                         'revengeRequestStatus', 'revengeRequestBy', 'revengeRequestFromName', 'revengeStarterTurn',
+                         'createdAt', 'updatedAt'
                        ]) &&
                        isValidRoomMeta(incoming()) &&
                        isValidRoomSettings(incoming()) &&
@@ -311,6 +340,28 @@ service cloud.firestore {
       allow update: if canUpdateActiveRoom(roomId, request.resource.data, resource.data);
 
       allow delete: if isSignedIn() && isValidRoomCode(roomId) && resource != null && existing().hostUid == request.auth.uid;
+    }
+
+    match /question_reports/{reportId} {
+      allow get, list: if isAdminEmail();
+
+      allow create: if isValidId(reportId) &&
+                       incoming().keys().hasAll([
+                         'questionId', 'questionLetter', 'questionText', 'reason',
+                         'reasonLabel', 'note', 'deviceId', 'reporterUid', 'reviewed', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'questionId', 'questionLetter', 'questionText', 'reason',
+                         'reasonLabel', 'note', 'deviceId', 'reporterUid', 'reviewed', 'createdAt'
+                       ]) &&
+                       isValidQuestionReport(incoming());
+
+      allow update: if isAdminEmail() &&
+                       isValidId(reportId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['reviewed']) &&
+                       incoming().reviewed is bool;
+
+      allow delete: if isAdminEmail() && isValidId(reportId);
     }
   }
 }

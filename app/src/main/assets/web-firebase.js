@@ -179,6 +179,10 @@
       quickMsgSender: (onlineRoom && onlineRoom.quickMsgSender) || "",
       quickMsgText: (onlineRoom && onlineRoom.quickMsgText) || "",
       submittedAnswer: (onlineRoom && onlineRoom.submittedAnswer) || "",
+      revengeRequestStatus: (onlineRoom && onlineRoom.revengeRequestStatus) || "",
+      revengeRequestBy: (onlineRoom && onlineRoom.revengeRequestBy) || "",
+      revengeRequestFromName: (onlineRoom && onlineRoom.revengeRequestFromName) || "",
+      revengeStarterTurn: (onlineRoom && onlineRoom.revengeStarterTurn) || "",
       isLoading: isRoomLoading,
       error: roomError || "",
     };
@@ -679,6 +683,10 @@
           quickMsgSender: "",
           quickMsgText: "",
           submittedAnswer: "",
+          revengeRequestStatus: "",
+          revengeRequestBy: "",
+          revengeRequestFromName: "",
+          revengeStarterTurn: "",
           createdAt: sdk.serverTimestamp(),
           updatedAt: sdk.serverTimestamp(),
         };
@@ -864,6 +872,15 @@
         const qtext = takeStr("quickMsgText", 60);
         if (qtext !== null) payload.quickMsgText = qtext;
 
+        const rrs = takeStr("revengeRequestStatus", 16);
+        if (rrs !== null && VALID_SKIP_STATUSES.has(rrs)) payload.revengeRequestStatus = rrs;
+        const rrb = takeStr("revengeRequestBy", 10);
+        if (rrb === "" || rrb === "red" || rrb === "blue") payload.revengeRequestBy = rrb;
+        const rrn = takeStr("revengeRequestFromName", 60);
+        if (rrn !== null) payload.revengeRequestFromName = rrn;
+        const rst = takeStr("revengeStarterTurn", 10);
+        if (rst === "" || rst === "red" || rst === "blue") payload.revengeStarterTurn = rst;
+
         if (Object.keys(payload).length === 0) return;
         payload.updatedAt = sdk.serverTimestamp();
         await sdk.updateDoc(sdk.doc(db, "rooms", code), payload);
@@ -896,9 +913,157 @@
       }
     },
 
+    shareText(title, text) {
+      if (navigator.share) {
+        return navigator.share({
+          title: title || "خلية الحروف",
+          text: String(text || ""),
+        }).catch(() => {});
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(String(text || "")).catch(() => {});
+      }
+    },
+
     copyToClipboard(text) {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).catch(() => {});
+      }
+    },
+
+    async submitQuestionReport(questionId, questionLetter, questionText, reason, note) {
+      const dispatchResult = (ok, error = "") => {
+        if (typeof window.onAndroidQuestionReportResult === "function") {
+          window.onAndroidQuestionReportResult({ ok, error });
+        }
+      };
+      try {
+        const now = Date.now();
+        const ONE_HOUR = 3600 * 1000;
+        let timestamps = [];
+        try {
+          timestamps = JSON.parse(localStorage.getItem("lh_report_timestamps") || "[]")
+            .map(Number)
+            .filter((ts) => Number.isFinite(ts) && ts > 0 && now - ts < ONE_HOUR);
+        } catch (_) { timestamps = []; }
+        if (timestamps.length >= 10) {
+          dispatchResult(false, "وصلت للحد الأقصى للبلاغات (10 في الساعة). حاول لاحقاً.");
+          return;
+        }
+
+        await ensureFirebase();
+        const REASON_LABELS = {
+          wrong_answer: "الإجابة خاطئة",
+          ambiguous: "السؤال غامض",
+          duplicate: "السؤال مكرر",
+          inappropriate: "غير مناسب",
+          other: "سبب آخر",
+        };
+        const safeReason = Object.prototype.hasOwnProperty.call(REASON_LABELS, reason) ? reason : "other";
+        let deviceId = "";
+        try {
+          deviceId = localStorage.getItem("lh_report_device_id") || "";
+          if (deviceId.length < 8) {
+            deviceId = `web_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+            localStorage.setItem("lh_report_device_id", deviceId);
+          }
+        } catch (_) {
+          deviceId = `web_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+        }
+        const reportId = `rep_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+        const payload = {
+          questionId: String(questionId || "q_unknown").trim().slice(0, 80) || "q_unknown",
+          questionLetter: String(questionLetter || "؟").trim().slice(0, 8) || "؟",
+          questionText: String(questionText || "سؤال غير محدد").trim().slice(0, 500) || "سؤال غير محدد",
+          reason: safeReason,
+          reasonLabel: REASON_LABELS[safeReason],
+          note: String(note || "").trim().slice(0, 300),
+          deviceId: deviceId.slice(0, 80),
+          reporterUid: currentUser ? currentUser.uid : "",
+          reviewed: false,
+          createdAt: sdk.serverTimestamp(),
+        };
+        await sdk.setDoc(sdk.doc(db, "question_reports", reportId), payload);
+        timestamps.push(now);
+        try { localStorage.setItem("lh_report_timestamps", JSON.stringify(timestamps)); } catch (_) {}
+        dispatchResult(true, "");
+      } catch (err) {
+        dispatchResult(false, (err && err.message) || "تعذّر إرسال البلاغ حالياً");
+      }
+    },
+
+    async fetchQuestionReportsAdmin() {
+      const dispatch = (ok, reports = [], error = "") => {
+        if (typeof window.onAndroidAdminReportsLoaded === "function") {
+          window.onAndroidAdminReportsLoaded({ ok, reports, error });
+        }
+      };
+      try {
+        await ensureFirebase();
+        const user = auth.currentUser;
+        if (!user || !user.emailVerified || String(user.email || "").toLowerCase() !== "lapbshaery10@gmail.com") {
+          dispatch(false, [], "هذا القسم متاح لمشرف التطبيق فقط");
+          return;
+        }
+        const q = sdk.query(
+          sdk.collection(db, "question_reports"),
+          sdk.orderBy("createdAt", "desc"),
+          sdk.limit(200)
+        );
+        const snap = await sdk.getDocs(q);
+        const reports = snap.docs.map((d) => {
+          const data = d.data() || {};
+          return {
+            id: d.id,
+            questionId: data.questionId || "",
+            questionLetter: data.questionLetter || "",
+            questionText: data.questionText || "",
+            reason: data.reason || "other",
+            reasonLabel: data.reasonLabel || "سبب آخر",
+            note: data.note || "",
+            reviewed: Boolean(data.reviewed),
+            createdAtMs: tsToMs(data.createdAt),
+          };
+        });
+        dispatch(true, reports, "");
+      } catch (err) {
+        dispatch(false, [], (err && err.message) || "تعذّر تحميل البلاغات");
+      }
+    },
+
+    async markQuestionReportReviewed(reportId, reviewed) {
+      try {
+        await ensureFirebase();
+        if (!reportId) return;
+        await sdk.updateDoc(sdk.doc(db, "question_reports", String(reportId).trim()), {
+          reviewed: Boolean(reviewed),
+        });
+        await this.fetchQuestionReportsAdmin();
+      } catch (err) {
+        if (typeof window.onAndroidAdminReportsLoaded === "function") {
+          window.onAndroidAdminReportsLoaded({
+            ok: false,
+            reports: [],
+            error: (err && err.message) || "تعذّر تحديث حالة البلاغ",
+          });
+        }
+      }
+    },
+
+    async deleteQuestionReport(reportId) {
+      try {
+        await ensureFirebase();
+        if (!reportId) return;
+        await sdk.deleteDoc(sdk.doc(db, "question_reports", String(reportId).trim()));
+        await this.fetchQuestionReportsAdmin();
+      } catch (err) {
+        if (typeof window.onAndroidAdminReportsLoaded === "function") {
+          window.onAndroidAdminReportsLoaded({
+            ok: false,
+            reports: [],
+            error: (err && err.message) || "تعذّر حذف البلاغ",
+          });
+        }
       }
     },
   };

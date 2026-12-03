@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -58,6 +59,7 @@ import com.example.data.GoogleAuthHelper
 import com.example.data.MatchRecord
 import com.example.data.OnlineRoom
 import com.example.data.OnlineRoomRepository
+import com.example.data.QuestionReportRepository
 import com.example.data.UserProfile
 import com.example.data.UserProfileRepository
 import com.example.data.authStateFlow
@@ -78,6 +80,8 @@ class MainActivity : ComponentActivity() {
 
   private var pendingExportJson: String? = null
   private var incomingRoomInvite by mutableStateOf<String?>(null)
+  private var lastFullscreen: Boolean = false
+  private var lastInGameScreen: Boolean = false
 
   private val createJsonLauncher =
     registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
@@ -118,6 +122,8 @@ class MainActivity : ComponentActivity() {
             applySystemBarTheme(dark)
           },
           onToggleImmersive = { enabled -> setImmersiveMode(enabled) },
+          onSetInGameScreen = { active -> setInGameScreenMode(active) },
+          onSetScreenOrientation = { mode -> setScreenOrientation(mode) },
           onExportJson = { filename, jsonContent ->
             val safeName =
               filename
@@ -136,6 +142,15 @@ class MainActivity : ComponentActivity() {
                 putExtra(Intent.EXTRA_TEXT, shareText)
               }
             startActivity(Intent.createChooser(sendIntent, "مشاركة دعوة الغرفة"))
+          },
+          onShareText = { title, text ->
+            val sendIntent =
+              Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                if (title.isNotBlank()) putExtra(Intent.EXTRA_SUBJECT, title)
+                putExtra(Intent.EXTRA_TEXT, text)
+              }
+            startActivity(Intent.createChooser(sendIntent, title.ifBlank { "مشاركة النتيجة" }))
           },
           onCopyToClipboard = { text ->
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -172,18 +187,60 @@ class MainActivity : ComponentActivity() {
           ),
         )
       }
+      @Suppress("DEPRECATION")
+      window.navigationBarColor = android.graphics.Color.TRANSPARENT
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        window.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
+      }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        window.isNavigationBarContrastEnforced = false
+        window.isStatusBarContrastEnforced = false
+      }
+      syncSystemBars(lastFullscreen, lastInGameScreen)
+    }
+  }
+
+  private fun syncSystemBars(fullscreen: Boolean, inGameScreen: Boolean) {
+    val controller = WindowCompat.getInsetsController(window, window.decorView)
+    controller.systemBarsBehavior =
+      WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    when {
+      fullscreen -> controller.hide(WindowInsetsCompat.Type.systemBars())
+      inGameScreen -> {
+        controller.show(WindowInsetsCompat.Type.statusBars())
+        controller.hide(WindowInsetsCompat.Type.navigationBars())
+      }
+      else -> controller.show(WindowInsetsCompat.Type.systemBars())
     }
   }
 
   private fun setImmersiveMode(enabled: Boolean) {
+    lastFullscreen = enabled
     runOnUiThread {
-      val controller = WindowCompat.getInsetsController(window, window.decorView)
-      controller.systemBarsBehavior =
-        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-      if (enabled) {
-        controller.hide(WindowInsetsCompat.Type.systemBars())
-      } else {
-        controller.show(WindowInsetsCompat.Type.systemBars())
+      syncSystemBars(lastFullscreen, lastInGameScreen)
+    }
+  }
+
+  private fun setInGameScreenMode(active: Boolean) {
+    lastInGameScreen = active
+    runOnUiThread {
+      syncSystemBars(lastFullscreen, lastInGameScreen)
+    }
+  }
+
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    super.onWindowFocusChanged(hasFocus)
+    if (hasFocus) {
+      syncSystemBars(lastFullscreen, lastInGameScreen)
+    }
+  }
+
+  private fun setScreenOrientation(mode: String) {
+    runOnUiThread {
+      requestedOrientation = when (mode.lowercase()) {
+        "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
       }
     }
   }
@@ -321,6 +378,10 @@ private fun buildRoomStateJson(
       put("quickMsgSender", room?.quickMsgSender ?: "")
       put("quickMsgText", room?.quickMsgText ?: "")
       put("submittedAnswer", room?.submittedAnswer ?: "")
+      put("revengeRequestStatus", room?.revengeRequestStatus ?: "")
+      put("revengeRequestBy", room?.revengeRequestBy ?: "")
+      put("revengeRequestFromName", room?.revengeRequestFromName ?: "")
+      put("revengeStarterTurn", room?.revengeStarterTurn ?: "")
       put("isLoading", isLoading)
       put("error", error ?: "")
     }
@@ -335,8 +396,11 @@ fun LetterHiveScreen(
   onConsumeRoomInvite: () -> Unit,
   onThemeChanged: (Boolean) -> Unit,
   onToggleImmersive: (Boolean) -> Unit,
+  onSetInGameScreen: (Boolean) -> Unit,
+  onSetScreenOrientation: (String) -> Unit,
   onExportJson: (String, String) -> Unit,
   onShareInvite: (String, String) -> Unit,
+  onShareText: (String, String) -> Unit,
   onCopyToClipboard: (String) -> Unit,
   onExitApp: () -> Unit,
 ) {
@@ -345,6 +409,7 @@ fun LetterHiveScreen(
   val credentialManager = remember(context) { CredentialManager.create(context) }
   val userProfileRepository = remember(context) { UserProfileRepository(context.applicationContext) }
   val onlineRoomRepository = remember(context) { OnlineRoomRepository(context.applicationContext) }
+  val questionReportRepository = remember(context) { QuestionReportRepository(context.applicationContext) }
   val answerJudgeViewModel: AnswerJudgeViewModel = viewModel()
   val judgeUiState by answerJudgeViewModel.uiState.collectAsStateWithLifecycle()
   var lastDispatchedJudgeRequestId by remember { mutableStateOf<String?>(null) }
@@ -623,6 +688,8 @@ fun LetterHiveScreen(
                 isImmersive = enabled
                 onToggleImmersive(enabled)
               },
+              onSetInGameScreen = onSetInGameScreen,
+              onSetScreenOrientation = onSetScreenOrientation,
               onSetTheme = { theme ->
                 onThemeChanged(theme != "light")
               },
@@ -794,7 +861,117 @@ fun LetterHiveScreen(
                 inv
               },
               onShareInvite = { code, link -> onShareInvite(code, link) },
+              onShareText = { title, text -> onShareText(title, text) },
               onCopyToClipboard = { text -> onCopyToClipboard(text) },
+              onSubmitQuestionReport = { qId, qLetter, qText, reason, note ->
+                coroutineScope.launch(Dispatchers.Main) {
+                  val res = questionReportRepository.submitReport(qId, qLetter, qText, reason, note)
+                  val payload = JSONObject().apply {
+                    put("ok", res.isSuccess)
+                    put("error", res.exceptionOrNull()?.localizedMessage ?: "")
+                  }.toString()
+                  webViewRef?.evaluateJavascript(
+                    "window.onAndroidQuestionReportResult && window.onAndroidQuestionReportResult($payload)",
+                    null,
+                  )
+                }
+              },
+              onFetchQuestionReportsAdmin = {
+                coroutineScope.launch(Dispatchers.Main) {
+                  val res = questionReportRepository.fetchReportsForAdmin()
+                  val payload = JSONObject().apply {
+                    put("ok", res.isSuccess)
+                    put("error", res.exceptionOrNull()?.localizedMessage ?: "")
+                    val arr = JSONArray()
+                    res.getOrNull()?.forEach { r ->
+                      arr.put(
+                        JSONObject().apply {
+                          put("id", r.id)
+                          put("questionId", r.questionId)
+                          put("questionLetter", r.questionLetter)
+                          put("questionText", r.questionText)
+                          put("reason", r.reason)
+                          put("reasonLabel", r.reasonLabel)
+                          put("note", r.note)
+                          put("reviewed", r.reviewed)
+                          put("createdAtMs", r.createdAt?.toDate()?.time ?: 0L)
+                        }
+                      )
+                    }
+                    put("reports", arr)
+                  }.toString()
+                  webViewRef?.evaluateJavascript(
+                    "window.onAndroidAdminReportsLoaded && window.onAndroidAdminReportsLoaded($payload)",
+                    null,
+                  )
+                }
+              },
+              onMarkQuestionReportReviewed = { reportId, reviewed ->
+                coroutineScope.launch(Dispatchers.Main) {
+                  val res = questionReportRepository.markReportReviewed(reportId, reviewed)
+                  if (res.isSuccess) {
+                    val refreshed = questionReportRepository.fetchReportsForAdmin()
+                    val payload = JSONObject().apply {
+                      put("ok", refreshed.isSuccess)
+                      put("error", refreshed.exceptionOrNull()?.localizedMessage ?: "")
+                      val arr = JSONArray()
+                      refreshed.getOrNull()?.forEach { r ->
+                        arr.put(
+                          JSONObject().apply {
+                            put("id", r.id)
+                            put("questionId", r.questionId)
+                            put("questionLetter", r.questionLetter)
+                            put("questionText", r.questionText)
+                            put("reason", r.reason)
+                            put("reasonLabel", r.reasonLabel)
+                            put("note", r.note)
+                            put("reviewed", r.reviewed)
+                            put("createdAtMs", r.createdAt?.toDate()?.time ?: 0L)
+                          }
+                        )
+                      }
+                      put("reports", arr)
+                    }.toString()
+                    webViewRef?.evaluateJavascript(
+                      "window.onAndroidAdminReportsLoaded && window.onAndroidAdminReportsLoaded($payload)",
+                      null,
+                    )
+                  }
+                }
+              },
+              onDeleteQuestionReport = { reportId ->
+                coroutineScope.launch(Dispatchers.Main) {
+                  val res = questionReportRepository.deleteReport(reportId)
+                  if (res.isSuccess) {
+                    val refreshed = questionReportRepository.fetchReportsForAdmin()
+                    val payload = JSONObject().apply {
+                      put("ok", refreshed.isSuccess)
+                      put("error", refreshed.exceptionOrNull()?.localizedMessage ?: "")
+                      val arr = JSONArray()
+                      refreshed.getOrNull()?.forEach { r ->
+                        arr.put(
+                          JSONObject().apply {
+                            put("id", r.id)
+                            put("questionId", r.questionId)
+                            put("questionLetter", r.questionLetter)
+                            put("questionText", r.questionText)
+                            put("reason", r.reason)
+                            put("reasonLabel", r.reasonLabel)
+                            put("note", r.note)
+                            put("reviewed", r.reviewed)
+                            put("createdAtMs", r.createdAt?.toDate()?.time ?: 0L)
+                          }
+                        )
+                      }
+                      put("reports", arr)
+                    }.toString()
+                    webViewRef?.evaluateJavascript(
+                      "window.onAndroidAdminReportsLoaded && window.onAndroidAdminReportsLoaded($payload)",
+                      null,
+                    )
+                  }
+                }
+              },
               onJudgeAnswerWithAi = { requestId, letter, questionText, referenceAnswer, alternativesJson, typedAnswer ->
                 val alts =
                   runCatching {
@@ -884,6 +1061,8 @@ fun LetterHiveScreen(
 class AndroidHiveBridge(
   private val context: Context,
   private val onSetFullscreen: (Boolean) -> Unit,
+  private val onSetInGameScreen: (Boolean) -> Unit,
+  private val onSetScreenOrientation: (String) -> Unit,
   private val onSetTheme: (String) -> Unit,
   private val onExportJson: (String, String) -> Unit,
   private val onRequestGoogleSignIn: () -> Unit,
@@ -900,7 +1079,12 @@ class AndroidHiveBridge(
   private val onGetRoomStateJson: () -> String,
   private val onConsumePendingInvite: () -> String,
   private val onShareInvite: (String, String) -> Unit,
+  private val onShareText: (String, String) -> Unit,
   private val onCopyToClipboard: (String) -> Unit,
+  private val onSubmitQuestionReport: (String, String, String, String, String) -> Unit,
+  private val onFetchQuestionReportsAdmin: () -> Unit,
+  private val onMarkQuestionReportReviewed: (String, Boolean) -> Unit,
+  private val onDeleteQuestionReport: (String) -> Unit,
   private val onJudgeAnswerWithAi: (String, String, String, String, String, String) -> Unit,
   private val onPickCustomQuestionsJson: () -> Unit,
 ) {
@@ -936,6 +1120,16 @@ class AndroidHiveBridge(
   @JavascriptInterface
   fun setFullscreen(enabled: Boolean) {
     onSetFullscreen(enabled)
+  }
+
+  @JavascriptInterface
+  fun setInGameScreen(active: Boolean) {
+    onSetInGameScreen(active)
+  }
+
+  @JavascriptInterface
+  fun setScreenOrientation(mode: String) {
+    onSetScreenOrientation(mode)
   }
 
   @JavascriptInterface
@@ -1064,8 +1258,39 @@ class AndroidHiveBridge(
   }
 
   @JavascriptInterface
+  fun shareText(title: String, text: String) {
+    onShareText(title, text)
+  }
+
+  @JavascriptInterface
   fun copyToClipboard(text: String) {
     onCopyToClipboard(text)
+  }
+
+  @JavascriptInterface
+  fun submitQuestionReport(
+    questionId: String,
+    questionLetter: String,
+    questionText: String,
+    reason: String,
+    note: String,
+  ) {
+    onSubmitQuestionReport(questionId, questionLetter, questionText, reason, note)
+  }
+
+  @JavascriptInterface
+  fun fetchQuestionReportsAdmin() {
+    onFetchQuestionReportsAdmin()
+  }
+
+  @JavascriptInterface
+  fun markQuestionReportReviewed(reportId: String, reviewed: Boolean) {
+    onMarkQuestionReportReviewed(reportId, reviewed)
+  }
+
+  @JavascriptInterface
+  fun deleteQuestionReport(reportId: String) {
+    onDeleteQuestionReport(reportId)
   }
 
   @JavascriptInterface
