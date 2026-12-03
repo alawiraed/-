@@ -629,9 +629,17 @@ class OnlineRoomRepository(
     return try {
       val uid = requireUserId()
       check(uid == user.uid) { "Signed-in user mismatch" }
-      val snapshot = docRef.get().await()
+      val snapshot =
+        try {
+          docRef.get().await()
+        } catch (fsEx: FirebaseFirestoreException) {
+          if (fsEx.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+            return Result.failure(IllegalStateException("هذه الغرفة لم تعد متاحة"))
+          }
+          throw fsEx
+        }
       if (!snapshot.exists()) {
-        return Result.failure(IllegalStateException("الغرفة غير موجودة، تأكد من الرمز أو الرابط"))
+        return Result.failure(IllegalStateException("هذه الغرفة لم تعد متاحة"))
       }
       val existing = snapshot.toObject(OnlineRoom::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
         ?: return Result.failure(IllegalStateException("تعذّر قراءة بيانات الغرفة"))
@@ -639,19 +647,26 @@ class OnlineRoomRepository(
         return Result.success(code)
       }
       if (existing.status != "waiting" || existing.guestUid != null) {
-        return Result.failure(IllegalStateException("هذه الغرفة مكتملة أو لم تعد متاحة"))
+        return Result.failure(IllegalStateException("هذه الغرفة لم تعد متاحة"))
       }
       val guestName = customPlayerName.trim().take(24).ifBlank { displayNameFor(user) }
-      docRef.update(
-        mapOf(
-          "guestUid" to uid,
-          "guestName" to guestName,
-          "memberUids" to listOf(existing.hostUid, uid),
-          "status" to "ready",
-          "blueName" to guestName,
-          "updatedAt" to FieldValue.serverTimestamp(),
-        )
-      ).await()
+      try {
+        docRef.update(
+          mapOf(
+            "guestUid" to uid,
+            "guestName" to guestName,
+            "memberUids" to listOf(existing.hostUid, uid),
+            "status" to "ready",
+            "blueName" to guestName,
+            "updatedAt" to FieldValue.serverTimestamp(),
+          )
+        ).await()
+      } catch (fsEx: FirebaseFirestoreException) {
+        if (fsEx.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+          return Result.failure(IllegalStateException("هذه الغرفة لم تعد متاحة"))
+        }
+        throw fsEx
+      }
       Result.success(code)
     } catch (e: CancellationException) {
       throw e

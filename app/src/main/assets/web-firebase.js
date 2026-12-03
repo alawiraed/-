@@ -41,18 +41,43 @@
   let unsubProfile = null;
   let unsubHistory = null;
   let unsubRoom = null;
-  let pendingInvite = extractRoomCode(window.location.search || "");
+  const INVITE_SESSION_KEY = "lh_pending_room_invite";
 
   function extractRoomCode(rawInput) {
     if (!rawInput || typeof rawInput !== "string") return "";
     const trimmed = rawInput.trim();
-    const qMatch = trimmed.match(/[?&]room=([A-Za-z0-9]{6})/);
+    const qMatch = trimmed.match(/[?&#]room=([A-Za-z0-9]{6})/);
     if (qMatch) return qMatch[1].toUpperCase();
     const pMatch = trimmed.match(/room\/([A-Za-z0-9]{6})/);
     if (pMatch) return pMatch[1].toUpperCase();
     const upper = trimmed.toUpperCase();
     return /^[A-Z0-9]{6}$/.test(upper) ? upper : "";
   }
+
+  function readStoredInvite() {
+    try {
+      return extractRoomCode(sessionStorage.getItem(INVITE_SESSION_KEY) || "");
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function saveStoredInvite(rawCode) {
+    const clean = extractRoomCode(rawCode || "");
+    try {
+      if (clean) sessionStorage.setItem(INVITE_SESSION_KEY, clean);
+    } catch (_) {}
+    return clean;
+  }
+
+  function clearStoredInvite() {
+    try {
+      sessionStorage.removeItem(INVITE_SESSION_KEY);
+    } catch (_) {}
+  }
+
+  let pendingInvite = extractRoomCode(window.location.search || "") || extractRoomCode(window.location.hash || "") || readStoredInvite();
+  if (pendingInvite) saveStoredInvite(pendingInvite);
 
   function displayNameFor(user) {
     if (!user) return "لاعب";
@@ -318,17 +343,16 @@
             }
           );
 
-          if (pendingInvite) {
-            const inv = pendingInvite;
-            pendingInvite = "";
-            if (typeof window.onAndroidRoomInvite === "function") {
-              window.onAndroidRoomInvite(inv);
-            }
+          const activeInvite = !activeRoomCode && !isRoomLoading ? readStoredInvite() : "";
+          pendingInvite = "";
+          if (activeInvite && typeof window.onAndroidRoomInvite === "function") {
+            window.onAndroidRoomInvite(activeInvite);
           }
         });
 
-        if (pendingInvite && typeof window.onAndroidRoomInvite === "function") {
-          window.onAndroidRoomInvite(pendingInvite);
+        const initialInv = pendingInvite || readStoredInvite();
+        if (initialInv && typeof window.onAndroidRoomInvite === "function") {
+          window.onAndroidRoomInvite(initialInv);
         }
         return true;
       })();
@@ -436,6 +460,9 @@
     setTheme() {},
 
     requestGoogleSignIn() {
+      const savedInv = pendingInvite || readStoredInvite();
+      if (savedInv) saveStoredInvite(savedInv);
+
       if (sdk && auth && provider) {
         // Call signInWithPopup synchronously inside the user's click event so browsers don't block the popup
         let popupPromise;
@@ -460,7 +487,10 @@
           .catch(async (popupErr) => {
             if (popupErr && popupErr.code === "auth/popup-blocked") {
               try {
-                try { sessionStorage.setItem("lh_pending_redirect", "1"); } catch (_) {}
+                try {
+                  sessionStorage.setItem("lh_pending_redirect", "1");
+                  if (savedInv) saveStoredInvite(savedInv);
+                } catch (_) {}
                 await sdk.signInWithRedirect(auth, provider);
                 return;
               } catch (redirErr) {
@@ -484,7 +514,7 @@
       ensureFirebase()
         .then(() => {
           isAuthLoading = false;
-          authError = "تم تجهيز الاتصال السحابي — اضغط «تسجيل الدخول بحساب Google» مرة أخرى الآن.";
+          authError = "تم تجهيز الاتصال السحابي — اضغط «متابعة بحساب Google» مرة أخرى الآن.";
           pushAuthState();
         })
         .catch((err) => {
@@ -715,9 +745,19 @@
         if (!user) throw new Error("سجّل الدخول بحساب Google أولاً للانضمام للغرفة");
         const code = extractRoomCode(codeOrLink);
         if (!code) throw new Error("أدخل رمز غرفة صحيح مكوّن من 6 أحرف أو أرقام");
+        pendingInvite = "";
+        clearStoredInvite();
         const roomRef = sdk.doc(db, "rooms", code);
-        const snap = await sdk.getDoc(roomRef);
-        if (!snap.exists()) throw new Error("الغرفة غير موجودة، تأكد من الرمز أو الرابط");
+        let snap;
+        try {
+          snap = await sdk.getDoc(roomRef);
+        } catch (getErr) {
+          if (getErr && getErr.code === "permission-denied") {
+            throw new Error("هذه الغرفة لم تعد متاحة");
+          }
+          throw getErr;
+        }
+        if (!snap.exists()) throw new Error("هذه الغرفة لم تعد متاحة");
         const existing = snap.data();
         if (Array.isArray(existing.memberUids) && existing.memberUids.includes(user.uid)) {
           activeRoomCode = code;
@@ -725,7 +765,7 @@
           return;
         }
         if (existing.status !== "waiting" || existing.guestUid != null) {
-          throw new Error("هذه الغرفة مكتملة أو لم تعد متاحة");
+          throw new Error("هذه الغرفة لم تعد متاحة");
         }
         const cleanGuestName = String(playerName || "").trim().slice(0, 24);
         const guestName = cleanGuestName || displayNameFor(user);
@@ -740,7 +780,10 @@
         activeRoomCode = code;
         subscribeRoom(code);
       } catch (err) {
-        roomError = (err && err.message) || "تعذّر الانضمام للغرفة";
+        roomError =
+          err && err.code === "permission-denied"
+            ? "هذه الغرفة لم تعد متاحة"
+            : ((err && err.message) || "تعذّر الانضمام للغرفة");
       } finally {
         isRoomLoading = false;
         pushRoomState();
@@ -895,7 +938,7 @@
     },
 
     consumePendingRoomInvite() {
-      const inv = pendingInvite;
+      const inv = pendingInvite || readStoredInvite();
       pendingInvite = "";
       return inv;
     },

@@ -473,13 +473,17 @@ fun LetterHiveScreen(
   }
 
   LaunchedEffect(Unit) {
-    GoogleAuthHelper.attemptAutoSignIn(
-      context = context,
-      credentialManager = credentialManager,
-      onAuthSuccess = { authError = null },
-      onUnauthenticated = {},
-      scope = coroutineScope,
-    )
+    val prefs =
+      context.applicationContext.getSharedPreferences("letterhive_prefs", Context.MODE_PRIVATE)
+    if (prefs.getBoolean("seen_how_to_play", false)) {
+      GoogleAuthHelper.attemptAutoSignIn(
+        context = context,
+        credentialManager = credentialManager,
+        onAuthSuccess = { authError = null },
+        onUnauthenticated = {},
+        scope = coroutineScope,
+      )
+    }
   }
 
   LaunchedEffect(currentUser?.uid) {

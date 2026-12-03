@@ -1,4 +1,4 @@
-const CACHE_VERSION = "horoof-v5";
+const CACHE_VERSION = "horoof-v7";
 const OFFLINE_ASSETS = [
   "./",
   "./index.html",
