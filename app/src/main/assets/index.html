@@ -8289,7 +8289,13 @@
         note
       };
       if (window.AndroidBridge && typeof window.AndroidBridge.submitQuestionReport === "function") {
-        window.AndroidBridge.submitQuestionReport(JSON.stringify(payload));
+        window.AndroidBridge.submitQuestionReport(
+          payload.questionId,
+          payload.questionLetter,
+          payload.questionText,
+          payload.reason,
+          payload.note
+        );
       } else {
         if (submitBtn) submitBtn.disabled = false;
         closeReportQuestionModal();
@@ -8304,7 +8310,7 @@
         closeReportQuestionModal();
         showToast(res.message || "شكراً، سنراجع السؤال");
       } else {
-        showToast((res && res.message) || "تعذر إرسال البلاغ");
+        showToast((res && (res.message || res.error)) || "تعذر إرسال البلاغ");
       }
     };
 
@@ -8317,6 +8323,49 @@
       }
     }
 
+    function normalizeAdminReportItem(r) {
+      let qId = String((r && r.questionId) || "").trim();
+      let qLetter = String((r && r.questionLetter) || "").trim();
+      let qText = String((r && r.questionText) || "").trim();
+      let reasonLabel = String((r && r.reasonLabel) || "").trim();
+
+      if (qId.startsWith("{")) {
+        let parsed = null;
+        try { parsed = JSON.parse(qId); } catch (_) { parsed = null; }
+        if (parsed && typeof parsed === "object") {
+          qId = String(parsed.questionId || qId).trim();
+          if (parsed.questionLetter && (!qLetter || qLetter === "؟")) qLetter = String(parsed.questionLetter).trim();
+          if (parsed.questionText && (!qText || qText === "سؤال غير محدد")) qText = String(parsed.questionText).trim();
+          if (parsed.reasonLabel && (!reasonLabel || reasonLabel === "سبب آخر")) reasonLabel = String(parsed.reasonLabel).trim();
+        } else {
+          const idMatch = qId.match(/"questionId"\s*:\s*"([^"]+)"/);
+          const letterMatch = qId.match(/"questionLetter"\s*:\s*"([^"]+)"/);
+          const textMatch = qId.match(/"questionText"\s*:\s*"([^"]*)/);
+          if (idMatch) qId = idMatch[1].trim();
+          if (letterMatch && (!qLetter || qLetter === "؟")) qLetter = letterMatch[1].trim();
+          if (textMatch && textMatch[1] && (!qText || qText === "سؤال غير محدد")) qText = textMatch[1].trim();
+        }
+      }
+
+      if (qId) {
+        const found =
+          (state.allQuestions || []).find((q) => String(q.id) === qId) ||
+          (state.customQuestions || []).find((q) => String(q.id) === qId);
+        if (found) {
+          if (!qLetter || qLetter === "؟" || qLetter === "-") qLetter = found.letter || qLetter;
+          if (!qText || qText === "سؤال غير محدد" || found.question.startsWith(qText)) qText = found.question;
+        }
+      }
+
+      return {
+        ...r,
+        questionId: qId,
+        questionLetter: qLetter || "-",
+        questionText: qText || "سؤال غير محدد",
+        reasonLabel: reasonLabel || (r && r.reason) || "سبب آخر"
+      };
+    }
+
     window.onAndroidAdminReportsLoaded = (payload) => {
       const summaryEl = document.getElementById("adminReportsSummary");
       const listEl = document.getElementById("adminReportsList");
@@ -8325,7 +8374,8 @@
         if (summaryEl) summaryEl.textContent = (payload && payload.error) || "تعذر تحميل البلاغات";
         return;
       }
-      const reports = Array.isArray(payload.reports) ? payload.reports : [];
+      const rawReports = Array.isArray(payload.reports) ? payload.reports : [];
+      const reports = rawReports.map(normalizeAdminReportItem);
       state.adminReports = reports;
       listEl.innerHTML = "";
       if (reports.length === 0) {
@@ -8366,7 +8416,7 @@
         const head = document.createElement("div");
         head.className = "admin-report-head";
         const titleSpan = document.createElement("strong");
-        titleSpan.textContent = `[${group.questionLetter}] (${group.questionId || "-"}) • ${group.total} بلاغ (${group.unreviewed} جديد)`;
+        titleSpan.textContent = `حرف ${group.questionLetter} • رقم ${group.questionId || "-"} • ${group.total} بلاغ (${group.unreviewed} جديد)`;
         const reasonsBadge = document.createElement("span");
         reasonsBadge.className = "badge";
         reasonsBadge.textContent = Array.from(group.reasons).join("، ");
@@ -8374,7 +8424,8 @@
         head.appendChild(reasonsBadge);
 
         const qDiv = document.createElement("div");
-        qDiv.style.fontSize = "13px";
+        qDiv.style.fontSize = "14px";
+        qDiv.style.fontWeight = "700";
         qDiv.textContent = group.questionText;
 
         const latest = group.items[0];

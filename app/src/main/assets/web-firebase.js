@@ -981,6 +981,28 @@
         }
       };
       try {
+        let qIdArg = questionId;
+        let qLetterArg = questionLetter;
+        let qTextArg = questionText;
+        let reasonArg = reason;
+        let noteArg = note;
+        if (typeof qIdArg === "string" && qIdArg.trim().startsWith("{") && qLetterArg === undefined) {
+          try {
+            const parsed = JSON.parse(qIdArg);
+            qIdArg = parsed.questionId;
+            qLetterArg = parsed.questionLetter;
+            qTextArg = parsed.questionText;
+            reasonArg = parsed.reason;
+            noteArg = parsed.note;
+          } catch (_) {}
+        } else if (qIdArg && typeof qIdArg === "object") {
+          qLetterArg = qIdArg.questionLetter;
+          qTextArg = qIdArg.questionText;
+          reasonArg = qIdArg.reason;
+          noteArg = qIdArg.note;
+          qIdArg = qIdArg.questionId;
+        }
+
         const now = Date.now();
         const ONE_HOUR = 3600 * 1000;
         let timestamps = [];
@@ -1002,7 +1024,7 @@
           inappropriate: "غير مناسب",
           other: "سبب آخر",
         };
-        const safeReason = Object.prototype.hasOwnProperty.call(REASON_LABELS, reason) ? reason : "other";
+        const safeReason = Object.prototype.hasOwnProperty.call(REASON_LABELS, reasonArg) ? reasonArg : "other";
         let deviceId = "";
         try {
           deviceId = localStorage.getItem("lh_report_device_id") || "";
@@ -1015,12 +1037,12 @@
         }
         const reportId = `rep_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
         const payload = {
-          questionId: String(questionId || "q_unknown").trim().slice(0, 80) || "q_unknown",
-          questionLetter: String(questionLetter || "؟").trim().slice(0, 8) || "؟",
-          questionText: String(questionText || "سؤال غير محدد").trim().slice(0, 500) || "سؤال غير محدد",
+          questionId: String(qIdArg || "q_unknown").trim().slice(0, 80) || "q_unknown",
+          questionLetter: String(qLetterArg || "؟").trim().slice(0, 8) || "؟",
+          questionText: String(qTextArg || "سؤال غير محدد").trim().slice(0, 500) || "سؤال غير محدد",
           reason: safeReason,
           reasonLabel: REASON_LABELS[safeReason],
-          note: String(note || "").trim().slice(0, 300),
+          note: String(noteArg || "").trim().slice(0, 300),
           deviceId: deviceId.slice(0, 80),
           reporterUid: currentUser ? currentUser.uid : "",
           reviewed: false,
