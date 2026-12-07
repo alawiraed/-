@@ -612,6 +612,14 @@
       border-radius: 14px;
     }
 
+    #btnStartGame,
+    #btnHowToPlayDone {
+      background: var(--team1);
+      color: #1B2A41;
+      border: 2px solid var(--ink);
+      font-weight: 900;
+    }
+
     .how-to-online-note {
       font-size: 12px;
       font-weight: 700;
@@ -6391,6 +6399,21 @@
       const approvalBox = document.getElementById("onlineRevengeApprovalBox");
       const promptEl = document.getElementById("onlineRevengePromptText");
       const waitEl = document.getElementById("onlineRevengeWaitHint");
+      const totalRounds = Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1));
+      const curRound = Math.min(totalRounds, Math.max(1, Number(state.round.current) || 1));
+      const hasMoreRoundsInSeries = Boolean(totalRounds > 1 && !state.round.seriesFinished && curRound < totalRounds);
+      const isMultiRoundFinished = Boolean(totalRounds > 1 && !hasMoreRoundsInSeries);
+
+      if (isMultiRoundFinished) {
+        if (btn) btn.classList.add("hidden");
+        if (approvalBox) approvalBox.classList.add("hidden");
+        if (waitEl) waitEl.classList.add("hidden");
+        return;
+      }
+
+      const actionLabel = hasMoreRoundsInSeries ? "الجولة التالية" : "جولة ثأر";
+      if (btn) btn.classList.remove("hidden");
+
       const isOnline = Boolean(state.online.active);
       const reqStatus = state.online.revengeRequestStatus || "";
       const reqBy = state.online.revengeRequestBy || "";
@@ -6401,7 +6424,7 @@
         if (waitEl) waitEl.classList.add("hidden");
         if (btn) {
           btn.disabled = false;
-          btn.textContent = "جولة ثأر";
+          btn.textContent = actionLabel;
         }
         return;
       }
@@ -6416,27 +6439,34 @@
           const fromName = state.online.revengeRequestFromName ||
             (reqBy === "blue" ? state.config.blueName : state.config.redName) ||
             "اللاعب الآخر";
-          promptEl.textContent = `يطلب ${fromName} جولة ثأر، هل توافق؟`;
+          promptEl.textContent = hasMoreRoundsInSeries
+            ? `يطلب ${fromName} بدء الجولة التالية، هل توافق؟`
+            : `يطلب ${fromName} جولة ثأر، هل توافق؟`;
         }
       }
       if (waitEl) {
         waitEl.classList.toggle("hidden", !(outgoingPending || outgoingRejected));
         if (outgoingPending) {
-          waitEl.textContent = "تم إرسال طلب جولة الثأر — بانتظار موافقة اللاعب الآخر...";
+          waitEl.textContent = hasMoreRoundsInSeries
+            ? "تم إرسال طلب الجولة التالية — بانتظار موافقة اللاعب الآخر..."
+            : "تم إرسال طلب جولة الثأر — بانتظار موافقة اللاعب الآخر...";
         } else if (outgoingRejected) {
           waitEl.textContent = "فضّل اللاعب الآخر التأجيل لاحقاً";
         }
       }
       if (btn) {
         btn.disabled = outgoingPending;
-        btn.textContent = outgoingPending ? "بانتظار الموافقة..." : "جولة ثأر";
+        btn.textContent = outgoingPending ? "بانتظار الموافقة..." : actionLabel;
       }
     }
 
     function requestOrStartRevengeRound() {
       const totalRounds = Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1));
+      const curRound = Math.min(totalRounds, Math.max(1, Number(state.round.current) || 1));
+      const continueCurrentSeries = Boolean(totalRounds > 1 && !state.round.seriesFinished && curRound < totalRounds);
+      if (totalRounds > 1 && !continueCurrentSeries) return;
+
       const loserTurn = state.lastWinnerTeam === "red" ? "blue" : "red";
-      const continueCurrentSeries = Boolean(!state.round.seriesFinished && state.round.current < totalRounds);
 
       if (!state.online.active) {
         startNewMatch({ continueSeries: continueCurrentSeries, starterTurn: loserTurn });
@@ -6464,15 +6494,17 @@
         revengeStarterTurn: loserTurn
       });
       updateRevengeUI();
-      showToast("تم إرسال طلب جولة الثأر إلى اللاعب الآخر");
+      showToast(continueCurrentSeries ? "تم إرسال طلب الجولة التالية إلى اللاعب الآخر" : "تم إرسال طلب جولة الثأر إلى اللاعب الآخر");
     }
 
     function respondOnlineRevengeRequest(approved) {
       if (!state.online.active) return;
+      const totalRounds = Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1));
+      const curRound = Math.min(totalRounds, Math.max(1, Number(state.round.current) || 1));
+      const continueCurrentSeries = Boolean(totalRounds > 1 && !state.round.seriesFinished && curRound < totalRounds);
       if (approved) {
-        const totalRounds = Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1));
+        if (totalRounds > 1 && !continueCurrentSeries) return;
         const loserTurn = state.online.revengeStarterTurn || (state.lastWinnerTeam === "red" ? "blue" : "red");
-        const continueCurrentSeries = Boolean(!state.round.seriesFinished && state.round.current < totalRounds);
         startNewMatch({ continueSeries: continueCurrentSeries, starterTurn: loserTurn });
       } else {
         state.online.revengeRequestStatus = "rejected";
@@ -6483,7 +6515,7 @@
           revengeStarterTurn: ""
         });
         updateRevengeUI();
-        showToast("تم تأجيل جولة الثأر لاحقاً");
+        showToast(continueCurrentSeries ? "تم تأجيل الجولة التالية لاحقاً" : "تم تأجيل جولة الثأر لاحقاً");
       }
     }
 
@@ -7922,13 +7954,17 @@
             showWinCelebration(winTeam);
           } else if (nextPhase === "win") {
             const mySlot = state.online.mySlot || (state.online.isHost ? "red" : "blue");
-            if (state.online.revengeRequestStatus === "pending" && state.online.revengeRequestBy && state.online.revengeRequestBy !== mySlot) {
+            const totalRoundsWin = Math.min(5, Math.max(1, Number(state.config.totalRounds) || 1));
+            const curRoundWin = Math.min(totalRoundsWin, Math.max(1, Number(state.round.current) || 1));
+            const hasMoreRoundsWin = Boolean(totalRoundsWin > 1 && !state.round.seriesFinished && curRoundWin < totalRoundsWin);
+            const isMultiRoundFinishedWin = Boolean(totalRoundsWin > 1 && !hasMoreRoundsWin);
+            if (!isMultiRoundFinishedWin && state.online.revengeRequestStatus === "pending" && state.online.revengeRequestBy && state.online.revengeRequestBy !== mySlot) {
               document.getElementById("winModal").classList.remove("hidden");
               if (prevRevengeStatus !== "pending") {
                 const fromName = state.online.revengeRequestFromName || "اللاعب الآخر";
-                showToast(`يطلب ${fromName} جولة ثأر`);
+                showToast(hasMoreRoundsWin ? `يطلب ${fromName} بدء الجولة التالية` : `يطلب ${fromName} جولة ثأر`);
               }
-            } else if (state.online.revengeRequestStatus === "rejected" && prevRevengeStatus !== "rejected" && state.online.revengeRequestBy === mySlot) {
+            } else if (!isMultiRoundFinishedWin && state.online.revengeRequestStatus === "rejected" && prevRevengeStatus !== "rejected" && state.online.revengeRequestBy === mySlot) {
               showToast("فضّل اللاعب الآخر التأجيل لاحقاً");
             }
             updateRevengeUI();
