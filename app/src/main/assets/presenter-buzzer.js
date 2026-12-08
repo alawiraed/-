@@ -4,6 +4,48 @@
 
   const CODE_REGEX = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
   const PRESENTER_INVITE_KEY = "lh_pending_presenter_invite";
+  const ACTIVE_PRESENTER_ROOM_KEY = "lh_active_presenter_room";
+  const PLAYER_ANSWER_DRAFT_KEY = "lh_pb_absent_answer_draft";
+
+  function notifySessionSave() {
+    try {
+      if (typeof window.saveUiSession === "function") window.saveUiSession();
+    } catch (_) {}
+  }
+
+  function readSavedActivePresenterRoom() {
+    try {
+      return extractPresenterCode(sessionStorage.getItem(ACTIVE_PRESENTER_ROOM_KEY) || "");
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function savePlayerAbsentDraft(token, text) {
+    try {
+      if (!token || !text) {
+        sessionStorage.removeItem(PLAYER_ANSWER_DRAFT_KEY);
+      } else {
+        sessionStorage.setItem(PLAYER_ANSWER_DRAFT_KEY, JSON.stringify({ token, text: String(text).slice(0, 60) }));
+      }
+    } catch (_) {}
+  }
+
+  function loadPlayerAbsentDraft(token) {
+    if (!token) return "";
+    try {
+      const raw = sessionStorage.getItem(PLAYER_ANSWER_DRAFT_KEY);
+      if (!raw) return "";
+      const parsed = JSON.parse(raw);
+      return parsed && parsed.token === token ? String(parsed.text || "").slice(0, 60) : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function clearPlayerAbsentDraft() {
+    try { sessionStorage.removeItem(PLAYER_ANSWER_DRAFT_KEY); } catch (_) {}
+  }
 
   const pb = {
     active: false,
@@ -179,6 +221,7 @@
     };
     if (typeof window.goToSetup === "function") window.goToSetup(false);
     renderSetupDraftUI();
+    notifySessionSave();
   }
 
   function startLegacyNoBuzzerFromChoice() {
@@ -192,6 +235,7 @@
       if (typeof window.leaveOnlineRoomIfActive === "function") window.leaveOnlineRoomIfActive();
       if (typeof window.goToSetup === "function") window.goToSetup(false);
     }
+    notifySessionSave();
   }
 
   function openJoinScreen(prefillCode = "") {
@@ -211,6 +255,7 @@
       errBox.classList.add("hidden");
     }
     window.scrollTo(0, 0);
+    notifySessionSave();
   }
 
   function openLobbyScreen() {
@@ -223,6 +268,7 @@
     }
     window.state.phase = "presenter_lobby";
     renderLobbyUI();
+    notifySessionSave();
   }
 
   function openPlayerScreen() {
@@ -238,11 +284,13 @@
     window.state.phase = "presenter_player";
     startPlayerHeartbeatAndTicker();
     renderPlayerScreenUI();
+    notifySessionSave();
   }
 
   function leavePresenterRoomIfActive(silent = false) {
     clearHostAsyncTimers();
     stopPlayerLoopTimers();
+    clearPlayerAbsentDraft();
     const wasActive = Boolean(pb.active || (pb.room && pb.room.roomCode));
     pb.active = false;
     pb.isHost = false;
@@ -573,6 +621,7 @@
     if (typeof window.updateUI === "function") window.updateUI();
     renderHostBuzzerControls();
     window.scrollTo(0, 0);
+    notifySessionSave();
   }
 
   function onHostCellClicked(r, c, options = {}) {
@@ -1211,7 +1260,7 @@
       const wasHidden = ansWrap.classList.contains("hidden");
       ansWrap.classList.toggle("hidden", !showAnsBox);
       if (showAnsBox && wasHidden && ansInput) {
-        ansInput.value = "";
+        ansInput.value = loadPlayerAbsentDraft(r.buzzToken) || "";
         ansInput.disabled = false;
         if (ansSubmitBtn) ansSubmitBtn.disabled = false;
         setTimeout(() => { try { ansInput.focus(); } catch (_) {} }, 40);
@@ -1394,6 +1443,9 @@
     }
 
     if (!payload.active) {
+      if (payload.isLoading) {
+        return;
+      }
       const hadRoom = Boolean(pb.wasActiveHostOrPlayer);
       const amHost = Boolean(prevRoom && prevRoom.isHost);
       leavePresenterRoomIfActive(true);
@@ -1411,6 +1463,13 @@
     pb.wasActiveHostOrPlayer = true;
     pb.inBuzzerSetup = false;
     clearPendingPresenterInvite();
+    try {
+      if (window.location && /^https?:$/i.test(window.location.protocol) && window.location.search.includes("p_room=")) {
+        const cleaned = new URL(window.location.href);
+        cleaned.searchParams.delete("p_room");
+        window.history.replaceState({}, "", cleaned.pathname + cleaned.search + cleaned.hash);
+      }
+    } catch (_) {}
 
     const st = window.state;
     st.presenterMode = true;
@@ -1508,6 +1567,7 @@
       st.round.blueWins = Number(payload.blueRoundWins) || 0;
       st.round.seriesFinished = Boolean(payload.questionState === "win" && st.round.current >= st.config.totalRounds);
       st.winningPath = new Set(Array.isArray(payload.winningPath) ? payload.winningPath : []);
+      if (payload.matchStartedAtMs) st.matchStartedAt = Number(payload.matchStartedAtMs);
       st.paused = payload.status === "paused";
       st.phase =
         payload.questionState === "reading" ? "question" :
@@ -1526,6 +1586,18 @@
         } catch (_) {}
       }
 
+      if (payload.questionState === "reading" && payload.status === "playing" && payload.autoOpenBuzzer && !pb.autoOpenTimeoutId) {
+        const delayMs = payload.presenceMode === "absent" ? 1500 : 1000;
+        pb.autoOpenTimeoutId = setTimeout(() => {
+          if (pb.active && pb.isHost && pb.room && pb.room.status === "playing" && pb.room.questionState === "reading") {
+            hostOpenBuzzerNow();
+          }
+        }, delayMs);
+      } else if (payload.questionState !== "reading" && pb.autoOpenTimeoutId) {
+        clearTimeout(pb.autoOpenTimeoutId);
+        pb.autoOpenTimeoutId = null;
+      }
+
       if (payload.questionState === "answering" && payload.presenceMode === "absent" && payload.firstBuzzUid) {
         const ansKey = `${payload.buzzToken || ""}_${payload.firstBuzzUid || ""}`;
         if (pb.absentAnswerStartedKey !== ansKey) {
@@ -1540,12 +1612,16 @@
         pb.absentTimeoutCheckId = null;
       }
 
-      if (document.getElementById("gameScreen").classList.contains("hidden")) {
+      const wasGameHidden = document.getElementById("gameScreen").classList.contains("hidden");
+      if (wasGameHidden) {
         showHostGameScreen();
       } else {
         if (typeof window.renderBoard === "function") window.renderBoard();
         if (typeof window.updateUI === "function") window.updateUI();
         renderHostBuzzerControls();
+      }
+      if (payload.questionState === "win" && (!prevRoom || prevRoom.questionState !== "win") && typeof window.showWinCelebration === "function") {
+        window.showWinCelebration(payload.winnerTeam === "blue" ? "blue" : "red", { fromRestore: true });
       }
     } else {
       // Player client
@@ -1580,6 +1656,7 @@
           if (gId === "presenterPresenceGroup") pb.setupDraft.presenceMode = v === "absent" ? "absent" : "present";
           else if (gId === "presenterFoulGroup") pb.setupDraft.foulPenaltyEnabled = v === "on";
           else if (gId === "presenterAutoOpenGroup") pb.setupDraft.autoOpenBuzzer = v === "auto";
+          notifySessionSave();
         });
       });
     });
@@ -1625,10 +1702,13 @@
       clearPendingPresenterInvite();
       if (typeof window.goToHome === "function") window.goToHome();
     });
+    byId("presenterJoinCodeInput")?.addEventListener("input", notifySessionSave);
+    byId("presenterJoinNameInput")?.addEventListener("input", notifySessionSave);
     byId("presenterJoinTeamGroup")?.querySelectorAll(".seg-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         byId("presenterJoinTeamGroup").querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
+        notifySessionSave();
       });
     });
     byId("btnPresenterJoinNow")?.addEventListener("click", () => {
@@ -1649,6 +1729,7 @@
       const activeTeamBtn = byId("presenterJoinTeamGroup")?.querySelector(".seg-btn.active");
       const prefTeam = activeTeamBtn ? (activeTeamBtn.dataset.val || "auto") : "auto";
       savePendingPresenterInvite(code);
+      notifySessionSave();
       const b = bridge();
       if (b && typeof b.joinPresenterRoom === "function") {
         b.joinPresenterRoom(code, rawName, prefTeam);
@@ -1672,6 +1753,11 @@
     // Player buzzer (pointerdown zero-latency touch) & answer submission
     byId("playerBigBuzzerBtn")?.addEventListener("pointerdown", onPlayerBuzzerPointerDown, { passive: false });
     byId("btnPlayerSubmitAnswer")?.addEventListener("click", onPlayerSubmitAbsentAnswer);
+    byId("playerAbsentAnswerInput")?.addEventListener("input", (e) => {
+      if (pb.room && pb.room.buzzToken) {
+        savePlayerAbsentDraft(pb.room.buzzToken, e.target.value);
+      }
+    });
     byId("playerAbsentAnswerInput")?.addEventListener("keydown", (e) => {
       if (e.key === "Enter") { e.preventDefault(); onPlayerSubmitAbsentAnswer(); }
     });
@@ -1711,6 +1797,7 @@
     pb.submittingAnswer = false;
     if (res && res.ok) {
       pb.submittedForToken = (pb.room && pb.room.buzzToken) || "submitted";
+      clearPlayerAbsentDraft();
       if (typeof window.showToast === "function") window.showToast("تم إرسال إجابتك إلى المقدّم");
     } else if (res && res.error) {
       if (typeof window.showToast === "function") window.showToast(res.error);
@@ -1723,6 +1810,46 @@
     isHost: () => Boolean(pb.active && pb.isHost),
     isBuzzerSetup: () => Boolean(pb.inBuzzerSetup),
     clearBuzzerSetup: () => { pb.inBuzzerSetup = false; },
+    getSetupDraft: () => ({ ...pb.setupDraft }),
+    restoreSetupDraft: (draft, inSetup) => {
+      pb.inBuzzerSetup = Boolean(inSetup);
+      if (draft && typeof draft === "object") {
+        pb.setupDraft = {
+          presenceMode: draft.presenceMode === "absent" ? "absent" : "present",
+          foulPenaltyEnabled: draft.foulPenaltyEnabled !== false,
+          autoOpenBuzzer: draft.autoOpenBuzzer !== false,
+        };
+      }
+      renderSetupDraftUI();
+    },
+    markReconnecting: (asHost, targetScreen) => {
+      pb.wasActiveHostOrPlayer = true;
+      pb.isHost = Boolean(asHost);
+      if (typeof window.hideAllScreens === "function") window.hideAllScreens();
+      if (targetScreen === "presenter_player") {
+        const scr = document.getElementById("presenterPlayerScreen");
+        if (scr) scr.classList.remove("hidden");
+        document.body.classList.add("in-game-screen");
+        const buzzLabel = document.getElementById("playerBigBuzzerLabel");
+        const buzzSub = document.getElementById("playerBigBuzzerSub");
+        if (buzzLabel) buzzLabel.textContent = "جاري استعادة الاتصال...";
+        if (buzzSub) buzzSub.textContent = "يرجى الانتظار لحظات";
+        window.state.phase = "presenter_player";
+      } else {
+        const scr = document.getElementById("presenterBuzzerLobbyScreen");
+        if (scr) scr.classList.remove("hidden");
+        const shareWrap = document.getElementById("presenterLobbyShareCard");
+        const playerWaitHint = document.getElementById("presenterLobbyPlayerWaitHint");
+        const startBtn = document.getElementById("btnPresenterLobbyStart");
+        if (shareWrap) shareWrap.classList.add("hidden");
+        if (startBtn) startBtn.classList.add("hidden");
+        if (playerWaitHint) {
+          playerWaitHint.classList.remove("hidden");
+          playerWaitHint.textContent = "جاري استعادة الاتصال بغرفة المقدّم...";
+        }
+        window.state.phase = "presenter_lobby";
+      }
+    },
     openChoiceModal,
     openJoinScreen,
     leaveIfActive: leavePresenterRoomIfActive,
@@ -1800,15 +1927,16 @@
       if (b && typeof b.getPresenterStateJson === "function") {
         try {
           const initial = JSON.parse(b.getPresenterStateJson());
-          if (initial && (initial.active || initial.roomCode)) applyRemotePresenterState(initial);
+          if (initial && initial.active) applyRemotePresenterState(initial);
         } catch (_) {}
       }
+      const savedActiveP = readSavedActivePresenterRoom();
       const pInv =
         extractPresenterCode(window.location.search || "") ||
         extractPresenterCode(window.location.hash || "") ||
         loadPendingPresenterInvite() ||
         (b && typeof b.consumePendingPresenterInvite === "function" ? extractPresenterCode(b.consumePendingPresenterInvite()) : "");
-      if (pInv && !pb.active) {
+      if (pInv && !pb.active && (!savedActiveP || pInv !== savedActiveP)) {
         window.onAndroidPresenterInvite(pInv);
         return true;
       }

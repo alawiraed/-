@@ -44,6 +44,8 @@
   let unsubRoom = null;
   const INVITE_SESSION_KEY = "lh_pending_room_invite";
   const PRESENTER_INVITE_SESSION_KEY = "lh_pending_presenter_invite";
+  const ACTIVE_ONLINE_ROOM_KEY = "lh_active_online_room";
+  const ACTIVE_PRESENTER_ROOM_KEY = "lh_active_presenter_room";
   const MAX_OPEN_PRESENTER_ROOMS = 3;
   const STALE_PRESENTER_AGE_MS = 4 * 60 * 60 * 1000;
   const PRESENTER_TTL_MS = 24 * 60 * 60 * 1000;
@@ -56,6 +58,7 @@
   let presenterSubmissions = [];
   let isPresenterLoading = false;
   let presenterError = "";
+  let needsPresenterPresenceRestore = false;
   let unsubPresenterRoom = null;
   let unsubPresenterPlayers = null;
   let unsubPresenterHostState = null;
@@ -133,13 +136,72 @@
     } catch (_) {}
   }
 
-  let pendingInvite = extractRoomCode(window.location.search || "") || extractRoomCode(window.location.hash || "") || readStoredInvite();
+  function readActiveOnlineRoomCode() {
+    try {
+      return extractRoomCode(sessionStorage.getItem(ACTIVE_ONLINE_ROOM_KEY) || "");
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function saveActiveOnlineRoomCode(rawCode) {
+    const clean = extractRoomCode(rawCode || "");
+    try {
+      if (clean) sessionStorage.setItem(ACTIVE_ONLINE_ROOM_KEY, clean);
+    } catch (_) {}
+    return clean;
+  }
+
+  function clearActiveOnlineRoomCode() {
+    try {
+      sessionStorage.removeItem(ACTIVE_ONLINE_ROOM_KEY);
+    } catch (_) {}
+  }
+
+  function readActivePresenterRoomCode() {
+    try {
+      return extractPresenterCode(sessionStorage.getItem(ACTIVE_PRESENTER_ROOM_KEY) || "");
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function saveActivePresenterRoomCode(rawCode) {
+    const clean = extractPresenterCode(rawCode || "");
+    try {
+      if (clean) sessionStorage.setItem(ACTIVE_PRESENTER_ROOM_KEY, clean);
+    } catch (_) {}
+    return clean;
+  }
+
+  function clearActivePresenterRoomCode() {
+    try {
+      sessionStorage.removeItem(ACTIVE_PRESENTER_ROOM_KEY);
+    } catch (_) {}
+  }
+
+  const urlOnlineInv = extractRoomCode(window.location.search || "") || extractRoomCode(window.location.hash || "");
+  const initialSavedOnline = readActiveOnlineRoomCode();
+  let pendingInvite = urlOnlineInv || readStoredInvite();
+  if (urlOnlineInv && initialSavedOnline && urlOnlineInv !== initialSavedOnline) {
+    clearActiveOnlineRoomCode();
+  } else if (initialSavedOnline && (!pendingInvite || pendingInvite === initialSavedOnline)) {
+    pendingInvite = "";
+    clearStoredInvite();
+    isRoomLoading = true;
+  }
   if (pendingInvite) saveStoredInvite(pendingInvite);
 
-  let pendingPresenterInvite =
-    extractPresenterCode(window.location.search || "") ||
-    extractPresenterCode(window.location.hash || "") ||
-    readStoredPresenterInvite();
+  const urlPresenterInv = extractPresenterCode(window.location.search || "") || extractPresenterCode(window.location.hash || "");
+  const initialSavedPresenter = readActivePresenterRoomCode();
+  let pendingPresenterInvite = urlPresenterInv || readStoredPresenterInvite();
+  if (urlPresenterInv && initialSavedPresenter && urlPresenterInv !== initialSavedPresenter) {
+    clearActivePresenterRoomCode();
+  } else if (initialSavedPresenter && (!pendingPresenterInvite || pendingPresenterInvite === initialSavedPresenter)) {
+    pendingPresenterInvite = "";
+    clearStoredPresenterInvite();
+    isPresenterLoading = true;
+  }
   if (pendingPresenterInvite) saveStoredPresenterInvite(pendingPresenterInvite);
 
   /**
@@ -543,7 +605,9 @@
             matchHistory = [];
             activeRoomCode = "";
             onlineRoom = null;
+            isRoomLoading = false;
             roomError = "";
+            clearActiveOnlineRoomCode();
             if (unsubRoom) { unsubRoom(); unsubRoom = null; }
             clearPresenterSubscriptions();
             activePresenterCode = "";
@@ -551,7 +615,10 @@
             presenterPlayers = [];
             presenterHostState = null;
             presenterSubmissions = [];
+            isPresenterLoading = false;
+            needsPresenterPresenceRestore = false;
             presenterError = "";
+            clearActivePresenterRoomCode();
             pushAuthState();
             pushRoomState();
             pushPresenterState();
@@ -595,24 +662,56 @@
             }
           );
 
-          const activeInvite = !activeRoomCode && !isRoomLoading ? readStoredInvite() : "";
+          const savedOnline = !activeRoomCode ? readActiveOnlineRoomCode() : "";
+          const activeInvite = !activeRoomCode ? readStoredInvite() : "";
           pendingInvite = "";
-          if (activeInvite && typeof window.onAndroidRoomInvite === "function") {
-            window.onAndroidRoomInvite(activeInvite);
+          if (activeInvite && (!savedOnline || activeInvite !== savedOnline)) {
+            clearActiveOnlineRoomCode();
+            isRoomLoading = false;
+            if (typeof window.onAndroidRoomInvite === "function") {
+              window.onAndroidRoomInvite(activeInvite);
+            }
+          } else if (savedOnline && !activeRoomCode) {
+            clearStoredInvite();
+            activeRoomCode = savedOnline;
+            isRoomLoading = true;
+            pushRoomState();
+            subscribeRoom(savedOnline);
+          } else if (!activeRoomCode && isRoomLoading) {
+            isRoomLoading = false;
+            pushRoomState();
           }
-          const activePInvite = !activePresenterCode && !isPresenterLoading ? readStoredPresenterInvite() : "";
+
+          const savedPresenter = !activePresenterCode ? readActivePresenterRoomCode() : "";
+          const activePInvite = !activePresenterCode ? readStoredPresenterInvite() : "";
           pendingPresenterInvite = "";
-          if (activePInvite && typeof window.onAndroidPresenterInvite === "function") {
-            window.onAndroidPresenterInvite(activePInvite);
+          if (activePInvite && (!savedPresenter || activePInvite !== savedPresenter)) {
+            clearActivePresenterRoomCode();
+            isPresenterLoading = false;
+            if (typeof window.onAndroidPresenterInvite === "function") {
+              window.onAndroidPresenterInvite(activePInvite);
+            }
+          } else if (savedPresenter && !activePresenterCode) {
+            clearStoredPresenterInvite();
+            activePresenterCode = savedPresenter;
+            isPresenterLoading = true;
+            needsPresenterPresenceRestore = true;
+            pushPresenterState();
+            subscribePresenterRoom(savedPresenter);
+          } else if (!activePresenterCode && isPresenterLoading) {
+            isPresenterLoading = false;
+            pushPresenterState();
           }
         });
 
         const initialInv = pendingInvite || readStoredInvite();
-        if (initialInv && typeof window.onAndroidRoomInvite === "function") {
+        const savedOnlineInit = readActiveOnlineRoomCode();
+        if (initialInv && (!savedOnlineInit || initialInv !== savedOnlineInit) && typeof window.onAndroidRoomInvite === "function") {
           window.onAndroidRoomInvite(initialInv);
         }
         const initialPInv = pendingPresenterInvite || readStoredPresenterInvite();
-        if (initialPInv && typeof window.onAndroidPresenterInvite === "function") {
+        const savedPresenterInit = readActivePresenterRoomCode();
+        if (initialPInv && (!savedPresenterInit || initialPInv !== savedPresenterInit) && typeof window.onAndroidPresenterInvite === "function") {
           window.onAndroidPresenterInvite(initialPInv);
         }
         return true;
@@ -654,6 +753,8 @@
     if (unsubRoom) { unsubRoom(); unsubRoom = null; }
     if (!code) {
       onlineRoom = null;
+      isRoomLoading = false;
+      clearActiveOnlineRoomCode();
       pushRoomState();
       return;
     }
@@ -661,21 +762,39 @@
     unsubRoom = sdk.onSnapshot(
       roomRef,
       (snap) => {
+        isRoomLoading = false;
         if (!snap.exists()) {
           onlineRoom = null;
           activeRoomCode = "";
+          clearActiveOnlineRoomCode();
           if (unsubRoom) { unsubRoom(); unsubRoom = null; }
         } else {
           const data = snap.data();
-          onlineRoom = data;
-          if (data.status === "finished") {
+          const uid = currentUser ? currentUser.uid : "";
+          const isMember = !uid || !Array.isArray(data.memberUids) || data.memberUids.includes(uid);
+          if (data.status === "finished" || !isMember) {
+            onlineRoom = null;
             activeRoomCode = "";
+            clearActiveOnlineRoomCode();
+            if (unsubRoom) { unsubRoom(); unsubRoom = null; }
+          } else {
+            onlineRoom = data;
+            saveActiveOnlineRoomCode(code);
           }
         }
         pushRoomState();
       },
       (err) => {
-        roomError = (err && err.message) || "تعذّر الاتصال بالغرفة";
+        isRoomLoading = false;
+        if (err && err.code === "permission-denied") {
+          onlineRoom = null;
+          activeRoomCode = "";
+          clearActiveOnlineRoomCode();
+          if (unsubRoom) { unsubRoom(); unsubRoom = null; }
+          roomError = "هذه الغرفة لم تعد متاحة";
+        } else {
+          roomError = (err && err.message) || "تعذّر الاتصال بالغرفة";
+        }
         pushRoomState();
       }
     );
@@ -695,6 +814,9 @@
       presenterPlayers = [];
       presenterHostState = null;
       presenterSubmissions = [];
+      isPresenterLoading = false;
+      needsPresenterPresenceRestore = false;
+      clearActivePresenterRoomCode();
       pushPresenterState();
       return;
     }
@@ -702,17 +824,40 @@
     unsubPresenterRoom = sdk.onSnapshot(
       roomRef,
       (snap) => {
+        isPresenterLoading = false;
         if (!snap.exists()) {
           presenterRoom = null;
           activePresenterCode = "";
+          needsPresenterPresenceRestore = false;
+          clearActivePresenterRoomCode();
           clearPresenterSubscriptions();
           pushPresenterState();
           return;
         }
         const data = snap.data();
-        presenterRoom = data;
         const uid = currentUser ? currentUser.uid : "";
         const amHost = Boolean(uid && data && data.hostUid === uid);
+        const amKicked = Boolean(uid && Array.isArray(data.kickedUids) && data.kickedUids.includes(uid));
+        const amMember = Boolean(uid && Array.isArray(data.memberUids) && data.memberUids.includes(uid));
+        presenterRoom = data;
+
+        if (data.status === "closed" || amKicked || (uid && !amHost && !amMember)) {
+          activePresenterCode = "";
+          needsPresenterPresenceRestore = false;
+          clearActivePresenterRoomCode();
+          clearPresenterSubscriptions();
+          pushPresenterState();
+          return;
+        }
+
+        saveActivePresenterRoomCode(code);
+        if (!amHost && needsPresenterPresenceRestore && uid) {
+          needsPresenterPresenceRestore = false;
+          sdk.updateDoc(sdk.doc(db, "presenter_rooms", code, "players", uid), {
+            connected: true,
+            lastSeenAt: sdk.serverTimestamp(),
+          }).catch(() => {});
+        }
         if (amHost && !unsubPresenterHostState) {
           unsubPresenterHostState = sdk.onSnapshot(
             sdk.doc(db, "presenter_rooms", code, "private", "host_state"),
@@ -734,8 +879,14 @@
         pushPresenterState();
       },
       (err) => {
+        isPresenterLoading = false;
+        needsPresenterPresenceRestore = false;
         if (err && err.code === "permission-denied") {
           presenterError = "هذه الغرفة لم تعد متاحة";
+          activePresenterCode = "";
+          presenterRoom = null;
+          clearActivePresenterRoomCode();
+          clearPresenterSubscriptions();
         } else {
           presenterError = (err && err.message) || "تعذّر الاتصال بغرفة المقدّم";
         }
@@ -915,6 +1066,7 @@
         activeRoomCode = "";
         onlineRoom = null;
         roomError = "";
+        clearActiveOnlineRoomCode();
         userProfile = null;
         matchHistory = [];
         if (typeof window.onAndroidAccountDeleted === "function") {
@@ -1064,6 +1216,7 @@
         };
         await sdk.setDoc(sdk.doc(db, "rooms", chosenCode), payload);
         activeRoomCode = chosenCode;
+        saveActiveOnlineRoomCode(chosenCode);
         subscribeRoom(chosenCode);
       } catch (err) {
         roomError = (err && err.message) || "تعذّر إنشاء الغرفة";
@@ -1103,6 +1256,7 @@
         const existing = snap.data();
         if (Array.isArray(existing.memberUids) && existing.memberUids.includes(user.uid)) {
           activeRoomCode = code;
+          saveActiveOnlineRoomCode(code);
           subscribeRoom(code);
           return;
         }
@@ -1120,6 +1274,7 @@
           updatedAt: sdk.serverTimestamp(),
         });
         activeRoomCode = code;
+        saveActiveOnlineRoomCode(code);
         subscribeRoom(code);
       } catch (err) {
         roomError =
@@ -1137,10 +1292,12 @@
     },
 
     async leaveOnlineRoom() {
-      const code = activeRoomCode;
+      const code = activeRoomCode || readActiveOnlineRoomCode();
       activeRoomCode = "";
       onlineRoom = null;
+      isRoomLoading = false;
       roomError = "";
+      clearActiveOnlineRoomCode();
       if (unsubRoom) { unsubRoom(); unsubRoom = null; }
       pushRoomState();
       if (!code) return;
@@ -1623,6 +1780,7 @@
         });
         await batch.commit();
         activePresenterCode = chosenCode;
+        saveActivePresenterRoomCode(chosenCode);
         subscribePresenterRoom(chosenCode);
       } catch (err) {
         presenterError = (err && err.message) || "تعذّر إنشاء غرفة المقدّم";
@@ -1692,6 +1850,7 @@
               } catch (_) {}
             }
             activePresenterCode = code;
+            saveActivePresenterRoomCode(code);
             subscribePresenterRoom(code);
             return;
           }
@@ -1738,6 +1897,7 @@
           try {
             await batch.commit();
             activePresenterCode = code;
+            saveActivePresenterRoomCode(code);
             subscribePresenterRoom(code);
             return;
           } catch (commitErr) {
@@ -1762,13 +1922,16 @@
     },
 
     async leavePresenterRoom() {
-      const code = activePresenterCode;
+      const code = activePresenterCode || readActivePresenterRoomCode();
       activePresenterCode = "";
       presenterRoom = null;
       presenterPlayers = [];
       presenterHostState = null;
       presenterSubmissions = [];
+      isPresenterLoading = false;
+      needsPresenterPresenceRestore = false;
       presenterError = "";
+      clearActivePresenterRoomCode();
       clearPresenterSubscriptions();
       pushPresenterState();
       if (!code) return;
@@ -2071,6 +2234,13 @@
   if (window.location.protocol !== "file:") {
     ensureFirebase().catch((err) => {
       console.warn("Web Firebase initialization skipped:", err);
+      isRoomLoading = false;
+      isPresenterLoading = false;
+      pushRoomState();
+      pushPresenterState();
     });
+  } else {
+    isRoomLoading = false;
+    isPresenterLoading = false;
   }
 })();
