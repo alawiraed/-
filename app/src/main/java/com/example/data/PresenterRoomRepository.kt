@@ -375,8 +375,14 @@ class PresenterRoomRepository(
         val candidate = generateRoomCode()
         val ref = db.collection("presenter_rooms").document(candidate)
         lastPath = ref.path
-        val snap = runCatching { ref.get().await() }.getOrNull()
-        if (snap == null || !snap.exists()) {
+        val snap =
+          try {
+            ref.get().await()
+          } catch (fsEx: FirebaseFirestoreException) {
+            if (fsEx.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) continue
+            throw fsEx
+          }
+        if (!snap.exists()) {
           chosenCode = candidate
           break
         }

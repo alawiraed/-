@@ -737,7 +737,11 @@ fun LetterHiveScreen(
             presenterError = "هذه الغرفة لم تعد متاحة"
           }
           .collect { room ->
+            val hadRoom = presenterRoom != null
             presenterRoom = room
+            if (room == null && hadRoom) {
+              activePresenterCode = null
+            }
           }
       }
       LaunchedEffect("p_players_${uid}_$pCode") {

@@ -1544,8 +1544,13 @@
         for (let i = 0; i < 6; i++) {
           const cand = generatePresenterCode();
           let existingSnap = null;
-          try { existingSnap = await sdk.getDoc(sdk.doc(db, "presenter_rooms", cand)); } catch (_) {}
-          if (!existingSnap || !existingSnap.exists()) {
+          try {
+            existingSnap = await sdk.getDoc(sdk.doc(db, "presenter_rooms", cand));
+          } catch (getErr) {
+            if (getErr && getErr.code === "permission-denied") continue;
+            throw getErr;
+          }
+          if (existingSnap && !existingSnap.exists()) {
             chosenCode = cand;
             break;
           }

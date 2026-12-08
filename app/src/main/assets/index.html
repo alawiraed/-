@@ -3595,6 +3595,8 @@
             <span>الفريق الثاني</span>
           </button>
           <button type="button" class="btn btn-sm hidden" id="btnPresenterSwapQ">استبدال السؤال</button>
+          <button type="button" class="btn btn-sm hidden" id="btnPresenterReplaceLetter">استبدال الحرف</button>
+          <button type="button" class="btn btn-sm hidden" id="btnPresenterCancelQ">إلغاء السؤال</button>
           <button type="button" class="btn btn-sm hidden" id="btnPresenterNoWinner">بدون إجابة</button>
           <button type="button" class="btn btn-sm btn-info hidden" id="btnNextTurn">متابعة اللعب</button>
         </div>
@@ -3605,6 +3607,8 @@
           <button type="button" class="btn btn-sm btn-danger hidden" id="btnPBJudgeWrong">خطأ</button>
           <button type="button" class="btn btn-sm hidden" id="btnPBReopenAllBuzz">أعد فتح الجرس للجميع</button>
           <button type="button" class="btn btn-sm hidden" id="btnPBSwapQ">استبدال السؤال</button>
+          <button type="button" class="btn btn-sm hidden" id="btnPBReplaceLetter">استبدال الحرف</button>
+          <button type="button" class="btn btn-sm hidden" id="btnPBCancelQ">إلغاء السؤال</button>
           <button type="button" class="btn btn-sm btn-info hidden" id="btnPBNextTurn">متابعة اللعب</button>
           <button type="button" class="btn btn-sm" id="btnPBToggleFoul">الضغط المبكر: مفعّل</button>
           <button type="button" class="btn btn-sm" id="btnPBToggleMidJoin">الانضمام: مغلق</button>
@@ -5209,6 +5213,35 @@
       return chosen;
     }
 
+    function pickReplacementLetterForCell(r, c) {
+      if (!state.board || !state.board[r] || !state.board[r][c]) return "";
+      const currentLetter = state.board[r][c].letter;
+      const letterCounts = new Map();
+      LETTERS.forEach(l => letterCounts.set(l, 0));
+      for (let rr = 0; rr < state.board.length; rr++) {
+        for (let cc = 0; cc < state.board[rr].length; cc++) {
+          if (rr === r && cc === c) continue;
+          const l = state.board[rr][cc].letter;
+          letterCounts.set(l, (letterCounts.get(l) || 0) + 1);
+        }
+      }
+      const hasUnusedQ = (letter) =>
+        state.allQuestions.some(q => q.letter === letter && !isQuestionAlreadyUsed(q));
+      const otherLetters = LETTERS.filter(l => l !== currentLetter);
+      const notOnBoard = otherLetters.filter(l => (letterCounts.get(l) || 0) === 0);
+      let pool = notOnBoard.filter(hasUnusedQ);
+      if (pool.length === 0) pool = notOnBoard;
+      if (pool.length === 0) {
+        const minCount = Math.min(...otherLetters.map(l => letterCounts.get(l) || 0));
+        const leastUsed = otherLetters.filter(l => (letterCounts.get(l) || 0) === minCount);
+        const leastWithQ = leastUsed.filter(hasUnusedQ);
+        pool = leastWithQ.length > 0 ? leastWithQ : leastUsed;
+      }
+      const chosen = pool[Math.floor(Math.random() * pool.length)] || otherLetters[0] || currentLetter;
+      state.board[r][c].letter = chosen;
+      return chosen;
+    }
+
     /* ================= آلة الحالات وسير اللعب ================= */
     function saveUndoSnapshot() {
       state.undoStack.push({
@@ -6469,15 +6502,54 @@
 
     function presenterSwapQuestion() {
       if (!state.presenterMode || state.online.active || !state.selectedCell) return;
+      const { r, c } = state.selectedCell;
+      const cell = state.board[r] && state.board[r][c];
+      if (!cell || cell.owner !== null) return;
       clearTimers();
       state.presenterActionGuardUntil = Date.now() + 450;
-      const { r, c } = state.selectedCell;
-      state.currentQuestion = pickQuestionForLetter(state.board[r][c].letter);
+      state.currentQuestion = pickQuestionForLetter(cell.letter);
       state.answerRevealed = true;
       state.phase = "question";
       startQuestionReveal(state.currentQuestion.question);
       revealAllQuestionWords();
       updateUI();
+      showToast("تم استبدال السؤال بنفس الحرف");
+    }
+
+    function presenterReplaceLetter() {
+      if (!state.presenterMode || state.online.active || !state.selectedCell) return;
+      const { r, c } = state.selectedCell;
+      const cell = state.board[r] && state.board[r][c];
+      if (!cell || cell.owner !== null) return;
+      clearTimers();
+      state.presenterActionGuardUntil = Date.now() + 450;
+      const newLetter = pickReplacementLetterForCell(r, c);
+      if (!newLetter) return;
+      state.currentQuestion = pickQuestionForLetter(newLetter);
+      state.answerRevealed = true;
+      state.phase = "question";
+      startQuestionReveal(state.currentQuestion.question);
+      revealAllQuestionWords();
+      renderBoard();
+      updateUI();
+      showToast(`تم استبدال الحرف إلى (${newLetter}) وتحديث السؤال`);
+    }
+
+    function presenterCancelQuestion() {
+      if (!state.presenterMode || state.online.active || !state.selectedCell) return;
+      clearTimers();
+      state.selectedCell = null;
+      state.currentQuestion = null;
+      state.renderedQuestionId = null;
+      state.questionWords = [];
+      state.revealedWordCount = 0;
+      state.questionFullyRevealed = false;
+      state.answerRevealed = false;
+      state.winnerBuzzTeam = null;
+      state.phase = "pick_cell";
+      renderBoard();
+      updateUI();
+      showToast("تم إلغاء السؤال — اختر خلية من اللوحة");
     }
 
     function presenterNoWinner() {
@@ -6828,6 +6900,8 @@
       const pRedBtn = document.getElementById("btnPresenterAwardRed");
       const pBlueBtn = document.getElementById("btnPresenterAwardBlue");
       const pSwapBtn = document.getElementById("btnPresenterSwapQ");
+      const pReplaceLetterBtn = document.getElementById("btnPresenterReplaceLetter");
+      const pCancelQBtn = document.getElementById("btnPresenterCancelQ");
       const pNoWinBtn = document.getElementById("btnPresenterNoWinner");
       if (pRedBtn) {
         pRedBtn.classList.toggle("hidden", !showPresenterActions);
@@ -6838,6 +6912,8 @@
         setButtonSpanLabel(pBlueBtn, state.config.blueName);
       }
       if (pSwapBtn) pSwapBtn.classList.toggle("hidden", !showPresenterActions);
+      if (pReplaceLetterBtn) pReplaceLetterBtn.classList.toggle("hidden", !showPresenterActions);
+      if (pCancelQBtn) pCancelQBtn.classList.toggle("hidden", !showPresenterActions);
       if (pNoWinBtn) pNoWinBtn.classList.toggle("hidden", !showPresenterActions);
 
       updateSkipControlsUI();
@@ -7196,7 +7272,7 @@
 
       const isNativeAndroid = Boolean(window.AndroidBridge && !window.AndroidBridge.isWebBridge);
       if (isNativeAndroid && typeof window.AndroidBridge.shareText === "function") {
-        window.AndroidBridge.shareText(text);
+        window.AndroidBridge.shareText("نتيجة خلية الحروف", text);
         return;
       }
       if (isTouchPrimaryDevice() && typeof navigator.share === "function") {
@@ -8798,6 +8874,9 @@
     function goToSetup(fromPlayingOnline = false) {
       if (fromPlayingOnline && window.PresenterBuzzer && window.PresenterBuzzer.isHost()) {
         if (state.bigDisplayMode) setBigDisplayMode(false);
+        resetScreenOrientationToAuto();
+        state.confettiActive = false;
+        document.getElementById("confettiCanvas").style.display = "none";
         document.getElementById("pauseModal").classList.add("hidden");
         document.getElementById("winModal").classList.add("hidden");
         window.PresenterBuzzer.returnToLobby();
@@ -8872,6 +8951,7 @@
         try { window.screen.orientation.unlock(); } catch (_) {}
       }
     }
+    window.resetScreenOrientationToAuto = resetScreenOrientationToAuto;
 
     async function toggleScreenRotation() {
       const hasAndroidBridge = Boolean(window.AndroidBridge && typeof window.AndroidBridge.setScreenOrientation === "function");
@@ -9654,6 +9734,8 @@
       document.getElementById("btnPresenterAwardRed").addEventListener("click", () => presenterAwardCell("red"));
       document.getElementById("btnPresenterAwardBlue").addEventListener("click", () => presenterAwardCell("blue"));
       document.getElementById("btnPresenterSwapQ").addEventListener("click", presenterSwapQuestion);
+      document.getElementById("btnPresenterReplaceLetter").addEventListener("click", presenterReplaceLetter);
+      document.getElementById("btnPresenterCancelQ").addEventListener("click", presenterCancelQuestion);
       document.getElementById("btnPresenterNoWinner").addEventListener("click", presenterNoWinner);
       document.getElementById("btnApproveSkip").addEventListener("click", () => respondOnlineSkipRequest(true));
       document.getElementById("btnRejectSkip").addEventListener("click", () => respondOnlineSkipRequest(false));
@@ -9847,6 +9929,9 @@
           } else {
             state.paused = true;
             document.getElementById("pauseModal").classList.remove("hidden");
+          }
+          if (window.PresenterBuzzer && window.PresenterBuzzer.isHost()) {
+            window.PresenterBuzzer.onHostPauseChanged(state.paused);
           }
           updateUI();
           return "handled";

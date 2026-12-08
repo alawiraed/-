@@ -32,6 +32,7 @@
     wonCountdownKey: "",
     wonCountdownDeadlineMs: 0,
     wasActiveHostOrPlayer: false,
+    pendingHostSync: null,
   };
 
   function bridge() {
@@ -94,7 +95,18 @@
     pb.foulRefreshTimeoutId = null;
   }
 
+  function markPendingHostSync(payload) {
+    if (!payload || typeof payload !== "object") return;
+    pb.pendingHostSync = {
+      status: Object.prototype.hasOwnProperty.call(payload, "status") ? payload.status : undefined,
+      questionState: Object.prototype.hasOwnProperty.call(payload, "questionState") ? payload.questionState : undefined,
+      buzzToken: Object.prototype.hasOwnProperty.call(payload, "buzzToken") ? payload.buzzToken : undefined,
+      expiresAtMs: Date.now() + 2500,
+    };
+  }
+
   function syncHostPayload(payload) {
+    markPendingHostSync(payload);
     const b = bridge();
     if (b && typeof b.syncPresenterRoomJson === "function") {
       try { b.syncPresenterRoomJson(JSON.stringify(payload)); } catch (_) {}
@@ -202,24 +214,30 @@
   }
 
   function openLobbyScreen() {
-    if (typeof window.hideAllScreens === "function") window.hideAllScreens();
     const scr = document.getElementById("presenterBuzzerLobbyScreen");
-    if (scr) scr.classList.remove("hidden");
+    const wasHidden = !scr || scr.classList.contains("hidden");
+    if (wasHidden) {
+      if (typeof window.hideAllScreens === "function") window.hideAllScreens();
+      if (scr) scr.classList.remove("hidden");
+      window.scrollTo(0, 0);
+    }
     window.state.phase = "presenter_lobby";
     renderLobbyUI();
-    window.scrollTo(0, 0);
   }
 
   function openPlayerScreen() {
-    if (typeof window.hideAllScreens === "function") window.hideAllScreens();
     const scr = document.getElementById("presenterPlayerScreen");
-    if (scr) scr.classList.remove("hidden");
-    document.body.classList.add("in-game-screen");
-    if (typeof window.syncAndroidInGameScreen === "function") window.syncAndroidInGameScreen(true);
+    const wasHidden = !scr || scr.classList.contains("hidden");
+    if (wasHidden) {
+      if (typeof window.hideAllScreens === "function") window.hideAllScreens();
+      if (scr) scr.classList.remove("hidden");
+      document.body.classList.add("in-game-screen");
+      if (typeof window.syncAndroidInGameScreen === "function") window.syncAndroidInGameScreen(true);
+      window.scrollTo(0, 0);
+    }
     window.state.phase = "presenter_player";
     startPlayerHeartbeatAndTicker();
     renderPlayerScreenUI();
-    window.scrollTo(0, 0);
   }
 
   function leavePresenterRoomIfActive(silent = false) {
@@ -233,12 +251,15 @@
     pb.submittedForToken = "";
     pb.submittingAnswer = false;
     pb.pendingBuzzClaim = false;
+    pb.lastBuzzTokenPlayed = "";
+    pb.lastQuestionKey = "";
     pb.absentAnswerStartedKey = "";
     pb.absentAnswerStartedAtMs = 0;
     pb.wonCountdownKey = "";
     pb.wonCountdownDeadlineMs = 0;
     pb.wasActiveHostOrPlayer = false;
     pb.inBuzzerSetup = false;
+    pb.pendingHostSync = null;
     const gScr = document.getElementById("gameScreen");
     if (gScr) gScr.classList.remove("presenter-buzzer-host");
     const banner = document.getElementById("hostBuzzBanner");
@@ -464,18 +485,29 @@
       : (st.round.current % 2 === 1 ? "red" : "blue");
     st.selectedCell = null;
     st.currentQuestion = null;
+    st.renderedQuestionId = null;
+    st.questionWords = [];
+    st.revealedWordCount = 0;
+    st.questionFullyRevealed = false;
     st.answerRevealed = false;
     st.winnerBuzzTeam = null;
     st.lockedOut = { red: false, blue: false };
     st.stats = { red: { correct: 0, buzzTimes: [], fouls: 0 }, blue: { correct: 0, buzzTimes: [], fouls: 0 } };
     st.phase = "pick_cell";
     st.paused = false;
+    st.confettiActive = false;
+    const confettiEl = document.getElementById("confettiCanvas");
+    if (confettiEl) confettiEl.style.display = "none";
+    document.getElementById("winModal")?.classList.add("hidden");
+    document.getElementById("pauseModal")?.classList.add("hidden");
     st.matchStartedAt = Date.now();
     pb.privateQuestion = null;
+    pb.lastBuzzTokenPlayed = "";
+    pb.absentAnswerStartedKey = "";
+    pb.absentAnswerStartedAtMs = 0;
     clearHostAsyncTimers();
 
     const serialized = serializeBoard();
-    saveHostPrivate(null);
     syncHostPayload({
       status: "playing",
       currentRound: st.round.current,
@@ -508,6 +540,7 @@
       winningPath: [],
       matchStartedAtMs: st.matchStartedAt,
     });
+    saveHostPrivate(null);
 
     showHostGameScreen();
   }
@@ -542,11 +575,13 @@
     window.scrollTo(0, 0);
   }
 
-  function onHostCellClicked(r, c) {
+  function onHostCellClicked(r, c, options = {}) {
     if (!pb.active || !pb.isHost || !pb.room) return false;
     if (pb.room.status === "paused" || window.state.paused) return true;
     const st = window.state;
-    if (st.phase !== "pick_cell" && st.phase !== "resolved") return true;
+    const allowSwap = Boolean(options && options.allowSwap);
+    if (!allowSwap && st.phase !== "pick_cell" && st.phase !== "resolved") return true;
+    if (allowSwap && st.phase === "win") return true;
     const cell = st.board[r] && st.board[r][c];
     if (!cell || cell.owner !== null) {
       if (typeof window.showToast === "function") window.showToast("هذه الخلية محجوزة بالفعل!");
@@ -573,8 +608,7 @@
     if (typeof window.revealAllQuestionWords === "function") window.revealAllQuestionWords();
 
     const isAbsent = pb.room.presenceMode === "absent";
-    saveHostPrivate(q);
-    syncHostPayload({
+    const syncPayload = {
       selectedR: r,
       selectedC: c,
       questionState: "reading",
@@ -594,11 +628,19 @@
       answerDeadlineMs: 0,
       lockedRed: false,
       lockedBlue: false,
-    });
+    };
+    if (options && options.syncBoardLetters) {
+      syncPayload.boardLetters = serializeBoard().letters;
+    }
+    syncHostPayload(syncPayload);
+    saveHostPrivate(q);
 
     if (typeof window.renderBoard === "function") window.renderBoard();
     if (typeof window.updateUI === "function") window.updateUI();
     renderHostBuzzerControls();
+    if (options && options.toastMsg && typeof window.showToast === "function") {
+      window.showToast(options.toastMsg);
+    }
 
     if (pb.room.autoOpenBuzzer) {
       const delayMs = isAbsent ? 2000 : 1200;
@@ -619,6 +661,9 @@
     window.state.winnerBuzzTeam = null;
     syncHostPayload({
       questionState: "buzz_open",
+      revealedAnswer: "",
+      revealedSubmittedAnswer: "",
+      revealedSubmittedName: "",
       buzzOpenedAtMs: now,
       answerDeadlineMs: 0,
       firstBuzzUid: "",
@@ -640,9 +685,14 @@
     window.state.winnerBuzzTeam = null;
     window.state.phase = "buzz_open";
     pb.lastBuzzTokenPlayed = "";
+    pb.absentAnswerStartedKey = "";
+    pb.absentAnswerStartedAtMs = 0;
     syncHostPayload({
       questionState: "buzz_open",
       buzzToken: token,
+      revealedAnswer: "",
+      revealedSubmittedAnswer: "",
+      revealedSubmittedName: "",
       lockedRed: false,
       lockedBlue: false,
       firstBuzzUid: "",
@@ -747,6 +797,9 @@
       syncHostPayload({
         questionState: "buzz_open",
         buzzToken: nextToken,
+        revealedAnswer: "",
+        revealedSubmittedAnswer: "",
+        revealedSubmittedName: "",
         lockedRed: nextLockedRed,
         lockedBlue: nextLockedBlue,
         firstBuzzUid: "",
@@ -782,23 +835,66 @@
     renderHostBuzzerControls();
   }
 
-  function hostSwapQuestion() {
-    if (!pb.active || !pb.isHost || !pb.room || !window.state.selectedCell) return;
-    const { r, c } = window.state.selectedCell;
-    onHostCellClicked(r, c);
+  function getHostSelectedCoords() {
+    if (window.state.selectedCell && Number.isInteger(window.state.selectedCell.r) && Number.isInteger(window.state.selectedCell.c)) {
+      return window.state.selectedCell;
+    }
+    if (pb.room && pb.room.selectedR >= 0 && pb.room.selectedC >= 0) {
+      return { r: pb.room.selectedR, c: pb.room.selectedC };
+    }
+    return null;
   }
 
-  function hostNextCellTurn() {
+  function hostSwapQuestion() {
+    if (!pb.active || !pb.isHost || !pb.room) return;
+    if (pb.room.status === "paused" || window.state.paused) return;
+    const coords = getHostSelectedCoords();
+    if (!coords) return;
+    onHostCellClicked(coords.r, coords.c, {
+      allowSwap: true,
+      toastMsg: "تم استبدال السؤال بنفس الحرف",
+    });
+  }
+
+  function hostReplaceLetter() {
+    if (!pb.active || !pb.isHost || !pb.room) return;
+    if (pb.room.status === "paused" || window.state.paused) return;
+    const coords = getHostSelectedCoords();
+    if (!coords) return;
+    const cell = window.state.board[coords.r] && window.state.board[coords.r][coords.c];
+    if (!cell || cell.owner !== null) {
+      if (typeof window.showToast === "function") window.showToast("هذه الخلية محجوزة بالفعل!");
+      return;
+    }
+    const newLetter = typeof window.pickReplacementLetterForCell === "function"
+      ? window.pickReplacementLetterForCell(coords.r, coords.c)
+      : "";
+    if (!newLetter) return;
+    onHostCellClicked(coords.r, coords.c, {
+      allowSwap: true,
+      syncBoardLetters: true,
+      toastMsg: `تم استبدال الحرف إلى (${newLetter}) وتحديث السؤال`,
+    });
+  }
+
+  function hostCancelQuestion() {
+    hostNextCellTurn({ toastMsg: "تم إلغاء السؤال — اختر خلية من اللوحة" });
+  }
+
+  function hostNextCellTurn(options = {}) {
     if (!pb.active || !pb.isHost || !pb.room) return;
     clearHostAsyncTimers();
     const st = window.state;
     st.selectedCell = null;
     st.currentQuestion = null;
+    st.renderedQuestionId = null;
+    st.questionWords = [];
+    st.revealedWordCount = 0;
+    st.questionFullyRevealed = false;
     st.winnerBuzzTeam = null;
     st.lockedOut = { red: false, blue: false };
     st.phase = "pick_cell";
     pb.privateQuestion = null;
-    saveHostPrivate(null);
     syncHostPayload({
       selectedR: -1,
       selectedC: -1,
@@ -819,9 +915,13 @@
       lockedRed: false,
       lockedBlue: false,
     });
+    saveHostPrivate(null);
     if (typeof window.renderBoard === "function") window.renderBoard();
     if (typeof window.updateUI === "function") window.updateUI();
     renderHostBuzzerControls();
+    if (options && options.toastMsg && typeof window.showToast === "function") {
+      window.showToast(options.toastMsg);
+    }
   }
 
   function hostToggleMidGameJoin() {
@@ -864,22 +964,28 @@
 
     const qState = r.questionState || "pick_cell";
     const hasWinner = Boolean(r.firstBuzzUid);
-    const hasCell = Boolean(window.state.selectedCell);
+    const selCoords = getHostSelectedCoords();
+    const selCell = selCoords && window.state.board[selCoords.r] && window.state.board[selCoords.r][selCoords.c];
+    const hasUnownedCell = Boolean(selCell && selCell.owner === null);
     const btnOpen = document.getElementById("btnPBOpenBuzz");
     const btnReopenAll = document.getElementById("btnPBReopenAllBuzz");
     const btnCorrect = document.getElementById("btnPBJudgeCorrect");
     const btnWrong = document.getElementById("btnPBJudgeWrong");
     const btnSwap = document.getElementById("btnPBSwapQ");
+    const btnReplaceLetter = document.getElementById("btnPBReplaceLetter");
+    const btnCancelQ = document.getElementById("btnPBCancelQ");
     const btnNext = document.getElementById("btnPBNextTurn");
     const btnMidJoin = document.getElementById("btnPBToggleMidJoin");
     const btnFoul = document.getElementById("btnPBToggleFoul");
     const countChip = document.getElementById("pbHostPlayersCount");
 
     if (btnOpen) btnOpen.classList.toggle("hidden", !(qState === "reading"));
-    if (btnReopenAll) btnReopenAll.classList.toggle("hidden", !hasCell || qState === "pick_cell" || qState === "win");
+    if (btnReopenAll) btnReopenAll.classList.toggle("hidden", !hasUnownedCell || qState === "pick_cell" || qState === "win");
     if (btnCorrect) btnCorrect.classList.toggle("hidden", !hasWinner || qState !== "answering");
     if (btnWrong) btnWrong.classList.toggle("hidden", !hasWinner || qState !== "answering");
-    if (btnSwap) btnSwap.classList.toggle("hidden", !hasCell || qState === "pick_cell" || qState === "win");
+    if (btnSwap) btnSwap.classList.toggle("hidden", !hasUnownedCell || qState === "pick_cell" || qState === "win");
+    if (btnReplaceLetter) btnReplaceLetter.classList.toggle("hidden", !hasUnownedCell || qState === "pick_cell" || qState === "win");
+    if (btnCancelQ) btnCancelQ.classList.toggle("hidden", !hasUnownedCell || qState === "pick_cell" || qState === "resolved" || qState === "win");
     if (btnNext) btnNext.classList.toggle("hidden", !(qState === "resolved"));
 
     const redCount = (r.players || []).filter((p) => p.team === "red" && !p.kicked).length;
@@ -1195,7 +1301,7 @@
     // Early press before buzzer opens -> ~2s foul lock if enabled
     if (r.questionState === "reading") {
       if (r.foulPenaltyEnabled) {
-        const until = now + 2000;
+        const until = Math.max(Number(r.myFoulUntilMs) || 0, now + 2000);
         pb.localFoulUntilMs = until;
         try { window.SoundFX.wrong(); } catch (_) {}
         if (typeof window.triggerVibrate === "function") window.triggerVibrate(60);
@@ -1304,6 +1410,7 @@
     pb.isHost = Boolean(payload.isHost);
     pb.wasActiveHostOrPlayer = true;
     pb.inBuzzerSetup = false;
+    clearPendingPresenterInvite();
 
     const st = window.state;
     st.presenterMode = true;
@@ -1315,11 +1422,48 @@
     st.config.blueTone = payload.blueTone || st.config.blueTone;
     st.config.boardSize = typeof window.normalizeBoardSize === "function" ? window.normalizeBoardSize(payload.boardSize) : (Number(payload.boardSize) || 5);
     st.config.totalRounds = Math.min(5, Math.max(1, Number(payload.totalRounds) || 1));
+    if (payload.difficultyMode) st.config.difficultyMode = payload.difficultyMode;
     if (typeof window.applyTeamColorVars === "function") window.applyTeamColorVars();
+
+    if (payload.isHost && pb.pendingHostSync) {
+      const pend = pb.pendingHostSync;
+      const remotePlayerClaimedBuzz = Boolean(
+        payload.questionState === "answering" &&
+        payload.firstBuzzUid &&
+        (pend.buzzToken === undefined || payload.buzzToken === pend.buzzToken)
+      );
+      const matchesPending =
+        (pend.status === undefined || payload.status === pend.status) &&
+        (pend.questionState === undefined || payload.questionState === pend.questionState) &&
+        (pend.buzzToken === undefined || payload.buzzToken === pend.buzzToken);
+      if (Date.now() > pend.expiresAtMs || remotePlayerClaimedBuzz || matchesPending) {
+        pb.pendingHostSync = null;
+      } else {
+        if (payload.status === "lobby") renderLobbyUI();
+        else renderHostBuzzerControls();
+        return;
+      }
+    }
 
     if (payload.status === "lobby") {
       clearHostAsyncTimers();
       stopPlayerLoopTimers();
+      pb.pendingBuzzClaim = false;
+      pb.submittingAnswer = false;
+      pb.submittedForToken = "";
+      pb.localFoulUntilMs = 0;
+      pb.wonCountdownKey = "";
+      pb.wonCountdownDeadlineMs = 0;
+      pb.lastBuzzTokenPlayed = "";
+      pb.lastQuestionKey = "";
+      pb.absentAnswerStartedKey = "";
+      pb.absentAnswerStartedAtMs = 0;
+      st.paused = false;
+      st.confettiActive = false;
+      const confettiEl = document.getElementById("confettiCanvas");
+      if (confettiEl) confettiEl.style.display = "none";
+      document.getElementById("winModal")?.classList.add("hidden");
+      document.getElementById("pauseModal")?.classList.add("hidden");
       openLobbyScreen();
       return;
     }
@@ -1340,7 +1484,10 @@
         }
         st.board = rebuilt;
       }
-      if (payload.hostPrivate && payload.hostPrivate.questionText) {
+      if (payload.questionState === "pick_cell") {
+        pb.privateQuestion = null;
+        st.currentQuestion = null;
+      } else if (payload.hostPrivate && payload.hostPrivate.questionText) {
         pb.privateQuestion = {
           id: payload.hostPrivate.questionId,
           letter: payload.hostPrivate.questionLetter,
@@ -1359,6 +1506,7 @@
       st.round.current = Number(payload.currentRound) || 1;
       st.round.redWins = Number(payload.redRoundWins) || 0;
       st.round.blueWins = Number(payload.blueRoundWins) || 0;
+      st.round.seriesFinished = Boolean(payload.questionState === "win" && st.round.current >= st.config.totalRounds);
       st.winningPath = new Set(Array.isArray(payload.winningPath) ? payload.winningPath : []);
       st.paused = payload.status === "paused";
       st.phase =
@@ -1515,7 +1663,9 @@
     byId("btnPBJudgeCorrect")?.addEventListener("click", hostJudgeCorrect);
     byId("btnPBJudgeWrong")?.addEventListener("click", () => hostJudgeWrong(false));
     byId("btnPBSwapQ")?.addEventListener("click", hostSwapQuestion);
-    byId("btnPBNextTurn")?.addEventListener("click", hostNextCellTurn);
+    byId("btnPBReplaceLetter")?.addEventListener("click", hostReplaceLetter);
+    byId("btnPBCancelQ")?.addEventListener("click", hostCancelQuestion);
+    byId("btnPBNextTurn")?.addEventListener("click", () => hostNextCellTurn());
     byId("btnPBToggleMidJoin")?.addEventListener("click", hostToggleMidGameJoin);
     byId("btnPBToggleFoul")?.addEventListener("click", hostToggleFoulPenalty);
 
@@ -1598,9 +1748,14 @@
     returnToLobby: () => {
       if (!pb.active || !pb.isHost) return false;
       clearHostAsyncTimers();
+      if (typeof window.resetScreenOrientationToAuto === "function") window.resetScreenOrientationToAuto();
       window.state.paused = false;
+      window.state.confettiActive = false;
+      const confettiEl = document.getElementById("confettiCanvas");
+      if (confettiEl) confettiEl.style.display = "none";
+      document.getElementById("winModal")?.classList.add("hidden");
+      document.getElementById("pauseModal")?.classList.add("hidden");
       pb.privateQuestion = null;
-      saveHostPrivate(null);
       syncHostPayload({
         status: "lobby",
         selectedR: -1,
@@ -1622,6 +1777,7 @@
         lockedRed: false,
         lockedBlue: false,
       });
+      saveHostPrivate(null);
       openLobbyScreen();
       return true;
     },
