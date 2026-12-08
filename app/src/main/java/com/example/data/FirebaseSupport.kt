@@ -988,13 +988,6 @@ internal fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
   awaitClose { removeAuthStateListener(listener) }
 }
 
-private tailrec fun Context.findActivity(): Activity? =
-  when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-  }
-
 object GoogleAuthHelper {
   fun attemptAutoSignIn(
     context: Context,
@@ -1002,66 +995,13 @@ object GoogleAuthHelper {
     onAuthSuccess: () -> Unit,
     onUnauthenticated: () -> Unit,
     scope: CoroutineScope,
-  ) {
-    if (Firebase.auth.currentUser != null) {
-      onAuthSuccess()
-      return
-    }
-    val clientId =
-      try {
-        context.getString(R.string.default_web_client_id)
-      } catch (_: Exception) {
-        onUnauthenticated()
-        return
-      }
-    val googleIdOption =
-      GetGoogleIdOption.Builder()
-        .setFilterByAuthorizedAccounts(true)
-        .setServerClientId(clientId)
-        .setAutoSelectEnabled(true)
-        .build()
-    val request = GetCredentialRequest.Builder().addCredentialOption(googleIdOption).build()
-    scope.launch {
-      try {
-        val cred = credentialManager.getCredential(context, request).credential
-        if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-          val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-          Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
-          onAuthSuccess()
-        } else {
-          onUnauthenticated()
-        }
-      } catch (_: Exception) {
-        onUnauthenticated()
-      }
-    }
-  }
-
-  private fun formatCredentialError(e: Throwable): String {
-    val raw = buildString {
-      append(e.message ?: "")
-      if (e is GetCredentialException && !e.errorMessage.isNullOrBlank()) {
-        append(" ")
-        append(e.errorMessage)
-      }
-    }.trim()
-    val lower = raw.lowercase()
-    return when {
-      "16" in lower || "10" in lower || "28444" in lower || "developer" in lower ||
-        "authorized" in lower || "sha" in lower || "signature" in lower ||
-        e is GetCredentialProviderConfigurationException -> {
-        "تعذّر التحقق من بصمة التطبيق (SHA-1) مع Firebase. تأكد من مطابقة debug.keystore أو تسجيل بصمة SHA-1 في Firebase Console."
-      }
-      e is NoCredentialException || "matching credential" in lower -> {
-        "لم يتم العثور على حساب Google متاح أو أن إعدادات OAuth في Firebase غير مطابقة لبصمة التطبيق (SHA-1)."
-      }
-      "network" in lower -> {
-        "تعذّر الاتصال بالإنترنت أثناء تسجيل الدخول بحساب Google."
-      }
-      raw.isNotBlank() -> "تعذّر تسجيل الدخول بحساب Google: $raw"
-      else -> "تعذّر تسجيل الدخول بحساب Google، حاول مجدداً."
-    }
-  }
+  ) = com.example.auth.AuthGateway.attemptAutoSignIn(
+    context = context,
+    credentialManager = credentialManager,
+    onAuthSuccess = onAuthSuccess,
+    onUnauthenticated = onUnauthenticated,
+    scope = scope,
+  )
 
   fun onGoogleSignInClicked(
     context: Context,
@@ -1070,89 +1010,24 @@ object GoogleAuthHelper {
     onAuthError: (String) -> Unit,
     scope: CoroutineScope,
     onAuthCancelled: () -> Unit = {},
-  ) {
-    val activity = context.findActivity()
-    if (activity == null) {
-      onAuthError("Activity context required for Google Sign-In")
-      return
-    }
-    val clientId =
-      try {
-        activity.getString(R.string.default_web_client_id)
-      } catch (_: Exception) {
-        onAuthError("إعدادات تسجيل الدخول ناقصة: default_web_client_id غير موجود")
-        return
-      }
-    val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
-    val request = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
-    scope.launch {
-      try {
-        val cred = credentialManager.getCredential(activity, request).credential
-        if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-          val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-          Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
-          onAuthSuccess()
-        } else {
-          onAuthError("نوع بيانات الاعتماد غير متوافق: ${cred.type}")
-        }
-      } catch (e: GetCredentialCancellationException) {
-        val detail = (e.errorMessage?.toString() ?: e.message.orEmpty()).trim()
-        val lower = detail.lowercase()
-        val isGenuineUserCancel =
-          detail.isBlank() ||
-            ("activity is cancelled by the user" in lower &&
-              "16" !in lower && "developer" !in lower && "authorized" !in lower && "credential" !in lower)
-        Log.w("Auth", "Google Sign-In cancelled ($detail)", e)
-        if (isGenuineUserCancel) {
-          onAuthCancelled()
-        } else {
-          onAuthError(formatCredentialError(e))
-        }
-      } catch (e: GetCredentialException) {
-        Log.e("Auth", "Google Sign-In credential failure: ${e.type} - ${e.errorMessage}", e)
-        onAuthError(formatCredentialError(e))
-      } catch (e: Exception) {
-        Log.e("Auth", "Google Sign-In failed", e)
-        onAuthError(formatCredentialError(e))
-      }
-    }
-  }
+  ) = com.example.auth.AuthGateway.signInWithGoogle(
+    context = context,
+    credentialManager = credentialManager,
+    onAuthSuccess = onAuthSuccess,
+    onAuthError = onAuthError,
+    scope = scope,
+    onAuthCancelled = onAuthCancelled,
+  )
 
   fun signOut(
     credentialManager: CredentialManager,
     scope: CoroutineScope,
     onSignOutComplete: () -> Unit = {},
-  ) {
-    scope.launch {
-      withContext(NonCancellable) {
-        try {
-          credentialManager.clearCredentialState(ClearCredentialStateRequest())
-        } catch (e: Exception) {
-          Log.w("Auth", "Failed to clear credential state: ${e.message}")
-        } finally {
-          Firebase.auth.signOut()
-          onSignOutComplete()
-        }
-      }
-    }
-  }
-
-  private suspend fun reauthenticateWithGoogle(
-    activity: Activity,
-    credentialManager: CredentialManager,
-    user: FirebaseUser,
-  ) {
-    val clientId = activity.getString(R.string.default_web_client_id)
-    val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
-    val request = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
-    val cred = credentialManager.getCredential(activity, request).credential
-    if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-      val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-      user.reauthenticate(GoogleAuthProvider.getCredential(token, null)).await()
-    } else {
-      throw IllegalStateException("تعذّر التحقق من هوية الحساب")
-    }
-  }
+  ) = com.example.auth.AuthGateway.signOut(
+    credentialManager = credentialManager,
+    scope = scope,
+    onSignOutComplete = onSignOutComplete,
+  )
 
   suspend fun deleteSignedInAccount(
     context: Context,
@@ -1160,47 +1035,11 @@ object GoogleAuthHelper {
     activeRoomCode: String?,
     userProfileRepository: UserProfileRepository,
     onlineRoomRepository: OnlineRoomRepository,
-  ): Result<Unit> {
-    val user =
-      Firebase.auth.currentUser
-        ?: return Result.failure(IllegalStateException("لا يوجد حساب مسجّل حالياً"))
-    val uid = user.uid
-    return try {
-      val lastSignIn = user.metadata?.lastSignInTimestamp ?: 0L
-      val needsRecentCheck = lastSignIn == 0L || (System.currentTimeMillis() - lastSignIn) > 4 * 60 * 1000L
-      if (needsRecentCheck) {
-        val activity =
-          context.findActivity()
-            ?: return Result.failure(IllegalStateException("يتطلب تأكيد الحساب نافذة نشطة"))
-        reauthenticateWithGoogle(activity, credentialManager, user)
-      }
-
-      if (!activeRoomCode.isNullOrBlank()) {
-        onlineRoomRepository.closeOrDeleteRoom(activeRoomCode)
-      }
-      userProfileRepository.deleteAllUserData(uid).getOrThrow()
-
-      try {
-        user.delete().await()
-      } catch (recentEx: FirebaseAuthRecentLoginRequiredException) {
-        val activity = context.findActivity() ?: throw recentEx
-        reauthenticateWithGoogle(activity, credentialManager, user)
-        user.delete().await()
-      }
-
-      withContext(NonCancellable) {
-        runCatching { credentialManager.clearCredentialState(ClearCredentialStateRequest()) }
-        Firebase.auth.signOut()
-      }
-      Result.success(Unit)
-    } catch (e: CancellationException) {
-      throw e
-    } catch (e: GetCredentialCancellationException) {
-      Log.w("Auth", "Re-authentication cancelled before account deletion: ${e.message}", e)
-      Result.failure(IllegalStateException("تم إلغاء تأكيد الحساب. يرجى إعادة المحاولة لحذف الحساب نهائياً"))
-    } catch (e: Exception) {
-      Log.e("Auth", "Failed to delete account", e)
-      Result.failure(e)
-    }
-  }
+  ): Result<Unit> = com.example.auth.AuthGateway.deleteSignedInAccount(
+    context = context,
+    credentialManager = credentialManager,
+    activeRoomCode = activeRoomCode,
+    userProfileRepository = userProfileRepository,
+    onlineRoomRepository = onlineRoomRepository,
+  )
 }

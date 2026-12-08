@@ -2344,6 +2344,434 @@
       z-index: 150;
       pointer-events: none;
     }
+
+    /* ================= وضع المقدّم (مع جرس) ================= */
+    .pb-choice-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 14px 0 10px;
+    }
+    @media (max-width: 560px) {
+      .pb-choice-grid { grid-template-columns: 1fr; }
+    }
+    .pb-choice-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 8px;
+      padding: 18px 14px;
+      border-radius: 18px;
+      border: 2.5px solid var(--ink);
+      background: var(--bg);
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .pb-choice-card.primary-choice {
+      background: rgba(246, 160, 77, 0.16);
+    }
+    .pb-choice-card:active { transform: scale(0.98); }
+    .pb-choice-title {
+      font-size: 19px;
+      font-weight: 900;
+      color: var(--ink);
+    }
+    .pb-choice-desc {
+      font-size: 13.5px;
+      font-weight: 700;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    .pb-config-card {
+      background: rgba(246, 160, 77, 0.10);
+      border-color: var(--ink);
+    }
+    .pb-seg-stack {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 560px) {
+      .pb-seg-stack { grid-template-columns: 1fr; }
+    }
+    .pb-seg-stack .seg-btn {
+      font-size: 13.5px;
+      padding: 10px 12px;
+      line-height: 1.35;
+      white-space: normal;
+      min-height: 48px;
+    }
+
+    .pb-lobby-share-card {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      flex-wrap: wrap;
+      background: var(--bg);
+      border: 2px solid var(--ink);
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .pb-qr-card {
+      width: 176px;
+      height: 176px;
+      padding: 6px;
+      border-radius: 14px;
+      border: 2px solid var(--ink);
+      background: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin: 0 auto;
+    }
+    .pb-qr-card svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .pb-lobby-meta {
+      flex: 1;
+      min-width: 220px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pb-mode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      align-self: flex-start;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: var(--surface);
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--ink);
+    }
+    .pb-lobby-cols {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 680px) {
+      .pb-lobby-cols { grid-template-columns: 1fr; }
+    }
+    .pb-team-col {
+      background: var(--bg);
+      border: 2px solid var(--ink);
+      border-radius: 18px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pb-team-col.red { border-top: 6px solid var(--team1-main); }
+    .pb-team-col.blue { border-top: 6px solid var(--team2-main); }
+    .pb-team-col-title {
+      font-size: 16px;
+      font-weight: 900;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+    .pb-player-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pb-empty-slot {
+      padding: 14px 10px;
+      border-radius: 12px;
+      border: 1.5px dashed var(--muted);
+      text-align: center;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .pb-player-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface);
+      border: 2px solid var(--ink);
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+    .pb-player-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .pb-conn-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1.5px solid var(--ink);
+    }
+    .pb-conn-dot.on { background: #16A34A; }
+    .pb-conn-dot.off { background: #9CA3AF; }
+    .pb-player-name {
+      font-size: 14.5px;
+      font-weight: 900;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .pb-player-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .pb-host-buzz-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      border-radius: 16px;
+      border: 2.5px solid var(--ink);
+      font-weight: 900;
+      margin-top: 8px;
+    }
+    .pb-host-buzz-banner .pb-buzz-name {
+      font-size: 18px;
+      font-weight: 900;
+    }
+    .pb-host-buzz-banner .pb-buzz-team {
+      font-size: 14px;
+      font-weight: 900;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 2px solid currentColor;
+    }
+
+    .pb-host-sub-box {
+      margin-top: 8px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 2px solid var(--ink);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .pb-host-sub-text {
+      font-size: 15px;
+      font-weight: 900;
+      color: var(--ink);
+    }
+    .pb-host-suggest-badge {
+      display: inline-flex;
+      align-self: flex-start;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(21, 128, 61, 0.16);
+      color: var(--green);
+      border: 1.5px solid var(--green);
+      font-size: 13px;
+      font-weight: 900;
+    }
+    .pb-suggested-correct {
+      background: #15803D !important;
+      color: #FFFFFF !important;
+      border: 3px solid var(--ink) !important;
+      transform: scale(1.04);
+    }
+    .pb-host-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .pb-host-count-chip {
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 2px solid var(--ink);
+      background: var(--bg);
+      font-size: 12.5px;
+      font-weight: 900;
+      color: var(--ink);
+    }
+
+    /* شاشة جهاز اللاعب المنضم في وضع المقدّم */
+    #presenterPlayerScreen {
+      min-height: 100dvh;
+      width: 100%;
+      max-width: 620px;
+      margin: 0 auto;
+      padding: 12px 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .pb-player-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface);
+      border: 2px solid var(--ink);
+      border-radius: 16px;
+      padding: 10px 12px;
+    }
+    .pb-player-top-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .pb-player-top-name {
+      font-size: 17px;
+      font-weight: 900;
+      color: var(--ink);
+    }
+    .pb-player-team-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      font-size: 13px;
+      font-weight: 900;
+    }
+    .pb-player-score-strip {
+      text-align: center;
+      font-size: 13.5px;
+      font-weight: 900;
+      color: var(--muted);
+      background: var(--surface);
+      border: 2px solid var(--ink);
+      border-radius: 12px;
+      padding: 7px 10px;
+    }
+    .pb-player-hex-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 0;
+    }
+    #playerHexCellSvg {
+      width: 126px;
+      height: 126px;
+      display: block;
+    }
+    .pb-player-question-card {
+      background: var(--surface);
+      border: 2px solid var(--ink);
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pb-player-q-text {
+      font-size: 17px;
+      font-weight: 900;
+      color: var(--ink);
+      line-height: 1.5;
+      text-align: center;
+    }
+    .pb-player-reveal-box {
+      background: var(--bg);
+      border: 2px solid var(--ink);
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--ink);
+      white-space: pre-line;
+      text-align: center;
+    }
+    .pb-absent-answer-box {
+      background: var(--surface);
+      border: 2.5px solid var(--ink);
+      border-radius: 16px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pb-absent-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .pb-absent-timer {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      font-size: 13px;
+      font-weight: 900;
+      background: var(--bg);
+      color: var(--ink);
+      align-self: flex-start;
+    }
+    .pb-absent-timer.urgent {
+      background: #B91C1C;
+      color: #FFFFFF;
+    }
+    .pb-big-buzzer {
+      flex: 1;
+      min-height: 190px;
+      width: 100%;
+      border-radius: 26px;
+      border: 3px solid var(--ink);
+      background: var(--surface);
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 18px;
+      cursor: pointer;
+      touch-action: manipulation;
+      text-align: center;
+      transition: transform 0.08s ease;
+    }
+    .pb-big-buzzer:active { transform: scale(0.985); }
+    .pb-big-buzzer-label {
+      font-size: 30px;
+      font-weight: 900;
+      line-height: 1.25;
+    }
+    .pb-big-buzzer-sub {
+      font-size: 15px;
+      font-weight: 700;
+      opacity: 0.9;
+    }
+    .pb-big-buzzer.pb-state-wait {
+      background: var(--surface);
+      color: var(--muted);
+      opacity: 0.85;
+    }
+    .pb-big-buzzer.pb-state-locked,
+    .pb-big-buzzer.pb-state-paused {
+      background: rgba(185, 28, 28, 0.14);
+      color: var(--danger);
+    }
+    .pb-big-buzzer.pb-state-other-won {
+      background: rgba(27, 42, 65, 0.10);
+      color: var(--ink);
+    }
+    .pb-big-buzzer.pb-state-open,
+    .pb-big-buzzer.pb-state-winner {
+      border-width: 4px;
+    }
   </style>
 </head>
 <body>
@@ -2932,6 +3360,37 @@
             <button type="button" class="seg-btn active" data-val="progressive">عشوائي</button>
           </div>
         </div>
+        <div class="field-group pb-config-card hidden" id="presenterBuzzerConfigCard">
+          <div class="field-label-row">
+            <label>
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              إعدادات وضع المقدّم (مع جرس)
+            </label>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <div>
+              <div style="font-size:13px; font-weight:800; color:var(--muted); margin-bottom:6px;">وضع قراءة الأسئلة (يُثبَّت عند بدء المباراة)</div>
+              <div class="segmented pb-seg-stack" id="presenterPresenceGroup">
+                <button type="button" class="seg-btn active" data-val="present">حاضر (أقرأ الأسئلة بصوتي)</button>
+                <button type="button" class="seg-btn" data-val="absent">غائب (تظهر الأسئلة للاعبين)</button>
+              </div>
+            </div>
+            <div>
+              <div style="font-size:13px; font-weight:800; color:var(--muted); margin-bottom:6px;">قفل الضغط المبكر (قبل فتح الجرس)</div>
+              <div class="segmented" id="presenterFoulGroup">
+                <button type="button" class="seg-btn active" data-val="on">مفعّل (~2 ثانية)</button>
+                <button type="button" class="seg-btn" data-val="off">معطّل</button>
+              </div>
+            </div>
+            <div>
+              <div style="font-size:13px; font-weight:800; color:var(--muted); margin-bottom:6px;">فتح الجرس عند ظهور السؤال</div>
+              <div class="segmented" id="presenterAutoOpenGroup">
+                <button type="button" class="seg-btn active" data-val="auto">تلقائي بعد مهلة قصيرة</button>
+                <button type="button" class="seg-btn" data-val="manual">يدوي من المقدّم</button>
+              </div>
+            </div>
+          </div>
+        </div>
         <details class="advanced-settings-details" id="setupAdvancedDetails">
           <summary>متقدّم: اختصارات لوحة المفاتيح</summary>
           <div class="advanced-settings-body" id="setupKeyboardGroup">
@@ -3072,6 +3531,15 @@
         <div class="submitted-answer-box hidden" id="submittedAnswerDisplay"></div>
         <div class="answer-box hidden" id="answerDisplay"></div>
 
+        <div class="pb-host-buzz-banner hidden" id="hostBuzzBanner">
+          <span class="pb-buzz-name" id="hostBuzzPlayerName">ضغط الجرس</span>
+          <span class="pb-buzz-team" id="hostBuzzTeamName">▲ الفريق الأول</span>
+        </div>
+        <div class="pb-host-sub-box hidden" id="hostSubmissionBox">
+          <div class="pb-host-sub-text" id="hostSubmissionText"></div>
+          <span class="pb-host-suggest-badge hidden" id="hostSubmissionSuggestBadge"></span>
+        </div>
+
         <div class="online-answer-box hidden" id="onlineAnswerBox">
           <input
             type="text"
@@ -3129,6 +3597,18 @@
           <button type="button" class="btn btn-sm hidden" id="btnPresenterSwapQ">استبدال السؤال</button>
           <button type="button" class="btn btn-sm hidden" id="btnPresenterNoWinner">بدون إجابة</button>
           <button type="button" class="btn btn-sm btn-info hidden" id="btnNextTurn">متابعة اللعب</button>
+        </div>
+
+        <div class="pb-host-controls hidden" id="presenterBuzzerHostControls">
+          <button type="button" class="btn btn-sm btn-warn hidden" id="btnPBOpenBuzz">افتح الجرس</button>
+          <button type="button" class="btn btn-sm btn-success hidden" id="btnPBJudgeCorrect">صح</button>
+          <button type="button" class="btn btn-sm btn-danger hidden" id="btnPBJudgeWrong">خطأ</button>
+          <button type="button" class="btn btn-sm hidden" id="btnPBReopenAllBuzz">أعد فتح الجرس للجميع</button>
+          <button type="button" class="btn btn-sm hidden" id="btnPBSwapQ">استبدال السؤال</button>
+          <button type="button" class="btn btn-sm btn-info hidden" id="btnPBNextTurn">متابعة اللعب</button>
+          <button type="button" class="btn btn-sm" id="btnPBToggleFoul">الضغط المبكر: مفعّل</button>
+          <button type="button" class="btn btn-sm" id="btnPBToggleMidJoin">الانضمام: مغلق</button>
+          <span class="pb-host-count-chip" id="pbHostPlayersCount">▲ 0/3 • ◆ 0/3</span>
         </div>
       </div>
 
@@ -3334,6 +3814,7 @@
           <div class="how-to-step-body">
             <strong>اضغط الجرس وأجب بسرعة</strong>
             <span>من يضغط الجرس أولاً بعد فتحه يكسب فرصة الإجابة وتُلوَّن الخلية لفريقه، وتجنّب الضغط المبكر قبل الفتح.</span>
+            <span style="display:block; margin-top:4px;">وفي وضع المقدّم «مع جرس»، يسبق أول لاعب يضغط الجرس على جهازه وتُقفل الإجابة الخاطئة جرس فريقه لذلك السؤال.</span>
           </div>
         </div>
         <div class="how-to-step">
@@ -3391,6 +3872,160 @@
       </div>
     </div>
   </div>
+
+  <!-- ================= نافذة اختيار نوع وضع المقدّم ================= -->
+  <div id="presenterChoiceModal" class="modal-backdrop hidden">
+    <div class="modal-card" style="text-align:center;">
+      <h3 style="margin:0 0 4px;">اختر وضع المقدّم</h3>
+      <div class="pb-choice-grid">
+        <button type="button" class="pb-choice-card primary-choice" id="btnChoosePresenterBuzzer">
+          <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span class="pb-choice-title">مع جرس</span>
+          <span class="pb-choice-desc">يدخل اللاعبون بهواتفهم للضغط على الجرس ويحسم المقدّم الإجابات.</span>
+        </button>
+        <button type="button" class="pb-choice-card" id="btnChoosePresenterNoBuzzer">
+          <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <span class="pb-choice-title">بدون جرس</span>
+          <span class="pb-choice-desc">لوحة واحدة على جهاز المقدّم مع اختيار الفريق الفائز يدوياً.</span>
+        </button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px; margin-top:4px;">
+        <button type="button" class="btn" id="btnOpenPresenterJoinFromChoice" style="width:100%;">انضم كلاعب إلى غرفة مقدّم</button>
+        <button type="button" class="btn btn-sm" id="btnClosePresenterChoice">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= شاشة غرفة انتظار وضع المقدّم (مع جرس) ================= -->
+  <section id="presenterBuzzerLobbyScreen" class="hidden">
+    <div class="setup-card">
+      <div class="brand-header">
+        <div class="brand-title">
+          <div class="brand-logo" aria-hidden="true">
+            <img src="logo_display.png" alt="" />
+          </div>
+          <div>
+            <h1>غرفة المقدّم (مع جرس)</h1>
+            <p id="presenterLobbyRulesSummary">الضغط المبكر: مفعّل • فتح الجرس: تلقائي</p>
+          </div>
+        </div>
+        <div class="header-tools">
+          <button type="button" class="btn btn-sm btn-danger" id="btnLeavePresenterLobby">مغادرة</button>
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+        <span class="pb-mode-pill" id="presenterLobbyPresenceBadge">حاضر (أقرأ الأسئلة بصوتي)</span>
+      </div>
+
+      <div class="pb-lobby-share-card" id="presenterLobbyShareCard">
+        <div class="pb-qr-card" id="presenterLobbyQrBox" aria-label="رمز QR لدعوة اللاعبين"></div>
+        <div class="pb-lobby-meta">
+          <div style="font-size:13px; font-weight:700; color:var(--muted);">رمز الغرفة ورابط الدعوة</div>
+          <div class="room-code-pill" id="presenterLobbyCode" dir="ltr">------</div>
+          <div class="room-link-text" id="presenterLobbyLink" dir="ltr"></div>
+          <div class="room-share-actions">
+            <button type="button" class="btn btn-sm" id="btnCopyPresenterCode">نسخ الرمز</button>
+            <button type="button" class="btn btn-sm" id="btnCopyPresenterLink">نسخ الرابط</button>
+            <button type="button" class="btn btn-sm btn-primary" id="btnSharePresenterInvite">مشاركة الدعوة</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pb-lobby-cols">
+        <div class="pb-team-col red">
+          <div class="pb-team-col-title" id="presenterLobbyRedTitle">▲ الفريق الأول (0/3)</div>
+          <div class="pb-player-list" id="presenterLobbyRedList"></div>
+        </div>
+        <div class="pb-team-col blue">
+          <div class="pb-team-col-title" id="presenterLobbyBlueTitle">◆ الفريق الثاني (0/3)</div>
+          <div class="pb-player-list" id="presenterLobbyBlueList"></div>
+        </div>
+      </div>
+
+      <div id="presenterLobbyPlayerWaitHint" class="online-status-banner hidden"></div>
+
+      <div class="setup-footer" style="justify-content:center;">
+        <button type="button" class="btn btn-primary" id="btnPresenterLobbyStart" style="min-width:240px;">ابدأ المباراة</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= شاشة انضمام اللاعب إلى غرفة مقدّم ================= -->
+  <section id="presenterJoinScreen" class="hidden">
+    <div class="setup-card" style="max-width:560px; margin:0 auto;">
+      <div class="brand-header">
+        <div class="brand-title">
+          <div class="brand-logo" aria-hidden="true">
+            <img src="logo_display.png" alt="" />
+          </div>
+          <div>
+            <h1>انضم إلى غرفة المقدّم</h1>
+            <p>أدخل رمز الغرفة واسمك الظاهر ثم اختر فريقك</p>
+          </div>
+        </div>
+        <div class="header-tools">
+          <button type="button" class="btn btn-sm" id="btnBackHomeFromPresenterJoin">الرئيسية</button>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div class="field-group">
+          <label for="presenterJoinCodeInput">رمز الغرفة (6 أحرف)</label>
+          <input id="presenterJoinCodeInput" class="text-input" type="text" dir="ltr" maxlength="160" placeholder="مثال: ABC234" autocomplete="off" />
+        </div>
+        <div class="field-group">
+          <label for="presenterJoinNameInput">اسمك (2 إلى 20 حرفاً)</label>
+          <input id="presenterJoinNameInput" class="text-input" type="text" maxlength="20" placeholder="اكتب اسمك الظاهر للمقدّم واللاعبين" autocomplete="off" />
+        </div>
+        <div class="field-group">
+          <label>الفريق المطلوب</label>
+          <div class="segmented" id="presenterJoinTeamGroup">
+            <button type="button" class="seg-btn active" data-val="auto">توزيع تلقائي</button>
+            <button type="button" class="seg-btn" data-val="red">▲ الفريق الأول</button>
+            <button type="button" class="seg-btn" data-val="blue">◆ الفريق الثاني</button>
+          </div>
+        </div>
+        <div id="presenterJoinError" class="hidden" style="font-size:0.88rem; font-weight:800; color:var(--danger); text-align:center;"></div>
+        <button type="button" class="btn btn-primary" id="btnPresenterJoinNow" style="width:100%;">انضم الآن</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= شاشة اللاعب في وضع المقدّم (مع جرس) ================= -->
+  <section id="presenterPlayerScreen" class="hidden">
+    <div class="pb-player-topbar">
+      <div class="pb-player-top-info">
+        <span class="pb-player-top-name" id="playerTopName">لاعب</span>
+        <span class="pb-player-team-pill" id="playerTopTeamBadge">▲ الفريق الأول</span>
+      </div>
+      <button type="button" class="btn btn-sm btn-danger" id="btnLeavePresenterPlayer">مغادرة</button>
+    </div>
+
+    <div class="pb-player-score-strip" id="playerScoreStrip">▲ الفريق الأول: 0 | ◆ الفريق الثاني: 0</div>
+
+    <div class="pb-player-hex-wrap">
+      <svg id="playerHexCellSvg" viewBox="0 0 208 206" aria-label="خلية الحرف الحالي"></svg>
+    </div>
+
+    <div class="pb-player-question-card hidden" id="playerQuestionCard">
+      <div class="pb-player-q-text hidden" id="playerQuestionText"></div>
+      <div class="pb-player-reveal-box hidden" id="playerRevealBox"></div>
+    </div>
+
+    <div class="pb-absent-answer-box hidden" id="playerAbsentAnswerBox">
+      <span class="pb-absent-timer" id="playerAbsentTimerBadge">15 ث</span>
+      <div class="pb-absent-row">
+        <input id="playerAbsentAnswerInput" class="text-input" type="text" maxlength="60" placeholder="اكتب إجابتك هنا (حتى 60 حرفاً)..." autocomplete="off" />
+        <button type="button" class="btn btn-primary" id="btnPlayerSubmitAnswer">أرسل</button>
+      </div>
+    </div>
+
+    <button type="button" class="pb-big-buzzer pb-state-wait" id="playerBigBuzzerBtn">
+      <span class="pb-big-buzzer-label" id="playerBigBuzzerLabel">انتظر السؤال</span>
+      <span class="pb-big-buzzer-sub" id="playerBigBuzzerSub">استمع للمقدّم عند ظهور السؤال</span>
+    </button>
+  </section>
 
   <div id="quickMsgFeed" class="quick-msg-feed hidden" aria-live="polite">
     <span class="quick-msg-feed-dot" id="quickMsgFeedDot"></span>
@@ -3536,6 +4171,7 @@
       "تقنية وإنترنت","اختراعات واكتشافات","طعام ومطابخ","حيوانات ونباتات",
       "مشاهير وشخصيات","اقتصاد وأعمال","ثقافة عامة ومنوعات","ألغاز وذكاء"
     ];
+    window.CATEGORIES = CATEGORIES;
 
     /* ================= كائن الحالة الواحد وإدارة آلة الحالات ================= */
     const TEAM_COLORS = {
@@ -3651,6 +4287,7 @@
         ]
       }
     };
+    window.TEAM_COLORS = TEAM_COLORS;
 
     const state = {
       phase: "home", // home | online_lobby | setup | general_settings | history | pick_cell | question | buzz_open | answering | resolved | win
@@ -3773,6 +4410,7 @@
       confettiActive: false,
       guestSessionStats: { wins: 0, totalDurationSeconds: 0 }
     };
+    window.state = state;
 
     const ADMIN_EMAIL = "lwyrayd77@gmail.com";
     const PUBLIC_GAME_URL = "https://ais-pre-tppf6vs7wj6lbzsmexruka-68197029196.europe-west2.run.app";
@@ -4180,6 +4818,7 @@
         }
       };
     })();
+    window.SoundFX = SoundFX;
 
     function triggerVibrate(ms) {
       if (!state.vibrateEnabled) return;
@@ -4457,7 +5096,8 @@
           const key = `${r},${c}`;
           const isSelected = state.selectedCell && state.selectedCell.r === r && state.selectedCell.c === c;
           const isWon = state.winningPath.has(key);
-          const selectable = state.phase === "pick_cell" && cell.owner === null;
+          const isPBHostPick = Boolean(window.PresenterBuzzer && window.PresenterBuzzer.isHost() && state.phase === "resolved");
+          const selectable = (state.phase === "pick_cell" || isPBHostPick) && cell.owner === null;
 
           let fill = surfaceColor;
           let textColor = inkColor;
@@ -4734,6 +5374,10 @@
     }
 
     function startNewMatch(options = {}) {
+      if (window.PresenterBuzzer && window.PresenterBuzzer.isHost() && !(options && options._fromPresenterBuzzer)) {
+        window.PresenterBuzzer.onRestartMatch();
+        return;
+      }
       if (state.online.active && state.online.status === "waiting") {
         showToast("بانتظار دخول اللاعب الثاني أولاً قبل بدء المباراة");
         return;
@@ -4899,6 +5543,9 @@
     }
 
     function onCellClicked(r, c) {
+      if (window.PresenterBuzzer && window.PresenterBuzzer.isHost()) {
+        if (window.PresenterBuzzer.onCellClicked(r, c)) return;
+      }
       if (state.paused) return;
       if (state.phase !== "pick_cell") return;
       if (state.online.active && state.online.mySlot && state.online.mySlot !== state.turn) {
@@ -6170,13 +6817,14 @@
       }
 
       // أزرار المقدم / التحكيم (في المحلي للتحكيم اليدوي، وفي وضع المقدم يحكم المقدم على الإجابات، وفي الأونلاين تلقائي)
+      const isPBHost = Boolean(window.PresenterBuzzer && window.PresenterBuzzer.isHost());
       const showManualJudge = !isOnline && !isPresenter;
       document.getElementById("btnOpenBuzzNow").classList.toggle("hidden", isPresenter || state.phase !== "question");
       document.getElementById("btnJudgeCorrect").classList.toggle("hidden", state.phase !== "answering" || !showManualJudge);
       document.getElementById("btnJudgeWrong").classList.toggle("hidden", state.phase !== "answering" || !showManualJudge);
       document.getElementById("btnRevealAnswer").classList.toggle("hidden", !(q && !state.answerRevealed && state.phase !== "pick_cell" && showManualJudge));
 
-      const showPresenterActions = Boolean(isPresenter && q && state.selectedCell && state.phase === "question");
+      const showPresenterActions = Boolean(isPresenter && !isPBHost && q && state.selectedCell && state.phase === "question");
       const pRedBtn = document.getElementById("btnPresenterAwardRed");
       const pBlueBtn = document.getElementById("btnPresenterAwardBlue");
       const pSwapBtn = document.getElementById("btnPresenterSwapQ");
@@ -6251,6 +6899,15 @@
           const btn = document.getElementById(id);
           if (btn) btn.classList.remove("hidden");
         });
+      } else if (isPBHost) {
+        ["btnThemeGame", "btnFullscreenGame", "btnRotateScreen", "btnBigDisplayMode", "btnPause", "btnBackSetup"].forEach(id => {
+          const btn = document.getElementById(id);
+          if (btn) btn.classList.remove("hidden");
+        });
+        ["btnShuffleBoard", "btnUndo", "btnFontMinus", "btnFontPlus", "btnMuteGame", "btnQuickMsgGame", "btnNewRound"].forEach(id => {
+          const btn = document.getElementById(id);
+          if (btn) btn.classList.add("hidden");
+        });
       } else if (isPresenter) {
         // في وضع المقدم تظهر فقط: ملء الشاشة، قلب الشاشة، العرض الكبير، المظهر، التراجع، الترتيب العشوائي، العودة للإعدادات
         ["btnShuffleBoard", "btnUndo", "btnThemeGame", "btnFullscreenGame", "btnRotateScreen", "btnBigDisplayMode", "btnBackSetup"].forEach(id => {
@@ -6287,6 +6944,7 @@
 
       updateTimerDOM();
       renderBoard();
+      if (window.PresenterBuzzer) window.PresenterBuzzer.renderHostBuzzerControls();
     }
 
     function setButtonSpanLabel(btn, text) {
@@ -6467,6 +7125,11 @@
       if (totalRounds > 1 && !continueCurrentSeries) return;
 
       const loserTurn = state.lastWinnerTeam === "red" ? "blue" : "red";
+
+      if (window.PresenterBuzzer && window.PresenterBuzzer.isHost()) {
+        window.PresenterBuzzer.onContinueSeries(continueCurrentSeries, loserTurn);
+        return;
+      }
 
       if (!state.online.active) {
         startNewMatch({ continueSeries: continueCurrentSeries, starterTurn: loserTurn });
@@ -7644,6 +8307,9 @@
     }
 
     function onStartGameClicked() {
+      if (window.PresenterBuzzer && window.PresenterBuzzer.onSetupStartClicked()) {
+        return;
+      }
       if (!state.online.active) {
         startNewMatch();
         return;
@@ -8030,6 +8696,12 @@
       document.getElementById("onlineLobbyScreen").classList.add("hidden");
       document.getElementById("howToPlayScreen").classList.add("hidden");
       document.getElementById("homeScreen").classList.add("hidden");
+      const pbLobby = document.getElementById("presenterBuzzerLobbyScreen");
+      if (pbLobby) pbLobby.classList.add("hidden");
+      const pbJoin = document.getElementById("presenterJoinScreen");
+      if (pbJoin) pbJoin.classList.add("hidden");
+      const pbPlayer = document.getElementById("presenterPlayerScreen");
+      if (pbPlayer) pbPlayer.classList.add("hidden");
     }
 
     function leaveOnlineRoomIfActive() {
@@ -8067,6 +8739,7 @@
     function goToHome() {
       clearTimers();
       leaveOnlineRoomIfActive();
+      if (window.PresenterBuzzer) window.PresenterBuzzer.leaveIfActive(false);
       if (state.bigDisplayMode) setBigDisplayMode(false);
       resetScreenOrientationToAuto();
       state.pendingBigDisplayForPresenter = false;
@@ -8123,6 +8796,13 @@
     }
 
     function goToSetup(fromPlayingOnline = false) {
+      if (fromPlayingOnline && window.PresenterBuzzer && window.PresenterBuzzer.isHost()) {
+        if (state.bigDisplayMode) setBigDisplayMode(false);
+        document.getElementById("pauseModal").classList.add("hidden");
+        document.getElementById("winModal").classList.add("hidden");
+        window.PresenterBuzzer.returnToLobby();
+        return;
+      }
       clearTimers();
       if (state.bigDisplayMode) setBigDisplayMode(false);
       resetScreenOrientationToAuto();
@@ -8157,6 +8837,7 @@
         });
       }
       renderOnlineRoomBanner();
+      if (window.PresenterBuzzer) window.PresenterBuzzer.renderSetupDraftUI();
     }
 
     function setFullscreen(enabled) {
@@ -8583,6 +9264,10 @@
       };
 
       document.getElementById("btnHomeQuickStart").addEventListener("click", () => {
+        if (window.PresenterBuzzer) {
+          window.PresenterBuzzer.clearBuzzerSetup();
+          window.PresenterBuzzer.leaveIfActive(false);
+        }
         state.presenterMode = false;
         leaveOnlineRoomIfActive();
         state.config.boardSize = 4;
@@ -8595,11 +9280,19 @@
       });
 
       document.getElementById("btnHomePlayLocal").addEventListener("click", () => {
+        if (window.PresenterBuzzer) {
+          window.PresenterBuzzer.clearBuzzerSetup();
+          window.PresenterBuzzer.leaveIfActive(false);
+        }
         state.presenterMode = false;
         leaveOnlineRoomIfActive();
         goToSetup(false);
       });
       document.getElementById("btnHomePlayPresenter").addEventListener("click", () => {
+        if (window.PresenterBuzzer) {
+          window.PresenterBuzzer.openChoiceModal();
+          return;
+        }
         const promptModal = document.getElementById("bigScreenPromptModal");
         if (promptModal) {
           promptModal.classList.remove("hidden");
@@ -8611,6 +9304,10 @@
       });
       document.getElementById("btnPresenterEnableBig").addEventListener("click", () => {
         document.getElementById("bigScreenPromptModal").classList.add("hidden");
+        if (window.PresenterBuzzer) {
+          window.PresenterBuzzer.clearBuzzerSetup();
+          window.PresenterBuzzer.leaveIfActive(false);
+        }
         state.presenterMode = true;
         state.pendingBigDisplayForPresenter = true;
         leaveOnlineRoomIfActive();
@@ -8618,12 +9315,20 @@
       });
       document.getElementById("btnPresenterKeepNormal").addEventListener("click", () => {
         document.getElementById("bigScreenPromptModal").classList.add("hidden");
+        if (window.PresenterBuzzer) {
+          window.PresenterBuzzer.clearBuzzerSetup();
+          window.PresenterBuzzer.leaveIfActive(false);
+        }
         state.presenterMode = true;
         state.pendingBigDisplayForPresenter = false;
         leaveOnlineRoomIfActive();
         goToSetup(false);
       });
       document.getElementById("btnHomePlayOnline").addEventListener("click", () => {
+        if (window.PresenterBuzzer) {
+          window.PresenterBuzzer.clearBuzzerSetup();
+          window.PresenterBuzzer.leaveIfActive(false);
+        }
         state.presenterMode = false;
         if (state.online.active) {
           goToSetup(false);
@@ -8902,7 +9607,7 @@
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
         const gameVisible = !document.getElementById("gameScreen").classList.contains("hidden");
-        const anyModalOpen = ["pauseModal", "winModal", "privacyModal", "deleteAccountModal", "reportQuestionModal", "bigScreenPromptModal"]
+        const anyModalOpen = ["pauseModal", "winModal", "privacyModal", "deleteAccountModal", "reportQuestionModal", "bigScreenPromptModal", "presenterChoiceModal"]
           .some(id => {
             const el = document.getElementById(id);
             return el && !el.classList.contains("hidden");
@@ -8980,12 +9685,17 @@
         if (state.phase === "home" || state.phase === "online_lobby" || state.phase === "setup" || state.phase === "general_settings" || state.phase === "history") return;
         state.paused = true;
         document.getElementById("pauseModal").classList.remove("hidden");
+        if (window.PresenterBuzzer && window.PresenterBuzzer.isHost()) {
+          window.PresenterBuzzer.onHostPauseChanged(true);
+        }
         updateUI();
       });
       document.getElementById("btnResumeGame").addEventListener("click", () => {
         state.paused = false;
         document.getElementById("pauseModal").classList.add("hidden");
-        if (state.phase === "question") {
+        if (window.PresenterBuzzer && window.PresenterBuzzer.isHost()) {
+          window.PresenterBuzzer.onHostPauseChanged(false);
+        } else if (state.phase === "question") {
           state.preOpenTimerId = setTimeout(() => {
             if (state.phase === "question" && !state.paused) openBuzzer();
           }, 900);
@@ -9094,6 +9804,10 @@
 
       // دعم زر الرجوع في أندرويد
       window.handleAndroidBack = () => {
+        if (window.PresenterBuzzer) {
+          const pbHandled = window.PresenterBuzzer.handleBack();
+          if (pbHandled) return pbHandled;
+        }
         if (!document.getElementById("reportQuestionModal").classList.contains("hidden")) {
           closeReportQuestionModal();
           return "handled";
@@ -9224,12 +9938,15 @@
         hasInvite = true;
         window.onAndroidRoomInvite(urlOrSessionInvite);
       }
-      if (window.__shouldAutoShowHowTo && !hasInvite && typeof window.__openHowToPlayScreen === "function") {
+      const hasPInvite = window.PresenterBuzzer ? window.PresenterBuzzer.initOnLoad() : false;
+      if (window.__shouldAutoShowHowTo && !hasInvite && !hasPInvite && typeof window.__openHowToPlayScreen === "function") {
         window.__openHowToPlayScreen();
       }
       runBoardTests();
       requestAnimationFrame(pollGamepads);
     });
   </script>
+  <script src="qr.js" onerror="console.info('qr.js غير موجود حالياً')"></script>
+  <script src="presenter-buzzer.js" onerror="console.info('presenter-buzzer.js غير موجود حالياً')"></script>
 </body>
 </html>

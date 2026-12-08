@@ -31,6 +31,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="letterhive" android:host="room" />
+                <data android:scheme="letterhive" android:host="presenter" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

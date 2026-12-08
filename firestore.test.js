@@ -714,4 +714,474 @@ test("Question reports (/question_reports/{reportId}): guests can create, only v
   await assertSucceeds(adminDb.collection("question_reports").doc("rep_alice_1").delete());
 });
 
+test("Presenter rooms (/presenter_rooms/{roomCode}): host-only create, atomic join/buzz, private Q&A, absent submission", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const anonDb = testEnv.authenticatedContext("anon_p1", {
+    firebase: { sign_in_provider: "anonymous" },
+  }).firestore();
+  const anonP2Db = testEnv.authenticatedContext("anon_p2", {
+    firebase: { sign_in_provider: "anonymous" },
+  }).firestore();
+  const hostDb = testEnv.authenticatedContext(ALICE_UID, {
+    firebase: { sign_in_provider: "google.com" },
+  }).firestore();
+  const outsiderDb = testEnv.authenticatedContext("outsider_999", {
+    firebase: { sign_in_provider: "google.com" },
+  }).firestore();
+
+  const CODE = "K7M2P9";
+  const nowPast = new Date(Date.now() - 2000);
+  const hostRoomRef = hostDb.collection("presenter_rooms").doc(CODE);
+  const p1RoomRef = anonDb.collection("presenter_rooms").doc(CODE);
+  const p2RoomRef = anonP2Db.collection("presenter_rooms").doc(CODE);
+  const outsiderRoomRef = outsiderDb.collection("presenter_rooms").doc(CODE);
+
+  const baseRoom = {
+    roomCode: CODE,
+    hostUid: ALICE_UID,
+    hostName: "المقدم",
+    status: "lobby",
+    presenceMode: "absent",
+    foulPenaltyEnabled: true,
+    autoOpenBuzzer: true,
+    allowMidGameJoin: false,
+    memberUids: [ALICE_UID],
+    redPlayerUids: [],
+    bluePlayerUids: [],
+    playerNames: [],
+    kickedUids: [],
+    redName: "الفريق الأول",
+    blueName: "الفريق الثاني",
+    redColor: "red",
+    blueColor: "blue",
+    redTone: "classic_low",
+    blueTone: "crystal_bell",
+    boardSize: 5,
+    difficultyMode: "progressive",
+    totalRounds: 1,
+    currentRound: 1,
+    redRoundWins: 0,
+    blueRoundWins: 0,
+    turn: "red",
+    boardLetters: ["أ", "ب", "ت"],
+    boardOwners: ["", "", ""],
+    selectedR: -1,
+    selectedC: -1,
+    questionState: "pick_cell",
+    buzzToken: "",
+    questionLetter: "",
+    questionType: "",
+    publicQuestionText: "",
+    revealedAnswer: "",
+    revealedSubmittedAnswer: "",
+    revealedSubmittedName: "",
+    firstBuzzUid: "",
+    firstBuzzName: "",
+    firstBuzzTeam: "",
+    firstBuzzAtMs: 0,
+    buzzOpenedAtMs: 0,
+    answerDeadlineMs: 0,
+    lockedRed: false,
+    lockedBlue: false,
+    redCorrect: 0,
+    blueCorrect: 0,
+    winnerTeam: "",
+    winningPath: [],
+    matchStartedAtMs: 0,
+    createdAt: nowPast,
+    updatedAt: nowPast,
+    expireAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+  };
+
+  // Unauthenticated and anonymous users cannot create rooms or list globally
+  await assertFails(unauthDb.collection("presenter_rooms").doc(CODE).get());
+  await assertFails(anonDb.collection("presenter_rooms").doc(CODE).set(baseRoom));
+  await assertFails(outsiderDb.collection("presenter_rooms").get());
+
+  // Google host creates room; invalid ambiguous code or past/missing expireAt rejected
+  await assertFails(
+    hostDb.collection("presenter_rooms").doc("K7O2P0").set({
+      ...baseRoom,
+      roomCode: "K7O2P0",
+    })
+  );
+  await assertFails(
+    hostDb.collection("presenter_rooms").doc("K7M2PA").set({
+      ...baseRoom,
+      roomCode: "K7M2PA",
+      expireAt: nowPast,
+    })
+  );
+  await assertSucceeds(hostRoomRef.set(baseRoom));
+
+  // Host saves private question/answer in /private/host_state; players cannot read/write it
+  const hostStateRef = hostRoomRef.collection("private").doc("host_state");
+  await assertSucceeds(
+    hostStateRef.set({
+      hostUid: ALICE_UID,
+      questionId: "q1",
+      questionLetter: "أ",
+      questionType: "ثقافة",
+      questionText: "ما هي عاصمة الأردن؟",
+      questionAnswer: "عمّان",
+      questionAlts: ["عمان"],
+      updatedAt: nowPast,
+    })
+  );
+  await assertFails(p1RoomRef.collection("private").doc("host_state").get());
+  await assertFails(p1RoomRef.collection("private").get());
+
+  // Mismatched /players/{uid} name or team against room doc after batch is rejected
+  const badTeamBatchP1 = anonDb.batch();
+  badTeamBatchP1.update(p1RoomRef, {
+    memberUids: [ALICE_UID, "anon_p1"],
+    redPlayerUids: ["anon_p1"],
+    bluePlayerUids: [],
+    playerNames: ["سعود"],
+    updatedAt: new Date(Date.now() - 1000),
+  });
+  badTeamBatchP1.set(p1RoomRef.collection("players").doc("anon_p1"), {
+    uid: "anon_p1",
+    name: "سعود",
+    team: "blue",
+    connected: true,
+    foulUntilMs: 0,
+    kicked: false,
+    joinedAt: nowPast,
+    lastSeenAt: nowPast,
+  });
+  await assertFails(badTeamBatchP1.commit());
+
+  const badNameBatchP1 = anonDb.batch();
+  badNameBatchP1.update(p1RoomRef, {
+    memberUids: [ALICE_UID, "anon_p1"],
+    redPlayerUids: ["anon_p1"],
+    bluePlayerUids: [],
+    playerNames: ["سعود"],
+    updatedAt: new Date(Date.now() - 1000),
+  });
+  badNameBatchP1.set(p1RoomRef.collection("players").doc("anon_p1"), {
+    uid: "anon_p1",
+    name: "اسم_مختلف",
+    team: "red",
+    connected: true,
+    foulUntilMs: 0,
+    kicked: false,
+    joinedAt: nowPast,
+    lastSeenAt: nowPast,
+  });
+  await assertFails(badNameBatchP1.commit());
+
+  // Player 1 joins Team Red via WriteBatch (room update + /players/{uid} create)
+  const batchP1 = anonDb.batch();
+  batchP1.update(p1RoomRef, {
+    memberUids: [ALICE_UID, "anon_p1"],
+    redPlayerUids: ["anon_p1"],
+    bluePlayerUids: [],
+    playerNames: ["سعود"],
+    updatedAt: new Date(Date.now() - 1000),
+  });
+  batchP1.set(p1RoomRef.collection("players").doc("anon_p1"), {
+    uid: "anon_p1",
+    name: "سعود",
+    team: "red",
+    connected: true,
+    foulUntilMs: 0,
+    kicked: false,
+    joinedAt: nowPast,
+    lastSeenAt: nowPast,
+  });
+  await assertSucceeds(batchP1.commit());
+
+  // Duplicate name ("سعود") rejected for Player 2
+  const dupBatchP2 = anonP2Db.batch();
+  dupBatchP2.update(p2RoomRef, {
+    memberUids: [ALICE_UID, "anon_p1", "anon_p2"],
+    redPlayerUids: ["anon_p1"],
+    bluePlayerUids: ["anon_p2"],
+    playerNames: ["سعود", "سعود"],
+    updatedAt: new Date(Date.now() - 900),
+  });
+  dupBatchP2.set(p2RoomRef.collection("players").doc("anon_p2"), {
+    uid: "anon_p2",
+    name: "سعود",
+    team: "blue",
+    connected: true,
+    foulUntilMs: 0,
+    kicked: false,
+    joinedAt: nowPast,
+    lastSeenAt: nowPast,
+  });
+  await assertFails(dupBatchP2.commit());
+
+  // Player 2 joins Team Blue with valid unique name
+  const batchP2 = anonP2Db.batch();
+  batchP2.update(p2RoomRef, {
+    memberUids: [ALICE_UID, "anon_p1", "anon_p2"],
+    redPlayerUids: ["anon_p1"],
+    bluePlayerUids: ["anon_p2"],
+    playerNames: ["سعود", "نورة"],
+    updatedAt: new Date(Date.now() - 800),
+  });
+  batchP2.set(p2RoomRef.collection("players").doc("anon_p2"), {
+    uid: "anon_p2",
+    name: "نورة",
+    team: "blue",
+    connected: true,
+    foulUntilMs: 0,
+    kicked: false,
+    joinedAt: nowPast,
+    lastSeenAt: nowPast,
+  });
+  await assertSucceeds(batchP2.commit());
+
+  // Host starts playing and opens buzzer; outsider cannot read non-lobby room when allowMidGameJoin=false
+  await assertSucceeds(
+    hostRoomRef.update({
+      status: "playing",
+      questionState: "buzz_open",
+      buzzToken: "btok_1",
+      questionLetter: "أ",
+      questionType: "ثقافة",
+      publicQuestionText: "ما هي عاصمة الأردن؟",
+      buzzOpenedAtMs: Date.now() - 500,
+      matchStartedAtMs: Date.now() - 500,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  await assertFails(outsiderRoomRef.get());
+
+  // Host cannot publish revealedAnswer while questionState is still buzz_open
+  await assertFails(
+    hostRoomRef.update({
+      revealedAnswer: "عمّان",
+      updatedAt: new Date(Date.now() - 480),
+    })
+  );
+
+  // Player cannot spoof team, name, or future firstBuzzAtMs (> +5000ms), or buzz while fouled
+  await assertFails(
+    p1RoomRef.update({
+      firstBuzzUid: "anon_p1",
+      firstBuzzName: "سعود",
+      firstBuzzTeam: "blue",
+      firstBuzzAtMs: Date.now() - 450,
+      questionState: "answering",
+      updatedAt: new Date(Date.now() - 450),
+    })
+  );
+  await assertFails(
+    p1RoomRef.update({
+      firstBuzzUid: "anon_p1",
+      firstBuzzName: "سعود",
+      firstBuzzTeam: "red",
+      firstBuzzAtMs: Date.now() + 20000,
+      questionState: "answering",
+      updatedAt: new Date(Date.now() - 450),
+    })
+  );
+  // Set foulUntilMs on Player 2 in future and verify P2 cannot claim buzz while fouled
+  await assertSucceeds(
+    p2RoomRef.collection("players").doc("anon_p2").update({
+      foulUntilMs: Date.now() + 3000,
+      lastSeenAt: new Date(Date.now() - 420),
+    })
+  );
+  await assertFails(
+    p2RoomRef.update({
+      firstBuzzUid: "anon_p2",
+      firstBuzzName: "نورة",
+      firstBuzzTeam: "blue",
+      firstBuzzAtMs: Date.now() - 410,
+      questionState: "answering",
+      updatedAt: new Date(Date.now() - 410),
+    })
+  );
+  await assertSucceeds(
+    p1RoomRef.update({
+      firstBuzzUid: "anon_p1",
+      firstBuzzName: "سعود",
+      firstBuzzTeam: "red",
+      firstBuzzAtMs: Date.now() - 400,
+      questionState: "answering",
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+
+  // Second player concurrent buzz fails because firstBuzzUid != ''
+  await assertFails(
+    p2RoomRef.update({
+      firstBuzzUid: "anon_p2",
+      firstBuzzName: "نورة",
+      firstBuzzTeam: "blue",
+      firstBuzzAtMs: Date.now() - 390,
+      questionState: "answering",
+      updatedAt: new Date(Date.now() - 390),
+    })
+  );
+
+  // Absent mode submission: only firstBuzzUid ("anon_p1") can submit once (<=60 chars), only host can read
+  const subRefP1 = p1RoomRef.collection("submissions").doc("btok_1");
+  const subRefP2 = p2RoomRef.collection("submissions").doc("btok_1");
+  const subRefHost = hostRoomRef.collection("submissions").doc("btok_1");
+  await assertFails(
+    subRefP2.set({
+      uid: "anon_p2",
+      playerName: "نورة",
+      team: "blue",
+      buzzToken: "btok_1",
+      answerText: "عمان",
+      submittedAt: nowPast,
+    })
+  );
+  // Spoofed playerName in submissions must be rejected even for firstBuzzUid
+  await assertFails(
+    subRefP1.set({
+      uid: "anon_p1",
+      playerName: "اسم_مزور",
+      team: "red",
+      buzzToken: "btok_1",
+      answerText: "عمان",
+      submittedAt: nowPast,
+    })
+  );
+  await assertSucceeds(
+    subRefP1.set({
+      uid: "anon_p1",
+      playerName: "سعود",
+      team: "red",
+      buzzToken: "btok_1",
+      answerText: "عمان",
+      submittedAt: nowPast,
+    })
+  );
+  // Cannot overwrite/edit single submission
+  await assertFails(subRefP1.update({ answerText: "تعديل" }));
+  // Players cannot read submissions; host can read
+  await assertFails(subRefP1.get());
+  await assertFails(subRefP2.get());
+  await assertSucceeds(subRefHost.get());
+
+  // Player can update own heartbeat/foulUntilMs within [existing, now + 5000ms], cannot decrease or exceed +5000ms or mutate team
+  const validFoul = Date.now() + 2000;
+  await assertSucceeds(
+    p1RoomRef.collection("players").doc("anon_p1").update({
+      connected: false,
+      foulUntilMs: validFoul,
+      lastSeenAt: new Date(Date.now() - 100),
+    })
+  );
+  await assertFails(
+    p1RoomRef.collection("players").doc("anon_p1").update({
+      foulUntilMs: validFoul - 500,
+      lastSeenAt: new Date(Date.now() - 95),
+    })
+  );
+  await assertFails(
+    p1RoomRef.collection("players").doc("anon_p1").update({
+      foulUntilMs: Date.now() + 20000,
+      lastSeenAt: new Date(Date.now() - 92),
+    })
+  );
+  await assertFails(
+    p1RoomRef.collection("players").doc("anon_p1").update({
+      team: "blue",
+      lastSeenAt: new Date(Date.now() - 90),
+    })
+  );
+
+  // Host cannot flip presenceMode after lobby
+  await assertFails(
+    hostRoomRef.update({
+      presenceMode: "present",
+      updatedAt: new Date(Date.now() - 50),
+    })
+  );
+
+  // Host can resolve question and reveal answer + submitted answer to players
+  await assertSucceeds(
+    hostRoomRef.update({
+      questionState: "resolved",
+      revealedAnswer: "عمّان",
+      revealedSubmittedAnswer: "عمان",
+      revealedSubmittedName: "سعود",
+      lockedRed: false,
+      lockedBlue: false,
+      firstBuzzUid: "",
+      firstBuzzName: "",
+      firstBuzzTeam: "",
+      firstBuzzAtMs: 0,
+      redCorrect: 1,
+      updatedAt: new Date(Date.now() - 40),
+    })
+  );
+
+  // Host can kick a player (remove from memberUids/redPlayerUids and add to kickedUids) and update /players doc
+  await assertSucceeds(
+    hostRoomRef.update({
+      memberUids: [ALICE_UID, "anon_p2"],
+      redPlayerUids: [],
+      playerNames: ["نورة"],
+      kickedUids: ["anon_p1"],
+      updatedAt: new Date(Date.now() - 30),
+    })
+  );
+  await assertSucceeds(
+    hostRoomRef.collection("players").doc("anon_p1").update({
+      kicked: true,
+      lastSeenAt: new Date(Date.now() - 25),
+    })
+  );
+  // Kicked player can no longer read room or buzz
+  await assertFails(p1RoomRef.get());
+
+  // Host deletes subcollections (private, submissions, players) BEFORE deleting room
+  await assertSucceeds(hostStateRef.delete());
+  await assertSucceeds(subRefHost.delete());
+  await assertSucceeds(hostRoomRef.collection("players").doc("anon_p1").delete());
+  await assertSucceeds(hostRoomRef.collection("players").doc("anon_p2").delete());
+  await assertFails(p2RoomRef.delete());
+  await assertSucceeds(hostRoomRef.delete());
+
+  // Present mode ("حاضر"): public room doc must NEVER contain question text OR revealed answer
+  const presentCode = "P4N8R3";
+  const presentRef = hostDb.collection("presenter_rooms").doc(presentCode);
+  await assertSucceeds(
+    presentRef.set({
+      ...baseRoom,
+      roomCode: presentCode,
+      presenceMode: "present",
+    })
+  );
+  await assertFails(
+    presentRef.update({
+      status: "playing",
+      questionState: "reading",
+      publicQuestionText: "سؤال سري",
+      updatedAt: new Date(Date.now() - 20),
+    })
+  );
+  await assertFails(
+    presentRef.update({
+      status: "playing",
+      questionState: "resolved",
+      revealedAnswer: "إجابة سرية",
+      updatedAt: new Date(Date.now() - 15),
+    })
+  );
+  await assertSucceeds(
+    presentRef.update({
+      status: "playing",
+      questionState: "resolved",
+      publicQuestionText: "",
+      revealedAnswer: "",
+      revealedSubmittedAnswer: "",
+      revealedSubmittedName: "",
+      updatedAt: new Date(Date.now() - 10),
+    })
+  );
+  await assertSucceeds(presentRef.delete());
+});
+
+
 

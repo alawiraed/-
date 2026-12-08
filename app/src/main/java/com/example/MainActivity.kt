@@ -55,10 +55,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ai.AnswerJudgeViewModel
 import com.example.ai.JudgeUiState
 import com.example.ai.configureAppCheck
+import com.example.auth.AuthGateway
 import com.example.data.GoogleAuthHelper
 import com.example.data.MatchRecord
 import com.example.data.OnlineRoom
 import com.example.data.OnlineRoomRepository
+import com.example.data.PresenterHostState
+import com.example.data.PresenterPlayer
+import com.example.data.PresenterRoom
+import com.example.data.PresenterRoomRepository
+import com.example.data.PresenterSubmission
 import com.example.data.QuestionReportRepository
 import com.example.data.UserProfile
 import com.example.data.UserProfileRepository
@@ -80,6 +86,7 @@ class MainActivity : ComponentActivity() {
 
   private var pendingExportJson: String? = null
   private var incomingRoomInvite by mutableStateOf<String?>(null)
+  private var incomingPresenterInvite by mutableStateOf<String?>(null)
   private var lastFullscreen: Boolean = false
   private var lastInGameScreen: Boolean = false
 
@@ -98,6 +105,11 @@ class MainActivity : ComponentActivity() {
 
   private fun parseRoomInviteFromIntent(intent: Intent?) {
     val dataStr = intent?.dataString ?: return
+    val presenterExtracted = PresenterRoomRepository.extractPresenterRoomCode(dataStr)
+    if (presenterExtracted != null && (dataStr.contains("p_room=") || dataStr.contains("presenter/"))) {
+      incomingPresenterInvite = presenterExtracted
+      return
+    }
     val extracted = OnlineRoomRepository.extractRoomCode(dataStr)
     if (extracted != null) {
       incomingRoomInvite = extracted
@@ -117,6 +129,8 @@ class MainActivity : ComponentActivity() {
           isDarkTheme = isDarkTheme,
           pendingRoomInvite = incomingRoomInvite,
           onConsumeRoomInvite = { incomingRoomInvite = null },
+          pendingPresenterInvite = incomingPresenterInvite,
+          onConsumePresenterInvite = { incomingPresenterInvite = null },
           onThemeChanged = { dark ->
             isDarkTheme = dark
             applySystemBarTheme(dark)
@@ -134,7 +148,7 @@ class MainActivity : ComponentActivity() {
             createJsonLauncher.launch(safeName)
           },
           onShareInvite = { roomCode, shareLink ->
-            val shareText = "تعال نلعب خلية الحروف أونلاين!\nرمز الغرفة: $roomCode\nرابط الانضمام: $shareLink"
+            val shareText = "تعال نلعب خلية الحروف!\nرمز الغرفة: $roomCode\nرابط الانضمام: $shareLink"
             val sendIntent =
               Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
@@ -388,12 +402,151 @@ private fun buildRoomStateJson(
     .toString()
 }
 
+private fun buildPresenterStateJson(
+  user: FirebaseUser?,
+  room: PresenterRoom?,
+  players: List<PresenterPlayer>,
+  hostState: PresenterHostState?,
+  submissions: List<PresenterSubmission>,
+  activeCode: String?,
+  isLoading: Boolean,
+  error: String?,
+): String {
+  val code = room?.roomCode?.takeIf { it.isNotBlank() } ?: activeCode ?: ""
+  val uid = user?.uid ?: ""
+  val isHost = room != null && uid.isNotBlank() && room.hostUid == uid
+  val myPlayer = players.firstOrNull { it.uid == uid }
+  val myTeam = when {
+    room == null || uid.isBlank() -> ""
+    uid in room.redPlayerUids -> "red"
+    uid in room.bluePlayerUids -> "blue"
+    else -> myPlayer?.team ?: ""
+  }
+  val shareLink =
+    if (code.isNotBlank()) {
+      "https://ais-pre-tppf6vs7wj6lbzsmexruka-68197029196.europe-west2.run.app/?p_room=$code"
+    } else ""
+  val deepLink = if (code.isNotBlank()) "letterhive://presenter/$code" else ""
+
+  val playersJson = JSONArray()
+  players.sortedBy { it.joinedAt?.toDate()?.time ?: 0L }.forEach { p ->
+    playersJson.put(
+      JSONObject().apply {
+        put("uid", p.uid)
+        put("name", p.name)
+        put("team", p.team)
+        put("connected", p.connected)
+        put("foulUntilMs", p.foulUntilMs)
+        put("kicked", p.kicked)
+        put("lastSeenAtMs", p.lastSeenAt?.toDate()?.time ?: 0L)
+      }
+    )
+  }
+
+  val hostPrivateJson = if (isHost && hostState != null) {
+    JSONObject().apply {
+      put("questionId", hostState.questionId)
+      put("questionLetter", hostState.questionLetter)
+      put("questionType", hostState.questionType)
+      put("questionText", hostState.questionText)
+      put("questionAnswer", hostState.questionAnswer)
+      put("questionAlts", JSONArray(hostState.questionAlts))
+    }
+  } else {
+    JSONObject.NULL
+  }
+
+  val curToken = room?.buzzToken.orEmpty()
+  val activeSub = if (isHost && curToken.isNotBlank()) {
+    submissions.firstOrNull { it.buzzToken == curToken }
+  } else null
+  val submissionJson = if (activeSub != null) {
+    JSONObject().apply {
+      put("uid", activeSub.uid)
+      put("playerName", activeSub.playerName)
+      put("team", activeSub.team)
+      put("buzzToken", activeSub.buzzToken)
+      put("answerText", activeSub.answerText)
+      put("submittedAtMs", activeSub.submittedAt?.toDate()?.time ?: 0L)
+    }
+  } else {
+    JSONObject.NULL
+  }
+
+  return JSONObject()
+    .apply {
+      put("active", room != null && room.status != "closed")
+      put("roomCode", code)
+      put("shareLink", shareLink)
+      put("deepLink", deepLink)
+      put("myUid", uid)
+      put("isHost", isHost)
+      put("myTeam", myTeam)
+      put("myName", myPlayer?.name ?: "")
+      put("myFoulUntilMs", myPlayer?.foulUntilMs ?: 0L)
+      put("kicked", (uid.isNotBlank() && room != null && uid in room.kickedUids) || (myPlayer?.kicked == true))
+      put("hostUid", room?.hostUid ?: "")
+      put("hostName", room?.hostName ?: "")
+      put("status", room?.status ?: "")
+      put("presenceMode", room?.presenceMode ?: "present")
+      put("foulPenaltyEnabled", room?.foulPenaltyEnabled ?: true)
+      put("autoOpenBuzzer", room?.autoOpenBuzzer ?: true)
+      put("allowMidGameJoin", room?.allowMidGameJoin ?: false)
+      put("redName", room?.redName ?: "الفريق الأول")
+      put("blueName", room?.blueName ?: "الفريق الثاني")
+      put("redColor", room?.redColor ?: "purple")
+      put("blueColor", room?.blueColor ?: "lilac")
+      put("redTone", room?.redTone ?: "classic_low")
+      put("blueTone", room?.blueTone ?: "crystal_bell")
+      put("boardSize", room?.boardSize ?: 5)
+      put("difficultyMode", room?.difficultyMode ?: "progressive")
+      put("totalRounds", room?.totalRounds ?: 1)
+      put("currentRound", room?.currentRound ?: 1)
+      put("redRoundWins", room?.redRoundWins ?: 0)
+      put("blueRoundWins", room?.blueRoundWins ?: 0)
+      put("turn", room?.turn ?: "red")
+      put("boardLetters", JSONArray(room?.boardLetters ?: emptyList<String>()))
+      put("boardOwners", JSONArray(room?.boardOwners ?: emptyList<String>()))
+      put("selectedR", room?.selectedR ?: -1)
+      put("selectedC", room?.selectedC ?: -1)
+      put("questionState", room?.questionState ?: "pick_cell")
+      put("buzzToken", room?.buzzToken ?: "")
+      put("questionLetter", room?.questionLetter ?: "")
+      put("questionType", room?.questionType ?: "")
+      put("publicQuestionText", room?.publicQuestionText ?: "")
+      put("revealedAnswer", room?.revealedAnswer ?: "")
+      put("revealedSubmittedAnswer", room?.revealedSubmittedAnswer ?: "")
+      put("revealedSubmittedName", room?.revealedSubmittedName ?: "")
+      put("firstBuzzUid", room?.firstBuzzUid ?: "")
+      put("firstBuzzName", room?.firstBuzzName ?: "")
+      put("firstBuzzTeam", room?.firstBuzzTeam ?: "")
+      put("firstBuzzAtMs", room?.firstBuzzAtMs ?: 0L)
+      put("buzzOpenedAtMs", room?.buzzOpenedAtMs ?: 0L)
+      put("answerDeadlineMs", room?.answerDeadlineMs ?: 0L)
+      put("lockedRed", room?.lockedRed ?: false)
+      put("lockedBlue", room?.lockedBlue ?: false)
+      put("redCorrect", room?.redCorrect ?: 0)
+      put("blueCorrect", room?.blueCorrect ?: 0)
+      put("winnerTeam", room?.winnerTeam ?: "")
+      put("winningPath", JSONArray(room?.winningPath ?: emptyList<String>()))
+      put("matchStartedAtMs", room?.matchStartedAtMs ?: 0L)
+      put("players", playersJson)
+      put("hostPrivate", hostPrivateJson)
+      put("latestSubmission", submissionJson)
+      put("isLoading", isLoading)
+      put("error", error ?: "")
+    }
+    .toString()
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun LetterHiveScreen(
   isDarkTheme: Boolean,
   pendingRoomInvite: String?,
   onConsumeRoomInvite: () -> Unit,
+  pendingPresenterInvite: String?,
+  onConsumePresenterInvite: () -> Unit,
   onThemeChanged: (Boolean) -> Unit,
   onToggleImmersive: (Boolean) -> Unit,
   onSetInGameScreen: (Boolean) -> Unit,
@@ -409,6 +562,7 @@ fun LetterHiveScreen(
   val credentialManager = remember(context) { CredentialManager.create(context) }
   val userProfileRepository = remember(context) { UserProfileRepository(context.applicationContext) }
   val onlineRoomRepository = remember(context) { OnlineRoomRepository(context.applicationContext) }
+  val presenterRoomRepository = remember(context) { PresenterRoomRepository(context.applicationContext) }
   val questionReportRepository = remember(context) { QuestionReportRepository(context.applicationContext) }
   val answerJudgeViewModel: AnswerJudgeViewModel = viewModel()
   val judgeUiState by answerJudgeViewModel.uiState.collectAsStateWithLifecycle()
@@ -426,6 +580,14 @@ fun LetterHiveScreen(
   var onlineRoom by remember { mutableStateOf<OnlineRoom?>(null) }
   var isRoomLoading by remember { mutableStateOf(false) }
   var roomError by remember { mutableStateOf<String?>(null) }
+
+  var activePresenterCode by remember { mutableStateOf<String?>(null) }
+  var presenterRoom by remember { mutableStateOf<PresenterRoom?>(null) }
+  var presenterPlayers by remember { mutableStateOf<List<PresenterPlayer>>(emptyList()) }
+  var presenterHostState by remember { mutableStateOf<PresenterHostState?>(null) }
+  var presenterSubmissions by remember { mutableStateOf<List<PresenterSubmission>>(emptyList()) }
+  var isPresenterLoading by remember { mutableStateOf(false) }
+  var presenterError by remember { mutableStateOf<String?>(null) }
 
   var isImmersive by remember { mutableStateOf(false) }
   var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -497,6 +659,12 @@ fun LetterHiveScreen(
       activeRoomCode = null
       onlineRoom = null
       roomError = null
+      activePresenterCode = null
+      presenterRoom = null
+      presenterPlayers = emptyList()
+      presenterHostState = null
+      presenterSubmissions = emptyList()
+      presenterError = null
     }
   }
 
@@ -555,6 +723,64 @@ fun LetterHiveScreen(
     }
   }
 
+  key(currentUser?.uid, activePresenterCode) {
+    val uid = currentUser?.uid
+    val pCode = activePresenterCode
+    if (uid != null && !pCode.isNullOrBlank()) {
+      LaunchedEffect("p_room_${uid}_$pCode") {
+        presenterRoomRepository
+          .observeRoom(pCode)
+          .catch { error ->
+            val isFirestoreError =
+              generateSequence(error) { it.cause }.any { it is FirebaseFirestoreException }
+            if (!isFirestoreError && error is CancellationException) throw error
+            presenterError = "هذه الغرفة لم تعد متاحة"
+          }
+          .collect { room ->
+            presenterRoom = room
+          }
+      }
+      LaunchedEffect("p_players_${uid}_$pCode") {
+        presenterRoomRepository
+          .observePlayers(pCode)
+          .catch { error ->
+            val isFirestoreError =
+              generateSequence(error) { it.cause }.any { it is FirebaseFirestoreException }
+            if (!isFirestoreError && error is CancellationException) throw error
+          }
+          .collect { list ->
+            presenterPlayers = list
+          }
+      }
+    }
+  }
+
+  key(currentUser?.uid, activePresenterCode, presenterRoom?.hostUid) {
+    val uid = currentUser?.uid
+    val pCode = activePresenterCode
+    if (uid != null && !pCode.isNullOrBlank() && presenterRoom?.hostUid == uid) {
+      LaunchedEffect("p_host_${uid}_$pCode") {
+        presenterRoomRepository
+          .observeHostState(pCode)
+          .catch { _ -> }
+          .collect { st ->
+            presenterHostState = st
+          }
+      }
+      LaunchedEffect("p_subs_${uid}_$pCode") {
+        presenterRoomRepository
+          .observeSubmissions(pCode)
+          .catch { _ -> }
+          .collect { list ->
+            presenterSubmissions = list
+          }
+      }
+    } else {
+      presenterHostState = null
+      presenterSubmissions = emptyList()
+    }
+  }
+
   val authStateJson = remember(currentUser, userProfile, matchHistory, isAuthLoading, authError) {
     buildAuthStateJson(currentUser, userProfile, matchHistory, isAuthLoading, authError)
   }
@@ -564,7 +790,30 @@ fun LetterHiveScreen(
     buildRoomStateJson(currentUser, onlineRoom, activeRoomCode, isRoomLoading, roomError)
   }
   val latestRoomStateJson by rememberUpdatedState(roomStateJson)
+  val presenterStateJson = remember(
+    currentUser,
+    presenterRoom,
+    presenterPlayers,
+    presenterHostState,
+    presenterSubmissions,
+    activePresenterCode,
+    isPresenterLoading,
+    presenterError,
+  ) {
+    buildPresenterStateJson(
+      user = currentUser,
+      room = presenterRoom,
+      players = presenterPlayers,
+      hostState = presenterHostState,
+      submissions = presenterSubmissions,
+      activeCode = activePresenterCode,
+      isLoading = isPresenterLoading,
+      error = presenterError,
+    )
+  }
+  val latestPresenterStateJson by rememberUpdatedState(presenterStateJson)
   val latestPendingInvite by rememberUpdatedState(pendingRoomInvite)
+  val latestPendingPresenterInvite by rememberUpdatedState(pendingPresenterInvite)
 
   LaunchedEffect(authStateJson, webViewRef) {
     webViewRef?.evaluateJavascript(
@@ -580,12 +829,30 @@ fun LetterHiveScreen(
     )
   }
 
+  LaunchedEffect(presenterStateJson, webViewRef) {
+    webViewRef?.evaluateJavascript(
+      "window.onAndroidPresenterState && window.onAndroidPresenterState($presenterStateJson)",
+      null,
+    )
+  }
+
   LaunchedEffect(pendingRoomInvite, webViewRef) {
     val invite = pendingRoomInvite
     if (!invite.isNullOrBlank() && webViewRef != null) {
       val quoted = JSONObject.quote(invite)
       webViewRef?.evaluateJavascript(
         "window.onAndroidRoomInvite && window.onAndroidRoomInvite($quoted)",
+        null,
+      )
+    }
+  }
+
+  LaunchedEffect(pendingPresenterInvite, webViewRef) {
+    val invite = pendingPresenterInvite
+    if (!invite.isNullOrBlank() && webViewRef != null) {
+      val quoted = JSONObject.quote(invite)
+      webViewRef?.evaluateJavascript(
+        "window.onAndroidPresenterInvite && window.onAndroidPresenterInvite($quoted)",
         null,
       )
     }
@@ -1000,6 +1267,171 @@ fun LetterHiveScreen(
                   }
                 }
               },
+              onCreatePresenterRoom = { redColor, blueColor, redTone, blueTone, redName, blueName, boardSize, totalRounds, difficultyMode, presenceMode, foulPenaltyEnabled, autoOpenBuzzer ->
+                coroutineScope.launch(Dispatchers.Main) {
+                  isPresenterLoading = true
+                  presenterError = null
+                  val sessionRes = AuthGateway.ensureHostSession(ctx, credentialManager)
+                  val hostUser = sessionRes.getOrNull()
+                  if (hostUser == null) {
+                    isPresenterLoading = false
+                    presenterError = sessionRes.exceptionOrNull()?.localizedMessage ?: "يتطلب إنشاء غرفة المقدّم تسجيل الدخول بحساب Google"
+                    return@launch
+                  }
+                  val res = presenterRoomRepository.createRoom(
+                    user = hostUser,
+                    redColor = redColor,
+                    blueColor = blueColor,
+                    redTone = redTone,
+                    blueTone = blueTone,
+                    redName = redName,
+                    blueName = blueName,
+                    boardSize = boardSize,
+                    totalRounds = totalRounds,
+                    difficultyMode = difficultyMode,
+                    presenceMode = presenceMode,
+                    foulPenaltyEnabled = foulPenaltyEnabled,
+                    autoOpenBuzzer = autoOpenBuzzer,
+                  )
+                  isPresenterLoading = false
+                  res.onSuccess { code ->
+                    presenterRoom = null
+                    presenterPlayers = emptyList()
+                    activePresenterCode = code
+                  }
+                  res.onFailure { err ->
+                    presenterError = err.localizedMessage ?: "تعذّر إنشاء غرفة المقدّم"
+                  }
+                }
+              },
+              onJoinPresenterRoom = { codeOrLink, nickname, preferredTeam ->
+                coroutineScope.launch(Dispatchers.Main) {
+                  isPresenterLoading = true
+                  presenterError = null
+                  val sessionRes = AuthGateway.ensurePresenterPlayerSession(ctx, credentialManager)
+                  val joinUser = sessionRes.getOrNull()
+                  if (joinUser == null) {
+                    isPresenterLoading = false
+                    presenterError = sessionRes.exceptionOrNull()?.localizedMessage ?: "تعذّر إتمام الجلسة للانضمام"
+                    return@launch
+                  }
+                  val res = presenterRoomRepository.joinRoom(
+                    user = joinUser,
+                    rawCodeOrLink = codeOrLink,
+                    rawNickname = nickname,
+                    preferredTeam = preferredTeam,
+                  )
+                  isPresenterLoading = false
+                  res.onSuccess { code ->
+                    presenterRoom = null
+                    presenterPlayers = emptyList()
+                    activePresenterCode = code
+                  }
+                  res.onFailure { err ->
+                    presenterError = err.localizedMessage ?: "تعذّر الانضمام إلى الغرفة"
+                  }
+                }
+              },
+              onLeavePresenterRoom = {
+                val code = activePresenterCode
+                activePresenterCode = null
+                presenterRoom = null
+                presenterPlayers = emptyList()
+                presenterHostState = null
+                presenterSubmissions = emptyList()
+                presenterError = null
+                if (!code.isNullOrBlank()) {
+                  coroutineScope.launch {
+                    presenterRoomRepository.closeOrLeaveRoom(code)
+                  }
+                }
+              },
+              onSyncPresenterRoomJson = { updatesJson ->
+                val code = activePresenterCode
+                if (!code.isNullOrBlank()) {
+                  coroutineScope.launch {
+                    val res = presenterRoomRepository.syncHostRoomJson(code, updatesJson)
+                    res.onFailure { err -> presenterError = err.localizedMessage ?: "تعذّر تحديث حالة الغرفة" }
+                  }
+                }
+              },
+              onSavePresenterPrivateQuestion = { jsonStr ->
+                val code = activePresenterCode
+                if (!code.isNullOrBlank()) {
+                  coroutineScope.launch {
+                    presenterRoomRepository.savePrivateHostQuestion(code, jsonStr)
+                  }
+                }
+              },
+              onMovePresenterPlayer = { targetUid, targetTeam ->
+                val code = activePresenterCode
+                if (!code.isNullOrBlank()) {
+                  coroutineScope.launch {
+                    val res = presenterRoomRepository.movePlayerTeam(code, targetUid, targetTeam)
+                    res.onFailure { err -> presenterError = err.localizedMessage ?: "تعذّر نقل اللاعب" }
+                  }
+                }
+              },
+              onKickPresenterPlayer = { targetUid ->
+                val code = activePresenterCode
+                if (!code.isNullOrBlank()) {
+                  coroutineScope.launch {
+                    val res = presenterRoomRepository.kickPlayer(code, targetUid)
+                    res.onFailure { err -> presenterError = err.localizedMessage ?: "تعذّر طرد اللاعب" }
+                  }
+                }
+              },
+              onClaimPresenterBuzz = { playerName, team ->
+                val code = activePresenterCode
+                if (!code.isNullOrBlank()) {
+                  coroutineScope.launch(Dispatchers.Main) {
+                    val res = presenterRoomRepository.claimFirstBuzz(code, playerName, team)
+                    val payload = JSONObject().apply {
+                      put("ok", res.isSuccess)
+                      put("won", res.getOrDefault(false))
+                      put("error", res.exceptionOrNull()?.localizedMessage ?: "")
+                    }.toString()
+                    webViewRef?.evaluateJavascript(
+                      "window.onAndroidPresenterBuzzResult && window.onAndroidPresenterBuzzResult($payload)",
+                      null,
+                    )
+                  }
+                }
+              },
+              onSubmitPresenterAbsentAnswer = { buzzToken, playerName, team, answerText ->
+                val code = activePresenterCode
+                if (!code.isNullOrBlank()) {
+                  coroutineScope.launch(Dispatchers.Main) {
+                    val res = presenterRoomRepository.submitAbsentAnswer(code, buzzToken, playerName, team, answerText)
+                    val payload = JSONObject().apply {
+                      put("ok", res.isSuccess)
+                      put("error", res.exceptionOrNull()?.localizedMessage ?: "")
+                    }.toString()
+                    webViewRef?.evaluateJavascript(
+                      "window.onAndroidPresenterSubmitResult && window.onAndroidPresenterSubmitResult($payload)",
+                      null,
+                    )
+                  }
+                }
+              },
+              onUpdatePresenterPresence = { connected, foulUntilMs ->
+                val code = activePresenterCode
+                if (!code.isNullOrBlank()) {
+                  coroutineScope.launch {
+                    presenterRoomRepository.updatePlayerPresence(
+                      roomCode = code,
+                      connected = connected,
+                      foulUntilMs = if (foulUntilMs >= 0L) foulUntilMs else null,
+                    )
+                  }
+                }
+              },
+              onGetPresenterStateJson = { latestPresenterStateJson },
+              onConsumePendingPresenterInvite = {
+                val inv = latestPendingPresenterInvite ?: ""
+                if (inv.isNotEmpty()) onConsumePresenterInvite()
+                inv
+              },
             ),
             "AndroidBridge",
           )
@@ -1018,6 +1450,7 @@ fun LetterHiveScreen(
                 super.onPageFinished(view, url)
                 val snapshot = latestAuthStateJson
                 val roomSnapshot = latestRoomStateJson
+                val presenterSnapshot = latestPresenterStateJson
                 view?.evaluateJavascript(
                   "window.onAndroidAuthState && window.onAndroidAuthState($snapshot)",
                   null,
@@ -1026,11 +1459,23 @@ fun LetterHiveScreen(
                   "window.onAndroidRoomState && window.onAndroidRoomState($roomSnapshot)",
                   null,
                 )
+                view?.evaluateJavascript(
+                  "window.onAndroidPresenterState && window.onAndroidPresenterState($presenterSnapshot)",
+                  null,
+                )
                 val invite = latestPendingInvite
                 if (!invite.isNullOrBlank()) {
                   val quoted = JSONObject.quote(invite)
                   view?.evaluateJavascript(
                     "window.onAndroidRoomInvite && window.onAndroidRoomInvite($quoted)",
+                    null,
+                  )
+                }
+                val pInvite = latestPendingPresenterInvite
+                if (!pInvite.isNullOrBlank()) {
+                  val quoted = JSONObject.quote(pInvite)
+                  view?.evaluateJavascript(
+                    "window.onAndroidPresenterInvite && window.onAndroidPresenterInvite($quoted)",
                     null,
                   )
                 }
@@ -1091,6 +1536,18 @@ class AndroidHiveBridge(
   private val onDeleteQuestionReport: (String) -> Unit,
   private val onJudgeAnswerWithAi: (String, String, String, String, String, String) -> Unit,
   private val onPickCustomQuestionsJson: () -> Unit,
+  private val onCreatePresenterRoom: (String, String, String, String, String, String, Int, Int, String, String, Boolean, Boolean) -> Unit,
+  private val onJoinPresenterRoom: (String, String, String) -> Unit,
+  private val onLeavePresenterRoom: () -> Unit,
+  private val onSyncPresenterRoomJson: (String) -> Unit,
+  private val onSavePresenterPrivateQuestion: (String) -> Unit,
+  private val onMovePresenterPlayer: (String, String) -> Unit,
+  private val onKickPresenterPlayer: (String) -> Unit,
+  private val onClaimPresenterBuzz: (String, String) -> Unit,
+  private val onSubmitPresenterAbsentAnswer: (String, String, String, String) -> Unit,
+  private val onUpdatePresenterPresence: (Boolean, Long) -> Unit,
+  private val onGetPresenterStateJson: () -> String,
+  private val onConsumePendingPresenterInvite: () -> String,
 ) {
   private val prefs by lazy {
     context.applicationContext.getSharedPreferences("letterhive_prefs", Context.MODE_PRIVATE)
@@ -1340,5 +1797,96 @@ class AndroidHiveBridge(
   fun saveCustomQuestionsJson(jsonStr: String) {
     val safeJson = if (jsonStr.length <= 2 * 1024 * 1024) jsonStr else "[]"
     prefs.edit().putString("custom_questions_json", safeJson).apply()
+  }
+
+  @JavascriptInterface
+  fun createPresenterRoom(
+    redColor: String,
+    blueColor: String,
+    redTone: String,
+    blueTone: String,
+    redName: String,
+    blueName: String,
+    boardSize: Int,
+    totalRounds: Int,
+    difficultyMode: String,
+    presenceMode: String,
+    foulPenaltyEnabled: Boolean,
+    autoOpenBuzzer: Boolean,
+  ) {
+    onCreatePresenterRoom(
+      redColor,
+      blueColor,
+      redTone,
+      blueTone,
+      redName,
+      blueName,
+      boardSize,
+      totalRounds,
+      difficultyMode,
+      presenceMode,
+      foulPenaltyEnabled,
+      autoOpenBuzzer,
+    )
+  }
+
+  @JavascriptInterface
+  fun joinPresenterRoom(codeOrLink: String, nickname: String, preferredTeam: String) {
+    onJoinPresenterRoom(codeOrLink, nickname, preferredTeam)
+  }
+
+  @JavascriptInterface
+  fun leavePresenterRoom() {
+    onLeavePresenterRoom()
+  }
+
+  @JavascriptInterface
+  fun syncPresenterRoomJson(updatesJson: String) {
+    onSyncPresenterRoomJson(updatesJson)
+  }
+
+  @JavascriptInterface
+  fun savePresenterPrivateQuestion(jsonStr: String) {
+    onSavePresenterPrivateQuestion(jsonStr)
+  }
+
+  @JavascriptInterface
+  fun movePresenterPlayer(targetUid: String, targetTeam: String) {
+    onMovePresenterPlayer(targetUid, targetTeam)
+  }
+
+  @JavascriptInterface
+  fun kickPresenterPlayer(targetUid: String) {
+    onKickPresenterPlayer(targetUid)
+  }
+
+  @JavascriptInterface
+  fun claimPresenterBuzz(playerName: String, team: String) {
+    onClaimPresenterBuzz(playerName, team)
+  }
+
+  @JavascriptInterface
+  fun submitPresenterAbsentAnswer(
+    buzzToken: String,
+    playerName: String,
+    team: String,
+    answerText: String,
+  ) {
+    onSubmitPresenterAbsentAnswer(buzzToken, playerName, team, answerText)
+  }
+
+  @JavascriptInterface
+  fun updatePresenterPresence(connected: Boolean, foulUntilMs: Long) {
+    onUpdatePresenterPresence(connected, foulUntilMs)
+  }
+
+  @JavascriptInterface
+  fun getPresenterStateJson(): String {
+    return onGetPresenterStateJson()
+  }
+
+  @JavascriptInterface
+  fun consumePendingPresenterInvite(): String {
+    return onConsumePendingPresenterInvite()
   }
 }

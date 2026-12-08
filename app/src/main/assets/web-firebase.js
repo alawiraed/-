@@ -42,6 +42,23 @@
   let unsubHistory = null;
   let unsubRoom = null;
   const INVITE_SESSION_KEY = "lh_pending_room_invite";
+  const PRESENTER_INVITE_SESSION_KEY = "lh_pending_presenter_invite";
+  const MAX_OPEN_PRESENTER_ROOMS = 3;
+  const STALE_PRESENTER_AGE_MS = 4 * 60 * 60 * 1000;
+  const PRESENTER_TTL_MS = 24 * 60 * 60 * 1000;
+  const CLOSED_PRESENTER_TTL_MS = 60 * 60 * 1000;
+
+  let activePresenterCode = "";
+  let presenterRoom = null;
+  let presenterPlayers = [];
+  let presenterHostState = null;
+  let presenterSubmissions = [];
+  let isPresenterLoading = false;
+  let presenterError = "";
+  let unsubPresenterRoom = null;
+  let unsubPresenterPlayers = null;
+  let unsubPresenterHostState = null;
+  let unsubPresenterSubs = null;
 
   function extractRoomCode(rawInput) {
     if (!rawInput || typeof rawInput !== "string") return "";
@@ -52,6 +69,23 @@
     if (pMatch) return pMatch[1].toUpperCase();
     const upper = trimmed.toUpperCase();
     return /^[A-Z0-9]{6}$/.test(upper) ? upper : "";
+  }
+
+  function extractPresenterCode(rawInput) {
+    if (!rawInput || typeof rawInput !== "string") return "";
+    const trimmed = rawInput.trim();
+    const qMatch = trimmed.match(/[?&#]p_room=([A-Za-z0-9]{6})/);
+    if (qMatch) {
+      const c = qMatch[1].toUpperCase();
+      return /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/.test(c) ? c : "";
+    }
+    const pMatch = trimmed.match(/presenter\/([A-Za-z0-9]{6})/);
+    if (pMatch) {
+      const c = pMatch[1].toUpperCase();
+      return /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/.test(c) ? c : "";
+    }
+    const upper = trimmed.toUpperCase();
+    return /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/.test(upper) ? upper : "";
   }
 
   function readStoredInvite() {
@@ -76,8 +110,79 @@
     } catch (_) {}
   }
 
+  function readStoredPresenterInvite() {
+    try {
+      return extractPresenterCode(sessionStorage.getItem(PRESENTER_INVITE_SESSION_KEY) || "");
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function saveStoredPresenterInvite(rawCode) {
+    const clean = extractPresenterCode(rawCode || "");
+    try {
+      if (clean) sessionStorage.setItem(PRESENTER_INVITE_SESSION_KEY, clean);
+    } catch (_) {}
+    return clean;
+  }
+
+  function clearStoredPresenterInvite() {
+    try {
+      sessionStorage.removeItem(PRESENTER_INVITE_SESSION_KEY);
+    } catch (_) {}
+  }
+
   let pendingInvite = extractRoomCode(window.location.search || "") || extractRoomCode(window.location.hash || "") || readStoredInvite();
   if (pendingInvite) saveStoredInvite(pendingInvite);
+
+  let pendingPresenterInvite =
+    extractPresenterCode(window.location.search || "") ||
+    extractPresenterCode(window.location.hash || "") ||
+    readStoredPresenterInvite();
+  if (pendingPresenterInvite) saveStoredPresenterInvite(pendingPresenterInvite);
+
+  /**
+   * Isolated web auth boundary. Switching player join auth later requires changing
+   * only AuthGateway.ensurePresenterPlayerSession.
+   */
+  const AuthGateway = {
+    async signInWithGoogle() {
+      await ensureFirebase();
+      if (auth.currentUser && !auth.currentUser.isAnonymous) return auth.currentUser;
+      try {
+        const cred = await sdk.signInWithPopup(auth, provider);
+        if (cred && cred.user) {
+          currentUser = cred.user;
+          return cred.user;
+        }
+      } catch (popupErr) {
+        if (popupErr && popupErr.code === "auth/popup-blocked") {
+          try {
+            sessionStorage.setItem("lh_pending_redirect", "1");
+            if (pendingInvite) saveStoredInvite(pendingInvite);
+            if (pendingPresenterInvite) saveStoredPresenterInvite(pendingPresenterInvite);
+          } catch (_) {}
+          await sdk.signInWithRedirect(auth, provider);
+          return null;
+        }
+        throw new Error(formatWebAuthError(popupErr));
+      }
+      throw new Error("تعذّر إتمام تسجيل الدخول بحساب Google");
+    },
+
+    async ensureHostSession() {
+      await ensureFirebase();
+      const u = auth.currentUser;
+      if (u && !u.isAnonymous) return u;
+      return this.signInWithGoogle();
+    },
+
+    async ensurePresenterPlayerSession() {
+      await ensureFirebase();
+      if (auth.currentUser) return auth.currentUser;
+      return this.signInWithGoogle();
+    },
+  };
 
   function displayNameFor(user) {
     if (!user) return "لاعب";
@@ -213,6 +318,116 @@
     };
   }
 
+  function buildPresenterState() {
+    const code = (presenterRoom && presenterRoom.roomCode) || activePresenterCode || "";
+    const uid = currentUser ? currentUser.uid : "";
+    const isHost = Boolean(presenterRoom && uid && presenterRoom.hostUid === uid);
+    const myPlayer = presenterPlayers.find((p) => p.uid === uid) || null;
+    let myTeam = "";
+    if (presenterRoom && uid) {
+      if (Array.isArray(presenterRoom.redPlayerUids) && presenterRoom.redPlayerUids.includes(uid)) myTeam = "red";
+      else if (Array.isArray(presenterRoom.bluePlayerUids) && presenterRoom.bluePlayerUids.includes(uid)) myTeam = "blue";
+      else if (myPlayer && myPlayer.team) myTeam = myPlayer.team;
+    }
+    const baseUrl = window.location.origin && window.location.origin !== "null"
+      ? `${window.location.origin}${window.location.pathname}`
+      : "";
+    const shareLink = code && baseUrl ? `${baseUrl}?p_room=${code}` : "";
+
+    const curToken = (presenterRoom && presenterRoom.buzzToken) || "";
+    const activeSub = isHost && curToken
+      ? (presenterSubmissions.find((s) => s.buzzToken === curToken) || null)
+      : null;
+
+    return {
+      active: Boolean(presenterRoom && presenterRoom.status !== "closed"),
+      roomCode: code,
+      shareLink,
+      deepLink: code ? `letterhive://presenter/${code}` : "",
+      myUid: uid,
+      isHost,
+      myTeam,
+      myName: (myPlayer && myPlayer.name) || "",
+      myFoulUntilMs: (myPlayer && Number(myPlayer.foulUntilMs)) || 0,
+      kicked: Boolean((uid && presenterRoom && Array.isArray(presenterRoom.kickedUids) && presenterRoom.kickedUids.includes(uid)) || (myPlayer && myPlayer.kicked)),
+      hostUid: (presenterRoom && presenterRoom.hostUid) || "",
+      hostName: (presenterRoom && presenterRoom.hostName) || "",
+      status: (presenterRoom && presenterRoom.status) || "",
+      presenceMode: (presenterRoom && presenterRoom.presenceMode) || "present",
+      foulPenaltyEnabled: presenterRoom ? presenterRoom.foulPenaltyEnabled !== false : true,
+      autoOpenBuzzer: presenterRoom ? presenterRoom.autoOpenBuzzer !== false : true,
+      allowMidGameJoin: Boolean(presenterRoom && presenterRoom.allowMidGameJoin),
+      redName: (presenterRoom && presenterRoom.redName) || "الفريق الأول",
+      blueName: (presenterRoom && presenterRoom.blueName) || "الفريق الثاني",
+      redColor: (presenterRoom && presenterRoom.redColor) || "purple",
+      blueColor: (presenterRoom && presenterRoom.blueColor) || "lilac",
+      redTone: (presenterRoom && presenterRoom.redTone) || "classic_low",
+      blueTone: (presenterRoom && presenterRoom.blueTone) || "crystal_bell",
+      boardSize: (presenterRoom && Number(presenterRoom.boardSize)) || 5,
+      difficultyMode: (presenterRoom && typeof presenterRoom.difficultyMode === "string") ? presenterRoom.difficultyMode : "progressive",
+      totalRounds: (presenterRoom && Number(presenterRoom.totalRounds)) || 1,
+      currentRound: (presenterRoom && Number(presenterRoom.currentRound)) || 1,
+      redRoundWins: (presenterRoom && Number(presenterRoom.redRoundWins)) || 0,
+      blueRoundWins: (presenterRoom && Number(presenterRoom.blueRoundWins)) || 0,
+      turn: (presenterRoom && presenterRoom.turn) || "red",
+      boardLetters: (presenterRoom && Array.isArray(presenterRoom.boardLetters)) ? presenterRoom.boardLetters : [],
+      boardOwners: (presenterRoom && Array.isArray(presenterRoom.boardOwners)) ? presenterRoom.boardOwners : [],
+      selectedR: presenterRoom && typeof presenterRoom.selectedR === "number" ? presenterRoom.selectedR : -1,
+      selectedC: presenterRoom && typeof presenterRoom.selectedC === "number" ? presenterRoom.selectedC : -1,
+      questionState: (presenterRoom && presenterRoom.questionState) || "pick_cell",
+      buzzToken: curToken,
+      questionLetter: (presenterRoom && presenterRoom.questionLetter) || "",
+      questionType: (presenterRoom && presenterRoom.questionType) || "",
+      publicQuestionText: (presenterRoom && presenterRoom.publicQuestionText) || "",
+      revealedAnswer: (presenterRoom && presenterRoom.revealedAnswer) || "",
+      revealedSubmittedAnswer: (presenterRoom && presenterRoom.revealedSubmittedAnswer) || "",
+      revealedSubmittedName: (presenterRoom && presenterRoom.revealedSubmittedName) || "",
+      firstBuzzUid: (presenterRoom && presenterRoom.firstBuzzUid) || "",
+      firstBuzzName: (presenterRoom && presenterRoom.firstBuzzName) || "",
+      firstBuzzTeam: (presenterRoom && presenterRoom.firstBuzzTeam) || "",
+      firstBuzzAtMs: (presenterRoom && Number(presenterRoom.firstBuzzAtMs)) || 0,
+      buzzOpenedAtMs: (presenterRoom && Number(presenterRoom.buzzOpenedAtMs)) || 0,
+      answerDeadlineMs: (presenterRoom && Number(presenterRoom.answerDeadlineMs)) || 0,
+      lockedRed: Boolean(presenterRoom && presenterRoom.lockedRed),
+      lockedBlue: Boolean(presenterRoom && presenterRoom.lockedBlue),
+      redCorrect: (presenterRoom && Number(presenterRoom.redCorrect)) || 0,
+      blueCorrect: (presenterRoom && Number(presenterRoom.blueCorrect)) || 0,
+      winnerTeam: (presenterRoom && presenterRoom.winnerTeam) || "",
+      winningPath: (presenterRoom && Array.isArray(presenterRoom.winningPath)) ? presenterRoom.winningPath : [],
+      matchStartedAtMs: (presenterRoom && Number(presenterRoom.matchStartedAtMs)) || 0,
+      players: presenterPlayers
+        .slice()
+        .sort((a, b) => tsToMs(a.joinedAt) - tsToMs(b.joinedAt))
+        .map((p) => ({
+          uid: p.uid || "",
+          name: p.name || "",
+          team: p.team || "red",
+          connected: Boolean(p.connected),
+          foulUntilMs: Number(p.foulUntilMs) || 0,
+          kicked: Boolean(p.kicked),
+          lastSeenAtMs: tsToMs(p.lastSeenAt),
+        })),
+      hostPrivate: isHost && presenterHostState ? {
+        questionId: presenterHostState.questionId || "",
+        questionLetter: presenterHostState.questionLetter || "",
+        questionType: presenterHostState.questionType || "",
+        questionText: presenterHostState.questionText || "",
+        questionAnswer: presenterHostState.questionAnswer || "",
+        questionAlts: Array.isArray(presenterHostState.questionAlts) ? presenterHostState.questionAlts : [],
+      } : null,
+      latestSubmission: activeSub ? {
+        uid: activeSub.uid || "",
+        playerName: activeSub.playerName || "",
+        team: activeSub.team || "red",
+        buzzToken: activeSub.buzzToken || "",
+        answerText: activeSub.answerText || "",
+        submittedAtMs: tsToMs(activeSub.submittedAt),
+      } : null,
+      isLoading: isPresenterLoading,
+      error: presenterError || "",
+    };
+  }
+
   function pushAuthState() {
     if (typeof window.onAndroidAuthState === "function") {
       window.onAndroidAuthState(buildAuthState());
@@ -222,6 +437,12 @@
   function pushRoomState() {
     if (typeof window.onAndroidRoomState === "function") {
       window.onAndroidRoomState(buildRoomState());
+    }
+  }
+
+  function pushPresenterState() {
+    if (typeof window.onAndroidPresenterState === "function") {
+      window.onAndroidPresenterState(buildPresenterState());
     }
   }
 
@@ -301,8 +522,16 @@
             onlineRoom = null;
             roomError = "";
             if (unsubRoom) { unsubRoom(); unsubRoom = null; }
+            clearPresenterSubscriptions();
+            activePresenterCode = "";
+            presenterRoom = null;
+            presenterPlayers = [];
+            presenterHostState = null;
+            presenterSubmissions = [];
+            presenterError = "";
             pushAuthState();
             pushRoomState();
+            pushPresenterState();
             return;
           }
 
@@ -348,11 +577,20 @@
           if (activeInvite && typeof window.onAndroidRoomInvite === "function") {
             window.onAndroidRoomInvite(activeInvite);
           }
+          const activePInvite = !activePresenterCode && !isPresenterLoading ? readStoredPresenterInvite() : "";
+          pendingPresenterInvite = "";
+          if (activePInvite && typeof window.onAndroidPresenterInvite === "function") {
+            window.onAndroidPresenterInvite(activePInvite);
+          }
         });
 
         const initialInv = pendingInvite || readStoredInvite();
         if (initialInv && typeof window.onAndroidRoomInvite === "function") {
           window.onAndroidRoomInvite(initialInv);
+        }
+        const initialPInv = pendingPresenterInvite || readStoredPresenterInvite();
+        if (initialPInv && typeof window.onAndroidPresenterInvite === "function") {
+          window.onAndroidPresenterInvite(initialPInv);
         }
         return true;
       })();
@@ -417,6 +655,77 @@
         roomError = (err && err.message) || "تعذّر الاتصال بالغرفة";
         pushRoomState();
       }
+    );
+  }
+
+  function clearPresenterSubscriptions() {
+    if (unsubPresenterRoom) { unsubPresenterRoom(); unsubPresenterRoom = null; }
+    if (unsubPresenterPlayers) { unsubPresenterPlayers(); unsubPresenterPlayers = null; }
+    if (unsubPresenterHostState) { unsubPresenterHostState(); unsubPresenterHostState = null; }
+    if (unsubPresenterSubs) { unsubPresenterSubs(); unsubPresenterSubs = null; }
+  }
+
+  function subscribePresenterRoom(code) {
+    clearPresenterSubscriptions();
+    if (!code) {
+      presenterRoom = null;
+      presenterPlayers = [];
+      presenterHostState = null;
+      presenterSubmissions = [];
+      pushPresenterState();
+      return;
+    }
+    const roomRef = sdk.doc(db, "presenter_rooms", code);
+    unsubPresenterRoom = sdk.onSnapshot(
+      roomRef,
+      (snap) => {
+        if (!snap.exists()) {
+          presenterRoom = null;
+          activePresenterCode = "";
+          clearPresenterSubscriptions();
+          pushPresenterState();
+          return;
+        }
+        const data = snap.data();
+        presenterRoom = data;
+        const uid = currentUser ? currentUser.uid : "";
+        const amHost = Boolean(uid && data && data.hostUid === uid);
+        if (amHost && !unsubPresenterHostState) {
+          unsubPresenterHostState = sdk.onSnapshot(
+            sdk.doc(db, "presenter_rooms", code, "private", "host_state"),
+            (hs) => {
+              presenterHostState = hs.exists() ? hs.data() : null;
+              pushPresenterState();
+            },
+            () => {}
+          );
+          unsubPresenterSubs = sdk.onSnapshot(
+            sdk.collection(db, "presenter_rooms", code, "submissions"),
+            (ss) => {
+              presenterSubmissions = ss.docs.map((d) => ({ id: d.id, ...d.data() }));
+              pushPresenterState();
+            },
+            () => {}
+          );
+        }
+        pushPresenterState();
+      },
+      (err) => {
+        if (err && err.code === "permission-denied") {
+          presenterError = "هذه الغرفة لم تعد متاحة";
+        } else {
+          presenterError = (err && err.message) || "تعذّر الاتصال بغرفة المقدّم";
+        }
+        pushPresenterState();
+      }
+    );
+    unsubPresenterPlayers = sdk.onSnapshot(
+      sdk.collection(db, "presenter_rooms", code, "players"),
+      (snap) => {
+        presenterPlayers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        pushPresenterState();
+      },
+      () => {}
     );
   }
 
@@ -1130,6 +1439,560 @@
           });
         }
       }
+    },
+
+    async deletePresenterSubcollections(code) {
+      try {
+        await sdk.deleteDoc(sdk.doc(db, "presenter_rooms", code, "private", "host_state"));
+      } catch (_) {}
+      for (const subName of ["players", "submissions"]) {
+        try {
+          const snap = await sdk.getDocs(sdk.collection(db, "presenter_rooms", code, subName));
+          if (snap.empty) continue;
+          const docs = snap.docs;
+          for (let i = 0; i < docs.length; i += 400) {
+            const batch = sdk.writeBatch(db);
+            docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+            await batch.commit();
+          }
+        } catch (_) {}
+      }
+    },
+
+    async createPresenterRoom(
+      redColor,
+      blueColor,
+      redTone,
+      blueTone,
+      redName,
+      blueName,
+      boardSize,
+      totalRounds,
+      difficultyMode,
+      presenceMode,
+      foulPenaltyEnabled,
+      autoOpenBuzzer
+    ) {
+      isPresenterLoading = true;
+      presenterError = "";
+      pushPresenterState();
+      try {
+        const user = await AuthGateway.ensureHostSession();
+        if (!user || user.isAnonymous) {
+          throw new Error("يتطلب إنشاء غرفة المقدّم تسجيل الدخول بحساب Google");
+        }
+        const hostedCol = sdk.collection(db, "users", user.uid, "hosted_presenter_rooms");
+        const hostedSnap = await sdk.getDocs(hostedCol);
+        const nowMs = Date.now();
+        let activeCount = 0;
+        for (const hDoc of hostedSnap.docs) {
+          const code = hDoc.id;
+          const rRef = sdk.doc(db, "presenter_rooms", code);
+          let rSnap = null;
+          try { rSnap = await sdk.getDoc(rRef); } catch (_) {}
+          const rData = rSnap && rSnap.exists() ? rSnap.data() : null;
+          const updMs = tsToMs((rData && rData.updatedAt) || (hDoc.data() && hDoc.data().createdAt));
+          const stale = !rSnap || !rSnap.exists() || !rData || rData.status === "closed" || (updMs > 0 && nowMs - updMs > STALE_PRESENTER_AGE_MS);
+          if (stale) {
+            if (rSnap && rSnap.exists() && rData && rData.hostUid === user.uid) {
+              await this.deletePresenterSubcollections(code);
+              try { await sdk.deleteDoc(rRef); } catch (_) {}
+            }
+            try { await sdk.deleteDoc(hDoc.ref); } catch (_) {}
+          } else {
+            activeCount++;
+          }
+        }
+        if (activeCount >= MAX_OPEN_PRESENTER_ROOMS) {
+          throw new Error(`لديك ${MAX_OPEN_PRESENTER_ROOMS} غرف مقدّم مفتوحة حالياً. أغلق إحداها قبل إنشاء غرفة جديدة.`);
+        }
+
+        let chosenCode = "";
+        for (let i = 0; i < 6; i++) {
+          const cand = generateCode();
+          let existingSnap = null;
+          try { existingSnap = await sdk.getDoc(sdk.doc(db, "presenter_rooms", cand)); } catch (_) {}
+          if (!existingSnap || !existingSnap.exists()) {
+            chosenCode = cand;
+            break;
+          }
+        }
+        if (!chosenCode) throw new Error("تعذّر توليد رمز غرفة فريد، حاول مجدداً");
+
+        const validDiffs = new Set(["1", "2", "3", "progressive"]);
+        const safeBoardSize = [3, 4, 5, 7].includes(Number(boardSize)) ? Number(boardSize) : 5;
+        const payload = {
+          roomCode: chosenCode,
+          hostUid: user.uid,
+          hostName: displayNameFor(user),
+          status: "lobby",
+          presenceMode: presenceMode === "absent" ? "absent" : "present",
+          foulPenaltyEnabled: Boolean(foulPenaltyEnabled),
+          autoOpenBuzzer: Boolean(autoOpenBuzzer),
+          allowMidGameJoin: false,
+          memberUids: [user.uid],
+          redPlayerUids: [],
+          bluePlayerUids: [],
+          playerNames: [],
+          kickedUids: [],
+          redName: String(redName || "").trim().slice(0, 60) || "الفريق الأول",
+          blueName: String(blueName || "").trim().slice(0, 60) || "الفريق الثاني",
+          redColor: VALID_COLORS.has(redColor) ? redColor : "purple",
+          blueColor: VALID_COLORS.has(blueColor) ? blueColor : "lilac",
+          redTone: VALID_TONES.has(redTone) ? redTone : "classic_low",
+          blueTone: VALID_TONES.has(blueTone) ? blueTone : "crystal_bell",
+          boardSize: safeBoardSize,
+          difficultyMode: validDiffs.has(String(difficultyMode)) ? String(difficultyMode) : "progressive",
+          totalRounds: Math.min(5, Math.max(1, Number(totalRounds) || 1)),
+          currentRound: 1,
+          redRoundWins: 0,
+          blueRoundWins: 0,
+          turn: "red",
+          boardLetters: [],
+          boardOwners: [],
+          selectedR: -1,
+          selectedC: -1,
+          questionState: "pick_cell",
+          buzzToken: "",
+          questionLetter: "",
+          questionType: "",
+          publicQuestionText: "",
+          revealedAnswer: "",
+          revealedSubmittedAnswer: "",
+          revealedSubmittedName: "",
+          firstBuzzUid: "",
+          firstBuzzName: "",
+          firstBuzzTeam: "",
+          firstBuzzAtMs: 0,
+          buzzOpenedAtMs: 0,
+          answerDeadlineMs: 0,
+          lockedRed: false,
+          lockedBlue: false,
+          redCorrect: 0,
+          blueCorrect: 0,
+          winnerTeam: "",
+          winningPath: [],
+          matchStartedAtMs: 0,
+          createdAt: sdk.serverTimestamp(),
+          updatedAt: sdk.serverTimestamp(),
+          expireAt: sdk.Timestamp.fromMillis(Date.now() + PRESENTER_TTL_MS),
+        };
+        const batch = sdk.writeBatch(db);
+        batch.set(sdk.doc(db, "presenter_rooms", chosenCode), payload);
+        batch.set(sdk.doc(db, "users", user.uid, "hosted_presenter_rooms", chosenCode), {
+          roomCode: chosenCode,
+          createdAt: sdk.serverTimestamp(),
+        });
+        await batch.commit();
+        activePresenterCode = chosenCode;
+        subscribePresenterRoom(chosenCode);
+      } catch (err) {
+        presenterError = (err && err.message) || "تعذّر إنشاء غرفة المقدّم";
+      } finally {
+        isPresenterLoading = false;
+        pushPresenterState();
+      }
+    },
+
+    async joinPresenterRoom(codeOrLink, nickname, preferredTeam = "auto") {
+      isPresenterLoading = true;
+      presenterError = "";
+      pushPresenterState();
+      try {
+        const code = extractPresenterCode(codeOrLink);
+        if (!code) throw new Error("أدخل رمز غرفة صحيح مكوّن من 6 أحرف");
+        saveStoredPresenterInvite(code);
+        const user = await AuthGateway.ensurePresenterPlayerSession();
+        if (!user) return;
+        pendingPresenterInvite = "";
+        clearStoredPresenterInvite();
+
+        const roomRef = sdk.doc(db, "presenter_rooms", code);
+        let snap;
+        try {
+          snap = await sdk.getDoc(roomRef);
+        } catch (getErr) {
+          if (getErr && getErr.code === "permission-denied") throw new Error("هذه الغرفة لم تعد متاحة");
+          throw getErr;
+        }
+        if (!snap.exists()) throw new Error("هذه الغرفة لم تعد متاحة");
+        const room = snap.data();
+        if (room.status === "closed") throw new Error("هذه الغرفة لم تعد متاحة");
+        if (Array.isArray(room.kickedUids) && room.kickedUids.includes(user.uid)) {
+          throw new Error("تم استبعادك من هذه الغرفة");
+        }
+        if (Array.isArray(room.memberUids) && room.memberUids.includes(user.uid)) {
+          if (room.hostUid !== user.uid) {
+            try {
+              await sdk.updateDoc(sdk.doc(db, "presenter_rooms", code, "players", user.uid), {
+                connected: true,
+                lastSeenAt: sdk.serverTimestamp(),
+              });
+            } catch (_) {}
+          }
+          activePresenterCode = code;
+          subscribePresenterRoom(code);
+          return;
+        }
+        if (room.status !== "lobby" && !room.allowMidGameJoin) {
+          throw new Error("الانضمام مغلق بعد بدء المباراة حتى يفتحه المقدّم");
+        }
+        const redUids = Array.isArray(room.redPlayerUids) ? room.redPlayerUids : [];
+        const blueUids = Array.isArray(room.bluePlayerUids) ? room.bluePlayerUids : [];
+        const names = Array.isArray(room.playerNames) ? room.playerNames : [];
+        if (redUids.length >= 3 && blueUids.length >= 3) {
+          throw new Error("الغرفة ممتلئة");
+        }
+        const cleanName = String(nickname || "").trim().replace(/\s+/g, " ");
+        if (cleanName.length < 2 || cleanName.length > 20 || !/^[\p{Script=Arabic}a-zA-Z0-9 _-]+$/u.test(cleanName) || !/[\p{Script=Arabic}a-zA-Z0-9]/u.test(cleanName)) {
+          throw new Error("يجب أن يكون الاسم بين حرفين و20 حرفاً بدون رموز غريبة");
+        }
+        if (names.some((n) => String(n || "").trim().toLowerCase() === cleanName.toLowerCase())) {
+          throw new Error("هذا الاسم مستخدم داخل الغرفة، اختر اسماً آخر");
+        }
+        let chosenTeam = "";
+        if (preferredTeam === "red" && redUids.length < 3) chosenTeam = "red";
+        else if (preferredTeam === "blue" && blueUids.length < 3) chosenTeam = "blue";
+        else if (redUids.length <= blueUids.length && redUids.length < 3) chosenTeam = "red";
+        else if (blueUids.length < 3) chosenTeam = "blue";
+        else throw new Error("الغرفة ممتلئة");
+
+        const batch = sdk.writeBatch(db);
+        batch.update(roomRef, {
+          memberUids: [...(Array.isArray(room.memberUids) ? room.memberUids : []), user.uid],
+          redPlayerUids: chosenTeam === "red" ? [...redUids, user.uid] : redUids,
+          bluePlayerUids: chosenTeam === "blue" ? [...blueUids, user.uid] : blueUids,
+          playerNames: [...names, cleanName],
+          updatedAt: sdk.serverTimestamp(),
+        });
+        batch.set(sdk.doc(db, "presenter_rooms", code, "players", user.uid), {
+          uid: user.uid,
+          name: cleanName,
+          team: chosenTeam,
+          connected: true,
+          foulUntilMs: 0,
+          kicked: false,
+          joinedAt: sdk.serverTimestamp(),
+          lastSeenAt: sdk.serverTimestamp(),
+        });
+        await batch.commit();
+        activePresenterCode = code;
+        subscribePresenterRoom(code);
+      } catch (err) {
+        presenterError =
+          err && err.code === "permission-denied"
+            ? "هذه الغرفة لم تعد متاحة"
+            : ((err && err.message) || "تعذّر الانضمام إلى الغرفة");
+      } finally {
+        isPresenterLoading = false;
+        pushPresenterState();
+      }
+    },
+
+    async leavePresenterRoom() {
+      const code = activePresenterCode;
+      activePresenterCode = "";
+      presenterRoom = null;
+      presenterPlayers = [];
+      presenterHostState = null;
+      presenterSubmissions = [];
+      presenterError = "";
+      clearPresenterSubscriptions();
+      pushPresenterState();
+      if (!code) return;
+      try {
+        await ensureFirebase();
+        const user = auth.currentUser;
+        if (!user) return;
+        const roomRef = sdk.doc(db, "presenter_rooms", code);
+        const snap = await sdk.getDoc(roomRef);
+        if (!snap.exists()) return;
+        const room = snap.data();
+        if (room.hostUid === user.uid) {
+          await this.deletePresenterSubcollections(code);
+          if (room.status === "lobby" && Array.isArray(room.memberUids) && room.memberUids.length <= 1) {
+            await sdk.deleteDoc(roomRef);
+          } else {
+            await sdk.updateDoc(roomRef, {
+              status: "closed",
+              expireAt: sdk.Timestamp.fromMillis(Date.now() + CLOSED_PRESENTER_TTL_MS),
+              updatedAt: sdk.serverTimestamp(),
+            });
+          }
+          try {
+            await sdk.deleteDoc(sdk.doc(db, "users", user.uid, "hosted_presenter_rooms", code));
+          } catch (_) {}
+        } else if (Array.isArray(room.memberUids) && room.memberUids.includes(user.uid)) {
+          await sdk.updateDoc(sdk.doc(db, "presenter_rooms", code, "players", user.uid), {
+            connected: false,
+            lastSeenAt: sdk.serverTimestamp(),
+          });
+        }
+      } catch (err) {
+        console.warn("leavePresenterRoom failed", err);
+      }
+    },
+
+    async syncPresenterRoomJson(updatesJson) {
+      const code = activePresenterCode;
+      if (!code) return;
+      try {
+        await ensureFirebase();
+        if (!auth.currentUser) return;
+        const json = JSON.parse(updatesJson);
+        const payload = {};
+        const takeStr = (k, maxLen) => (typeof json[k] === "string" ? json[k].slice(0, maxLen) : null);
+        const takeArr = (k, maxItems) => (Array.isArray(json[k]) ? json[k].slice(0, maxItems).map((v) => String(v || "")) : null);
+
+        const st = takeStr("status", 20);
+        if (st && ["lobby", "playing", "paused", "closed"].includes(st)) payload.status = st;
+        const pm = takeStr("presenceMode", 20);
+        if (pm && (pm === "present" || pm === "absent")) payload.presenceMode = pm;
+        if ("foulPenaltyEnabled" in json) payload.foulPenaltyEnabled = Boolean(json.foulPenaltyEnabled);
+        if ("autoOpenBuzzer" in json) payload.autoOpenBuzzer = Boolean(json.autoOpenBuzzer);
+        if ("allowMidGameJoin" in json) payload.allowMidGameJoin = Boolean(json.allowMidGameJoin);
+        const rn = takeStr("redName", 60);
+        if (rn && rn.trim()) payload.redName = rn.trim();
+        const bn = takeStr("blueName", 60);
+        if (bn && bn.trim()) payload.blueName = bn.trim();
+        const rc = takeStr("redColor", 20);
+        if (rc && VALID_COLORS.has(rc)) payload.redColor = rc;
+        const bc = takeStr("blueColor", 20);
+        if (bc && VALID_COLORS.has(bc)) payload.blueColor = bc;
+        const rt = takeStr("redTone", 30);
+        if (rt && VALID_TONES.has(rt)) payload.redTone = rt;
+        const bt = takeStr("blueTone", 30);
+        if (bt && VALID_TONES.has(bt)) payload.blueTone = bt;
+        if ("boardSize" in json && [3, 4, 5, 7].includes(Number(json.boardSize))) payload.boardSize = Number(json.boardSize);
+        const dm = takeStr("difficultyMode", 20);
+        if (dm && ["1", "2", "3", "progressive"].includes(dm)) payload.difficultyMode = dm;
+        if ("totalRounds" in json) payload.totalRounds = Math.min(5, Math.max(1, Number(json.totalRounds) || 1));
+        if ("currentRound" in json) payload.currentRound = Math.min(5, Math.max(1, Number(json.currentRound) || 1));
+        if ("redRoundWins" in json) payload.redRoundWins = Math.min(5, Math.max(0, Number(json.redRoundWins) || 0));
+        if ("blueRoundWins" in json) payload.blueRoundWins = Math.min(5, Math.max(0, Number(json.blueRoundWins) || 0));
+        const tn = takeStr("turn", 10);
+        if (tn === "red" || tn === "blue") payload.turn = tn;
+        const bl = takeArr("boardLetters", 49);
+        if (bl) payload.boardLetters = bl.map((v) => v.replace(/[<>"'&]/g, "").trim().slice(0, 4) || "أ");
+        const bo = takeArr("boardOwners", 49);
+        if (bo) payload.boardOwners = bo.map((v) => (v === "red" || v === "blue" ? v : ""));
+        if ("selectedR" in json) payload.selectedR = Math.min(6, Math.max(-1, Number(json.selectedR)));
+        if ("selectedC" in json) payload.selectedC = Math.min(6, Math.max(-1, Number(json.selectedC)));
+        const qs = takeStr("questionState", 24);
+        if (qs && ["pick_cell", "reading", "buzz_open", "answering", "resolved", "win"].includes(qs)) payload.questionState = qs;
+        [["buzzToken", 48], ["questionLetter", 8], ["questionType", 40], ["publicQuestionText", 400], ["revealedAnswer", 160], ["revealedSubmittedAnswer", 60], ["revealedSubmittedName", 20], ["firstBuzzUid", 128], ["firstBuzzName", 20]].forEach(([k, maxL]) => {
+          const v = takeStr(k, maxL);
+          if (v !== null) payload[k] = v;
+        });
+        const fbt = takeStr("firstBuzzTeam", 10);
+        if (fbt === "" || fbt === "red" || fbt === "blue") payload.firstBuzzTeam = fbt;
+        if ("firstBuzzAtMs" in json) payload.firstBuzzAtMs = Math.max(0, Number(json.firstBuzzAtMs) || 0);
+        if ("buzzOpenedAtMs" in json) payload.buzzOpenedAtMs = Math.max(0, Number(json.buzzOpenedAtMs) || 0);
+        if ("answerDeadlineMs" in json) payload.answerDeadlineMs = Math.max(0, Number(json.answerDeadlineMs) || 0);
+        if ("lockedRed" in json) payload.lockedRed = Boolean(json.lockedRed);
+        if ("lockedBlue" in json) payload.lockedBlue = Boolean(json.lockedBlue);
+        if ("redCorrect" in json) payload.redCorrect = Math.min(200, Math.max(0, Number(json.redCorrect) || 0));
+        if ("blueCorrect" in json) payload.blueCorrect = Math.min(200, Math.max(0, Number(json.blueCorrect) || 0));
+        const wt = takeStr("winnerTeam", 10);
+        if (wt === "" || wt === "red" || wt === "blue") payload.winnerTeam = wt;
+        const wp = takeArr("winningPath", 49);
+        if (wp) payload.winningPath = wp.filter((v) => /^\d{1,2},\d{1,2}$/.test(v));
+        if ("matchStartedAtMs" in json) payload.matchStartedAtMs = Math.max(0, Number(json.matchStartedAtMs) || 0);
+
+        if (Object.keys(payload).length === 0) return;
+        payload.updatedAt = sdk.serverTimestamp();
+        await sdk.updateDoc(sdk.doc(db, "presenter_rooms", code), payload);
+      } catch (err) {
+        presenterError = (err && err.message) || "تعذّر تحديث حالة الغرفة";
+        pushPresenterState();
+      }
+    },
+
+    async savePresenterPrivateQuestion(jsonStr) {
+      const code = activePresenterCode;
+      if (!code) return;
+      try {
+        await ensureFirebase();
+        const user = auth.currentUser;
+        if (!user) return;
+        const json = JSON.parse(jsonStr);
+        await sdk.setDoc(sdk.doc(db, "presenter_rooms", code, "private", "host_state"), {
+          hostUid: user.uid,
+          questionId: String(json.questionId || "").slice(0, 80),
+          questionLetter: String(json.questionLetter || "").slice(0, 8),
+          questionType: String(json.questionType || "").slice(0, 40),
+          questionText: String(json.questionText || "").slice(0, 400),
+          questionAnswer: String(json.questionAnswer || "").slice(0, 160),
+          questionAlts: Array.isArray(json.questionAlts) ? json.questionAlts.slice(0, 10).map((s) => String(s || "").slice(0, 160)).filter(Boolean) : [],
+          updatedAt: sdk.serverTimestamp(),
+        });
+      } catch (err) {
+        console.warn("savePresenterPrivateQuestion failed", err);
+      }
+    },
+
+    async movePresenterPlayer(targetUid, targetTeam) {
+      const code = activePresenterCode;
+      if (!code || !targetUid) return;
+      try {
+        await ensureFirebase();
+        const user = auth.currentUser;
+        if (!user || !presenterRoom || presenterRoom.hostUid !== user.uid) return;
+        const safeTeam = targetTeam === "blue" ? "blue" : "red";
+        const withoutRed = (presenterRoom.redPlayerUids || []).filter((u) => u !== targetUid);
+        const withoutBlue = (presenterRoom.bluePlayerUids || []).filter((u) => u !== targetUid);
+        if (safeTeam === "red" && withoutRed.length >= 3) {
+          presenterError = "الفريق الأول مكتمل (3 لاعبين)";
+          pushPresenterState();
+          return;
+        }
+        if (safeTeam === "blue" && withoutBlue.length >= 3) {
+          presenterError = "الفريق الثاني مكتمل (3 لاعبين)";
+          pushPresenterState();
+          return;
+        }
+        const batch = sdk.writeBatch(db);
+        batch.update(sdk.doc(db, "presenter_rooms", code), {
+          redPlayerUids: safeTeam === "red" ? [...withoutRed, targetUid] : withoutRed,
+          bluePlayerUids: safeTeam === "blue" ? [...withoutBlue, targetUid] : withoutBlue,
+          updatedAt: sdk.serverTimestamp(),
+        });
+        batch.update(sdk.doc(db, "presenter_rooms", code, "players", targetUid), {
+          team: safeTeam,
+          lastSeenAt: sdk.serverTimestamp(),
+        });
+        await batch.commit();
+      } catch (err) {
+        presenterError = (err && err.message) || "تعذّر نقل اللاعب";
+        pushPresenterState();
+      }
+    },
+
+    async kickPresenterPlayer(targetUid) {
+      const code = activePresenterCode;
+      if (!code || !targetUid) return;
+      try {
+        await ensureFirebase();
+        const user = auth.currentUser;
+        if (!user || !presenterRoom || presenterRoom.hostUid !== user.uid) return;
+        const targetPlayer = presenterPlayers.find((p) => p.uid === targetUid);
+        const targetName = targetPlayer ? targetPlayer.name : "";
+        const nextNames = targetName
+          ? (presenterRoom.playerNames || []).filter((n) => n !== targetName)
+          : (presenterRoom.playerNames || []);
+        const kicked = Array.from(new Set([...(presenterRoom.kickedUids || []), targetUid])).slice(-16);
+        const batch = sdk.writeBatch(db);
+        batch.update(sdk.doc(db, "presenter_rooms", code), {
+          memberUids: (presenterRoom.memberUids || []).filter((u) => u !== targetUid),
+          redPlayerUids: (presenterRoom.redPlayerUids || []).filter((u) => u !== targetUid),
+          bluePlayerUids: (presenterRoom.bluePlayerUids || []).filter((u) => u !== targetUid),
+          playerNames: nextNames,
+          kickedUids: kicked,
+          updatedAt: sdk.serverTimestamp(),
+        });
+        if (targetPlayer) {
+          batch.update(sdk.doc(db, "presenter_rooms", code, "players", targetUid), {
+            kicked: true,
+            lastSeenAt: sdk.serverTimestamp(),
+          });
+        }
+        await batch.commit();
+      } catch (err) {
+        presenterError = (err && err.message) || "تعذّر طرد اللاعب";
+        pushPresenterState();
+      }
+    },
+
+    async claimPresenterBuzz(playerName, team) {
+      const dispatch = (ok, won, error = "") => {
+        if (typeof window.onAndroidPresenterBuzzResult === "function") {
+          window.onAndroidPresenterBuzzResult({ ok, won, error });
+        }
+      };
+      const code = activePresenterCode;
+      if (!code) { dispatch(false, false, ""); return; }
+      try {
+        await ensureFirebase();
+        const user = auth.currentUser;
+        if (!user) { dispatch(false, false, "الجلسة غير متصلة"); return; }
+        const safeTeam = team === "blue" ? "blue" : "red";
+        const safeName = String(playerName || "").trim().slice(0, 20);
+        const roomRef = sdk.doc(db, "presenter_rooms", code);
+        const won = await sdk.runTransaction(db, async (tx) => {
+          const snap = await tx.get(roomRef);
+          if (!snap.exists()) return false;
+          const d = snap.data();
+          if (d.status !== "playing" || d.questionState !== "buzz_open" || (d.firstBuzzUid || "")) return false;
+          if ((safeTeam === "red" && d.lockedRed) || (safeTeam === "blue" && d.lockedBlue)) return false;
+          tx.update(roomRef, {
+            firstBuzzUid: user.uid,
+            firstBuzzName: safeName,
+            firstBuzzTeam: safeTeam,
+            firstBuzzAtMs: Date.now(),
+            questionState: "answering",
+            updatedAt: sdk.serverTimestamp(),
+          });
+          return true;
+        });
+        dispatch(true, Boolean(won), "");
+      } catch (err) {
+        dispatch(false, false, (err && err.message) || "");
+      }
+    },
+
+    async submitPresenterAbsentAnswer(buzzToken, playerName, team, answerText) {
+      const dispatch = (ok, error = "") => {
+        if (typeof window.onAndroidPresenterSubmitResult === "function") {
+          window.onAndroidPresenterSubmitResult({ ok, error });
+        }
+      };
+      const code = activePresenterCode;
+      if (!code) { dispatch(false, "لا توجد غرفة نشطة"); return; }
+      try {
+        await ensureFirebase();
+        const user = auth.currentUser;
+        if (!user) throw new Error("الجلسة غير متصلة");
+        const safeToken = String(buzzToken || "").trim().slice(0, 48);
+        const cleanAnswer = String(answerText || "").trim().slice(0, 60);
+        if (!safeToken || !cleanAnswer) throw new Error("أدخل إجابتك أولاً");
+        await sdk.setDoc(sdk.doc(db, "presenter_rooms", code, "submissions", safeToken), {
+          uid: user.uid,
+          playerName: String(playerName || "").trim().slice(0, 20),
+          team: team === "blue" ? "blue" : "red",
+          buzzToken: safeToken,
+          answerText: cleanAnswer,
+          submittedAt: sdk.serverTimestamp(),
+        });
+        dispatch(true, "");
+      } catch (err) {
+        dispatch(false, (err && err.message) || "تعذّر إرسال الإجابة");
+      }
+    },
+
+    async updatePresenterPresence(connected, foulUntilMs) {
+      const code = activePresenterCode;
+      if (!code) return;
+      try {
+        await ensureFirebase();
+        const user = auth.currentUser;
+        if (!user) return;
+        const payload = {
+          connected: Boolean(connected),
+          lastSeenAt: sdk.serverTimestamp(),
+        };
+        if (Number(foulUntilMs) >= 0) payload.foulUntilMs = Number(foulUntilMs);
+        await sdk.updateDoc(sdk.doc(db, "presenter_rooms", code, "players", user.uid), payload);
+      } catch (_) {}
+    },
+
+    getPresenterStateJson() {
+      return JSON.stringify(buildPresenterState());
+    },
+
+    consumePendingPresenterInvite() {
+      const inv = pendingPresenterInvite || readStoredPresenterInvite();
+      pendingPresenterInvite = "";
+      return inv;
     },
   };
 

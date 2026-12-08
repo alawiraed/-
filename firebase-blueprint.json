@@ -233,6 +233,135 @@
         "reviewed",
         "createdAt"
       ]
+    },
+    "PresenterRoom": {
+      "title": "PresenterRoom",
+      "description": "Multi-player presenter buzzer room (host + up to 6 players across 2 teams).",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string" },
+        "hostUid": { "type": "string" },
+        "hostName": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["lobby", "playing", "paused", "closed"]
+        },
+        "presenceMode": {
+          "type": "string",
+          "enum": ["present", "absent"]
+        },
+        "foulPenaltyEnabled": { "type": "boolean" },
+        "autoOpenBuzzer": { "type": "boolean" },
+        "allowMidGameJoin": { "type": "boolean" },
+        "memberUids": { "type": "array" },
+        "redPlayerUids": { "type": "array" },
+        "bluePlayerUids": { "type": "array" },
+        "playerNames": { "type": "array" },
+        "kickedUids": { "type": "array" },
+        "redName": { "type": "string" },
+        "blueName": { "type": "string" },
+        "redColor": { "type": "string" },
+        "blueColor": { "type": "string" },
+        "redTone": { "type": "string" },
+        "blueTone": { "type": "string" },
+        "boardSize": { "type": "integer" },
+        "difficultyMode": { "type": "string" },
+        "totalRounds": { "type": "integer" },
+        "currentRound": { "type": "integer" },
+        "redRoundWins": { "type": "integer" },
+        "blueRoundWins": { "type": "integer" },
+        "turn": { "type": "string" },
+        "boardLetters": { "type": "array" },
+        "boardOwners": { "type": "array" },
+        "selectedR": { "type": "integer" },
+        "selectedC": { "type": "integer" },
+        "questionState": {
+          "type": "string",
+          "enum": ["pick_cell", "reading", "buzz_open", "answering", "resolved", "win"]
+        },
+        "buzzToken": { "type": "string" },
+        "questionLetter": { "type": "string" },
+        "questionType": { "type": "string" },
+        "publicQuestionText": { "type": "string" },
+        "revealedAnswer": { "type": "string" },
+        "revealedSubmittedAnswer": { "type": "string" },
+        "revealedSubmittedName": { "type": "string" },
+        "firstBuzzUid": { "type": "string" },
+        "firstBuzzName": { "type": "string" },
+        "firstBuzzTeam": { "type": "string" },
+        "firstBuzzAtMs": { "type": "integer" },
+        "buzzOpenedAtMs": { "type": "integer" },
+        "answerDeadlineMs": { "type": "integer" },
+        "lockedRed": { "type": "boolean" },
+        "lockedBlue": { "type": "boolean" },
+        "redCorrect": { "type": "integer" },
+        "blueCorrect": { "type": "integer" },
+        "winnerTeam": { "type": "string" },
+        "winningPath": { "type": "array" },
+        "matchStartedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomCode", "hostUid", "hostName", "status", "presenceMode",
+        "foulPenaltyEnabled", "autoOpenBuzzer", "allowMidGameJoin",
+        "memberUids", "redPlayerUids", "bluePlayerUids", "playerNames", "kickedUids",
+        "redName", "blueName", "redColor", "blueColor", "redTone", "blueTone",
+        "boardSize", "difficultyMode", "totalRounds", "currentRound", "redRoundWins", "blueRoundWins",
+        "turn", "boardLetters", "boardOwners", "selectedR", "selectedC",
+        "questionState", "buzzToken", "questionLetter", "questionType",
+        "publicQuestionText", "revealedAnswer", "revealedSubmittedAnswer", "revealedSubmittedName",
+        "firstBuzzUid", "firstBuzzName", "firstBuzzTeam", "firstBuzzAtMs",
+        "buzzOpenedAtMs", "answerDeadlineMs", "lockedRed", "lockedBlue",
+        "redCorrect", "blueCorrect", "winnerTeam", "winningPath", "matchStartedAtMs",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "PresenterHostState": {
+      "title": "PresenterHostState",
+      "description": "Private presenter question text and correct answer accessible only to the room host.",
+      "type": "object",
+      "properties": {
+        "hostUid": { "type": "string" },
+        "questionId": { "type": "string" },
+        "questionLetter": { "type": "string" },
+        "questionType": { "type": "string" },
+        "questionText": { "type": "string" },
+        "questionAnswer": { "type": "string" },
+        "questionAlts": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostUid", "questionId", "questionLetter", "questionType", "questionText", "questionAnswer", "questionAlts", "updatedAt"]
+    },
+    "PresenterPlayer": {
+      "title": "PresenterPlayer",
+      "description": "Player seat & presence state inside a presenter buzzer room.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "team": { "type": "string", "enum": ["red", "blue"] },
+        "connected": { "type": "boolean" },
+        "foulUntilMs": { "type": "integer" },
+        "kicked": { "type": "boolean" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "lastSeenAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "team", "connected", "foulUntilMs", "kicked", "joinedAt", "lastSeenAt"]
+    },
+    "PresenterSubmission": {
+      "title": "PresenterSubmission",
+      "description": "Typed absent-mode player answer readable only by the presenter host.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "playerName": { "type": "string" },
+        "team": { "type": "string", "enum": ["red", "blue"] },
+        "buzzToken": { "type": "string" },
+        "answerText": { "type": "string" },
+        "submittedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "playerName", "team", "buzzToken", "answerText", "submittedAt"]
     }
   },
   "firestore": {
@@ -253,6 +382,30 @@
         "$ref": "#/entities/OnlineRoom"
       },
       "description": "Real-time multiplayer game room keyed by 6-character uppercase room code."
+    },
+    "/presenter_rooms/{roomCode}": {
+      "schema": {
+        "$ref": "#/entities/PresenterRoom"
+      },
+      "description": "Presenter-mode buzzer game room keyed by 6-character unambiguous uppercase room code."
+    },
+    "/presenter_rooms/{roomCode}/private/host_state": {
+      "schema": {
+        "$ref": "#/entities/PresenterHostState"
+      },
+      "description": "Host-private active question and correct answer document."
+    },
+    "/presenter_rooms/{roomCode}/players/{playerId}": {
+      "schema": {
+        "$ref": "#/entities/PresenterPlayer"
+      },
+      "description": "Joined player presence and team assignment document."
+    },
+    "/presenter_rooms/{roomCode}/submissions/{buzzToken}": {
+      "schema": {
+        "$ref": "#/entities/PresenterSubmission"
+      },
+      "description": "Single-attempt typed answer written by first buzzer in absent mode and readable only by host."
     },
     "/question_reports/{reportId}": {
       "schema": {

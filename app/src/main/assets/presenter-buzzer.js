@@ -1,0 +1,1662 @@
+// Presenter Mode with Distributed Buzzers ("مع جرس")
+(function initPresenterBuzzer() {
+  "use strict";
+
+  const CODE_REGEX = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
+  const PRESENTER_INVITE_KEY = "lh_pending_presenter_invite";
+
+  const pb = {
+    active: false,
+    isHost: false,
+    room: null,
+    setupDraft: {
+      presenceMode: "present", // "present" | "absent"
+      foulPenaltyEnabled: true,
+      autoOpenBuzzer: true,
+    },
+    inBuzzerSetup: false,
+    privateQuestion: null, // host-only { id, letter, type, question, answer, alt }
+    localFoulUntilMs: 0,
+    submittedForToken: "",
+    submittingAnswer: false,
+    pendingBuzzClaim: false,
+    lastBuzzTokenPlayed: "",
+    lastQuestionKey: "",
+    autoOpenTimeoutId: null,
+    absentTimeoutCheckId: null,
+    playerTimerIntervalId: null,
+    heartbeatIntervalId: null,
+    foulRefreshTimeoutId: null,
+    absentAnswerStartedKey: "",
+    absentAnswerStartedAtMs: 0,
+    wonCountdownKey: "",
+    wonCountdownDeadlineMs: 0,
+    wasActiveHostOrPlayer: false,
+  };
+
+  function bridge() {
+    return window.AndroidBridge || null;
+  }
+
+  function extractPresenterCode(raw) {
+    if (!raw || typeof raw !== "string") return "";
+    const trimmed = raw.trim();
+    const qMatch = trimmed.match(/[?&#]p_room=([A-Za-z0-9]{6})/);
+    if (qMatch) {
+      const c = qMatch[1].toUpperCase();
+      return CODE_REGEX.test(c) ? c : "";
+    }
+    const pMatch = trimmed.match(/presenter\/([A-Za-z0-9]{6})/);
+    if (pMatch) {
+      const c = pMatch[1].toUpperCase();
+      return CODE_REGEX.test(c) ? c : "";
+    }
+    const up = trimmed.toUpperCase();
+    return CODE_REGEX.test(up) ? up : "";
+  }
+
+  function savePendingPresenterInvite(rawCode) {
+    const c = extractPresenterCode(rawCode);
+    if (!c) return "";
+    try { sessionStorage.setItem(PRESENTER_INVITE_KEY, c); } catch (_) {}
+    return c;
+  }
+
+  function clearPendingPresenterInvite() {
+    try { sessionStorage.removeItem(PRESENTER_INVITE_KEY); } catch (_) {}
+  }
+
+  function loadPendingPresenterInvite() {
+    try {
+      return extractPresenterCode(sessionStorage.getItem(PRESENTER_INVITE_KEY) || "");
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function genBuzzToken() {
+    return `bt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function clearHostAsyncTimers() {
+    clearTimeout(pb.autoOpenTimeoutId);
+    pb.autoOpenTimeoutId = null;
+    clearInterval(pb.absentTimeoutCheckId);
+    pb.absentTimeoutCheckId = null;
+  }
+
+  function stopPlayerLoopTimers() {
+    clearInterval(pb.playerTimerIntervalId);
+    pb.playerTimerIntervalId = null;
+    clearInterval(pb.heartbeatIntervalId);
+    pb.heartbeatIntervalId = null;
+    clearTimeout(pb.foulRefreshTimeoutId);
+    pb.foulRefreshTimeoutId = null;
+  }
+
+  function syncHostPayload(payload) {
+    const b = bridge();
+    if (b && typeof b.syncPresenterRoomJson === "function") {
+      try { b.syncPresenterRoomJson(JSON.stringify(payload)); } catch (_) {}
+    }
+  }
+
+  function saveHostPrivate(q) {
+    const b = bridge();
+    if (!b || typeof b.savePresenterPrivateQuestion !== "function") return;
+    const payload = q ? {
+      questionId: String(q.id || ""),
+      questionLetter: String(q.letter || ""),
+      questionType: String(q.type || "مباشر"),
+      questionText: String(q.question || "").slice(0, 400),
+      questionAnswer: String(q.answer || "").slice(0, 160),
+      questionAlts: Array.isArray(q.alt) ? q.alt.slice(0, 10) : [],
+    } : {
+      questionId: "",
+      questionLetter: "",
+      questionType: "",
+      questionText: "",
+      questionAnswer: "",
+      questionAlts: [],
+    };
+    try { b.savePresenterPrivateQuestion(JSON.stringify(payload)); } catch (_) {}
+  }
+
+  function getPresenceLabel(mode) {
+    return mode === "absent"
+      ? "غائب (تظهر الأسئلة للاعبين)"
+      : "حاضر (أقرأ الأسئلة بصوتي)";
+  }
+
+  function isAnswerMatchSuggested(typedText, qObj) {
+    if (!typedText || !qObj || !qObj.answer) return false;
+    try {
+      if (typeof window.evaluateOnlineAnswer === "function") {
+        if (window.evaluateOnlineAnswer(typedText, qObj).isCorrect) return true;
+      }
+      if (typeof window.normalizeArabicAnswer === "function" && typeof window.stripArabicDefiniteArticle === "function") {
+        const cleanTyped = window.stripArabicDefiniteArticle(window.normalizeArabicAnswer(typedText));
+        if (!cleanTyped) return false;
+        const cands = [qObj.answer, ...(Array.isArray(qObj.alt) ? qObj.alt : [])];
+        return cands.some((c) => window.stripArabicDefiniteArticle(window.normalizeArabicAnswer(c)) === cleanTyped);
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function openChoiceModal() {
+    const modal = document.getElementById("presenterChoiceModal");
+    if (modal) modal.classList.remove("hidden");
+  }
+
+  function closeChoiceModal() {
+    const modal = document.getElementById("presenterChoiceModal");
+    if (modal) modal.classList.add("hidden");
+  }
+
+  function startBuzzerSetupFromChoice() {
+    closeChoiceModal();
+    if (typeof window.leaveOnlineRoomIfActive === "function") window.leaveOnlineRoomIfActive();
+    leavePresenterRoomIfActive(false);
+    window.state.presenterMode = true;
+    pb.inBuzzerSetup = true;
+    pb.setupDraft = {
+      presenceMode: "present",
+      foulPenaltyEnabled: true,
+      autoOpenBuzzer: true,
+    };
+    if (typeof window.goToSetup === "function") window.goToSetup(false);
+    renderSetupDraftUI();
+  }
+
+  function startLegacyNoBuzzerFromChoice() {
+    closeChoiceModal();
+    pb.inBuzzerSetup = false;
+    const promptModal = document.getElementById("bigScreenPromptModal");
+    if (promptModal) {
+      promptModal.classList.remove("hidden");
+    } else {
+      window.state.presenterMode = true;
+      if (typeof window.leaveOnlineRoomIfActive === "function") window.leaveOnlineRoomIfActive();
+      if (typeof window.goToSetup === "function") window.goToSetup(false);
+    }
+  }
+
+  function openJoinScreen(prefillCode = "") {
+    closeChoiceModal();
+    clearHostAsyncTimers();
+    if (typeof window.hideAllScreens === "function") window.hideAllScreens();
+    const scr = document.getElementById("presenterJoinScreen");
+    if (scr) scr.classList.remove("hidden");
+    window.state.phase = "presenter_join";
+    const codeInput = document.getElementById("presenterJoinCodeInput");
+    if (codeInput && prefillCode) {
+      codeInput.value = extractPresenterCode(prefillCode) || prefillCode;
+    }
+    const errBox = document.getElementById("presenterJoinError");
+    if (errBox && !pb.room?.error) {
+      errBox.textContent = "";
+      errBox.classList.add("hidden");
+    }
+    window.scrollTo(0, 0);
+  }
+
+  function openLobbyScreen() {
+    if (typeof window.hideAllScreens === "function") window.hideAllScreens();
+    const scr = document.getElementById("presenterBuzzerLobbyScreen");
+    if (scr) scr.classList.remove("hidden");
+    window.state.phase = "presenter_lobby";
+    renderLobbyUI();
+    window.scrollTo(0, 0);
+  }
+
+  function openPlayerScreen() {
+    if (typeof window.hideAllScreens === "function") window.hideAllScreens();
+    const scr = document.getElementById("presenterPlayerScreen");
+    if (scr) scr.classList.remove("hidden");
+    document.body.classList.add("in-game-screen");
+    if (typeof window.syncAndroidInGameScreen === "function") window.syncAndroidInGameScreen(true);
+    window.state.phase = "presenter_player";
+    startPlayerHeartbeatAndTicker();
+    renderPlayerScreenUI();
+    window.scrollTo(0, 0);
+  }
+
+  function leavePresenterRoomIfActive(silent = false) {
+    clearHostAsyncTimers();
+    stopPlayerLoopTimers();
+    const wasActive = Boolean(pb.active || (pb.room && pb.room.roomCode));
+    pb.active = false;
+    pb.isHost = false;
+    pb.room = null;
+    pb.privateQuestion = null;
+    pb.submittedForToken = "";
+    pb.submittingAnswer = false;
+    pb.pendingBuzzClaim = false;
+    pb.absentAnswerStartedKey = "";
+    pb.absentAnswerStartedAtMs = 0;
+    pb.wonCountdownKey = "";
+    pb.wonCountdownDeadlineMs = 0;
+    pb.wasActiveHostOrPlayer = false;
+    pb.inBuzzerSetup = false;
+    const gScr = document.getElementById("gameScreen");
+    if (gScr) gScr.classList.remove("presenter-buzzer-host");
+    const banner = document.getElementById("hostBuzzBanner");
+    if (banner) banner.classList.add("hidden");
+    const subBox = document.getElementById("hostSubmissionBox");
+    if (subBox) subBox.classList.add("hidden");
+    if (wasActive && !silent) {
+      const b = bridge();
+      if (b && typeof b.leavePresenterRoom === "function") {
+        try { b.leavePresenterRoom(); } catch (_) {}
+      }
+    }
+    renderSetupDraftUI();
+  }
+
+  function renderSetupDraftUI() {
+    const card = document.getElementById("presenterBuzzerConfigCard");
+    const startBtn = document.getElementById("btnStartGame");
+    const isBuzzerSetup = Boolean(pb.inBuzzerSetup && window.state && window.state.presenterMode && !window.state.online.active);
+    if (card) card.classList.toggle("hidden", !isBuzzerSetup);
+    const setupTitle = document.getElementById("setupScreenTitle");
+    const setupSub = document.getElementById("setupScreenSubtitle");
+    if (isBuzzerSetup) {
+      if (setupTitle) setupTitle.textContent = "إعدادات وضع المقدّم (مع جرس)";
+      if (setupSub) setupSub.textContent = "اختر وضع قراءة الأسئلة وإعدادات الجرس واللوحة ثم أنشئ غرفة اللاعبين";
+      if (startBtn && !window.state.online.active) {
+        const lbl = startBtn.querySelector("span:last-child");
+        if (lbl) lbl.textContent = "إنشاء غرفة المقدّم";
+        startBtn.disabled = Boolean(pb.room && pb.room.isLoading);
+      }
+      if (typeof window.syncSegmentedValue === "function") {
+        window.syncSegmentedValue("presenterPresenceGroup", pb.setupDraft.presenceMode);
+        window.syncSegmentedValue("presenterFoulGroup", pb.setupDraft.foulPenaltyEnabled ? "on" : "off");
+        window.syncSegmentedValue("presenterAutoOpenGroup", pb.setupDraft.autoOpenBuzzer ? "auto" : "manual");
+      }
+    }
+  }
+
+  function onSetupCreatePresenterRoom() {
+    const b = bridge();
+    if (!b || typeof b.createPresenterRoom !== "function") {
+      if (typeof window.showToast === "function") window.showToast("إنشاء غرفة المقدّم يتطلب اتصالاً سحابياً");
+      return;
+    }
+    const c = window.state.config;
+    const def1 = (window.TEAM_COLORS[c.redColor] || window.TEAM_COLORS.orange).teamDefault;
+    const def2 = (window.TEAM_COLORS[c.blueColor] || window.TEAM_COLORS.blue).teamDefault;
+    const rInp = document.getElementById("redTeamInput");
+    const bInp = document.getElementById("blueTeamInput");
+    const redName = (rInp && rInp.value.trim()) || def1;
+    const blueName = (bInp && bInp.value.trim()) || def2;
+    c.redName = redName;
+    c.blueName = blueName;
+    const bSize = typeof window.normalizeBoardSize === "function" ? window.normalizeBoardSize(c.boardSize) : (Number(c.boardSize) || 5);
+    const rounds = Math.min(5, Math.max(1, Number(c.totalRounds) || 1));
+    const diff = ["1", "2", "3", "progressive"].includes(String(c.difficultyMode)) ? String(c.difficultyMode) : "progressive";
+    b.createPresenterRoom(
+      c.redColor,
+      c.blueColor,
+      c.redTone,
+      c.blueTone,
+      redName,
+      blueName,
+      bSize,
+      rounds,
+      diff,
+      pb.setupDraft.presenceMode,
+      Boolean(pb.setupDraft.foulPenaltyEnabled),
+      Boolean(pb.setupDraft.autoOpenBuzzer)
+    );
+  }
+
+  function renderLobbyUI() {
+    const r = pb.room;
+    if (!r || !r.active) return;
+
+    const isHost = Boolean(r.isHost);
+    const codeEl = document.getElementById("presenterLobbyCode");
+    const linkEl = document.getElementById("presenterLobbyLink");
+    const qrBox = document.getElementById("presenterLobbyQrBox");
+    const modeBadge = document.getElementById("presenterLobbyPresenceBadge");
+    const rulesSummary = document.getElementById("presenterLobbyRulesSummary");
+    const startBtn = document.getElementById("btnPresenterLobbyStart");
+    const playerWaitHint = document.getElementById("presenterLobbyPlayerWaitHint");
+    const shareWrap = document.getElementById("presenterLobbyShareCard");
+
+    if (codeEl) codeEl.textContent = r.roomCode || "------";
+    if (linkEl) linkEl.textContent = r.shareLink || r.deepLink || "";
+    if (modeBadge) modeBadge.textContent = getPresenceLabel(r.presenceMode);
+    if (rulesSummary) {
+      const foulTxt = r.foulPenaltyEnabled ? "الضغط المبكر: مفعّل (~2 ث)" : "الضغط المبكر: معطّل";
+      const openTxt = r.autoOpenBuzzer ? "فتح الجرس: تلقائي" : "فتح الجرس: يدوي من المقدّم";
+      rulesSummary.textContent = `${foulTxt} • ${openTxt}`;
+    }
+    if (qrBox && typeof window.generateQrSvg === "function") {
+      const qrTarget = r.shareLink || r.deepLink || r.roomCode || "";
+      if (qrBox.dataset.qrTarget !== qrTarget) {
+        qrBox.dataset.qrTarget = qrTarget;
+        qrBox.innerHTML = qrTarget ? window.generateQrSvg(qrTarget, 168) : "";
+      }
+    }
+    if (shareWrap) shareWrap.classList.toggle("hidden", !isHost);
+
+    const redPlayers = (r.players || []).filter((p) => p.team === "red" && !p.kicked);
+    const bluePlayers = (r.players || []).filter((p) => p.team === "blue" && !p.kicked);
+
+    const redTitle = document.getElementById("presenterLobbyRedTitle");
+    const blueTitle = document.getElementById("presenterLobbyBlueTitle");
+    if (redTitle) redTitle.textContent = `▲ ${r.redName || "الفريق الأول"} (${redPlayers.length}/3)`;
+    if (blueTitle) blueTitle.textContent = `◆ ${r.blueName || "الفريق الثاني"} (${bluePlayers.length}/3)`;
+
+    renderLobbyTeamColumn("presenterLobbyRedList", redPlayers, "red", isHost, bluePlayers.length);
+    renderLobbyTeamColumn("presenterLobbyBlueList", bluePlayers, "blue", isHost, redPlayers.length);
+
+    if (startBtn) {
+      startBtn.classList.toggle("hidden", !isHost);
+      const canStart = redPlayers.length >= 1 && bluePlayers.length >= 1;
+      startBtn.disabled = !canStart;
+      startBtn.textContent = canStart
+        ? "ابدأ المباراة"
+        : "ابدأ المباراة (يلزم لاعب واحد في كل فريق)";
+    }
+    if (playerWaitHint) {
+      playerWaitHint.classList.toggle("hidden", isHost);
+      const teamLabel = r.myTeam === "blue" ? (r.blueName || "الفريق الثاني") : (r.redName || "الفريق الأول");
+      playerWaitHint.textContent = `أنت مسجّل باسم «${r.myName || "لاعب"}» في ${teamLabel} — بانتظار بدء المقدّم للمباراة...`;
+    }
+  }
+
+  function renderLobbyTeamColumn(containerId, list, team, isHost, otherCount) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    el.innerHTML = "";
+    if (!list.length) {
+      const empty = document.createElement("div");
+      empty.className = "pb-empty-slot";
+      empty.textContent = "بانتظار انضمام لاعب...";
+      el.appendChild(empty);
+      return;
+    }
+    list.forEach((p) => {
+      const row = document.createElement("div");
+      row.className = "pb-player-row";
+      const meta = document.createElement("div");
+      meta.className = "pb-player-meta";
+      const dot = document.createElement("span");
+      dot.className = "pb-conn-dot " + (p.connected ? "on" : "off");
+      const nm = document.createElement("span");
+      nm.className = "pb-player-name";
+      nm.textContent = p.name + (p.uid === (pb.room && pb.room.myUid) ? " (أنت)" : "");
+      meta.appendChild(dot);
+      meta.appendChild(nm);
+      row.appendChild(meta);
+
+      if (isHost) {
+        const actions = document.createElement("div");
+        actions.className = "pb-player-actions";
+        const targetTeam = team === "red" ? "blue" : "red";
+        const moveBtn = document.createElement("button");
+        moveBtn.type = "button";
+        moveBtn.className = "btn btn-sm";
+        moveBtn.textContent = "نقل ⇄";
+        moveBtn.disabled = otherCount >= 3;
+        moveBtn.title = otherCount >= 3 ? "الفريق الآخر مكتمل" : "نقل للفريق الآخر";
+        moveBtn.addEventListener("click", () => {
+          const b = bridge();
+          if (b && typeof b.movePresenterPlayer === "function") b.movePresenterPlayer(p.uid, targetTeam);
+        });
+
+        const kickBtn = document.createElement("button");
+        kickBtn.type = "button";
+        kickBtn.className = "btn btn-sm btn-danger";
+        kickBtn.textContent = "طرد";
+        kickBtn.addEventListener("click", () => {
+          const b = bridge();
+          if (b && typeof b.kickPresenterPlayer === "function") b.kickPresenterPlayer(p.uid);
+        });
+
+        actions.appendChild(moveBtn);
+        actions.appendChild(kickBtn);
+        row.appendChild(actions);
+      }
+      el.appendChild(row);
+    });
+  }
+
+  function startMatchFromLobby(continueSeries = false, starterTurn = null) {
+    const r = pb.room;
+    if (!r || !r.isHost) return;
+    const redPlayers = (r.players || []).filter((p) => p.team === "red" && !p.kicked);
+    const bluePlayers = (r.players || []).filter((p) => p.team === "blue" && !p.kicked);
+    if (!continueSeries && (redPlayers.length < 1 || bluePlayers.length < 1)) {
+      if (typeof window.showToast === "function") window.showToast("يجب وجود لاعب واحد على الأقل في كل فريق");
+      return;
+    }
+
+    const st = window.state;
+    st.presenterMode = true;
+    st.config.redName = r.redName || "الفريق الأول";
+    st.config.blueName = r.blueName || "الفريق الثاني";
+    st.config.redColor = r.redColor || "purple";
+    st.config.blueColor = r.blueColor || "lilac";
+    st.config.redTone = r.redTone || "classic_low";
+    st.config.blueTone = r.blueTone || "crystal_bell";
+    st.config.boardSize = typeof window.normalizeBoardSize === "function" ? window.normalizeBoardSize(r.boardSize) : 5;
+    st.config.totalRounds = Math.min(5, Math.max(1, Number(r.totalRounds) || 1));
+    st.config.difficultyMode = r.difficultyMode || "progressive";
+    st.config.selectedCategories = new Set(window.CATEGORIES || []);
+    if (typeof window.applyTeamColorVars === "function") window.applyTeamColorVars();
+
+    if (continueSeries) {
+      st.round.current = Math.min(st.config.totalRounds, (Number(st.round.current) || 1) + 1);
+      st.round.seriesFinished = false;
+    } else {
+      st.round = { current: 1, redWins: 0, blueWins: 0, seriesFinished: false };
+      if (typeof window.clearUsedQuestionTracking === "function") window.clearUsedQuestionTracking();
+    }
+
+    st.board = window.createBoard(st.config.boardSize);
+    st.winningPath = new Set();
+    st.turn = (starterTurn === "red" || starterTurn === "blue")
+      ? starterTurn
+      : (st.round.current % 2 === 1 ? "red" : "blue");
+    st.selectedCell = null;
+    st.currentQuestion = null;
+    st.answerRevealed = false;
+    st.winnerBuzzTeam = null;
+    st.lockedOut = { red: false, blue: false };
+    st.stats = { red: { correct: 0, buzzTimes: [], fouls: 0 }, blue: { correct: 0, buzzTimes: [], fouls: 0 } };
+    st.phase = "pick_cell";
+    st.paused = false;
+    st.matchStartedAt = Date.now();
+    pb.privateQuestion = null;
+    clearHostAsyncTimers();
+
+    const serialized = serializeBoard();
+    saveHostPrivate(null);
+    syncHostPayload({
+      status: "playing",
+      currentRound: st.round.current,
+      redRoundWins: st.round.redWins,
+      blueRoundWins: st.round.blueWins,
+      turn: st.turn,
+      boardLetters: serialized.letters,
+      boardOwners: serialized.owners,
+      selectedR: -1,
+      selectedC: -1,
+      questionState: "pick_cell",
+      buzzToken: "",
+      questionLetter: "",
+      questionType: "",
+      publicQuestionText: "",
+      revealedAnswer: "",
+      revealedSubmittedAnswer: "",
+      revealedSubmittedName: "",
+      firstBuzzUid: "",
+      firstBuzzName: "",
+      firstBuzzTeam: "",
+      firstBuzzAtMs: 0,
+      buzzOpenedAtMs: 0,
+      answerDeadlineMs: 0,
+      lockedRed: false,
+      lockedBlue: false,
+      redCorrect: 0,
+      blueCorrect: 0,
+      winnerTeam: "",
+      winningPath: [],
+      matchStartedAtMs: st.matchStartedAt,
+    });
+
+    showHostGameScreen();
+  }
+
+  function serializeBoard() {
+    const b = window.state.board || [];
+    const size = b.length || Number(window.state.config.boardSize) || 5;
+    const letters = [];
+    const owners = [];
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        const cell = b[r] && b[r][c];
+        letters.push(cell ? cell.letter : "أ");
+        owners.push(cell && cell.owner ? cell.owner : "");
+      }
+    }
+    return { letters, owners };
+  }
+
+  function showHostGameScreen() {
+    if (typeof window.hideAllScreens === "function") window.hideAllScreens();
+    const gScr = document.getElementById("gameScreen");
+    if (gScr) {
+      gScr.classList.remove("hidden");
+      gScr.classList.add("presenter-mode", "presenter-buzzer-host");
+    }
+    document.body.classList.add("in-game-screen");
+    if (typeof window.syncAndroidInGameScreen === "function") window.syncAndroidInGameScreen(true);
+    if (typeof window.renderBoard === "function") window.renderBoard();
+    if (typeof window.updateUI === "function") window.updateUI();
+    renderHostBuzzerControls();
+    window.scrollTo(0, 0);
+  }
+
+  function onHostCellClicked(r, c) {
+    if (!pb.active || !pb.isHost || !pb.room) return false;
+    if (pb.room.status === "paused" || window.state.paused) return true;
+    const st = window.state;
+    if (st.phase !== "pick_cell" && st.phase !== "resolved") return true;
+    const cell = st.board[r] && st.board[r][c];
+    if (!cell || cell.owner !== null) {
+      if (typeof window.showToast === "function") window.showToast("هذه الخلية محجوزة بالفعل!");
+      return true;
+    }
+
+    clearHostAsyncTimers();
+    if (typeof window.clearTimers === "function") window.clearTimers();
+
+    const q = window.pickQuestionForLetter(cell.letter);
+    const token = genBuzzToken();
+    st.selectedCell = { r, c };
+    st.currentQuestion = q;
+    st.answerRevealed = true;
+    st.winnerBuzzTeam = null;
+    st.lockedOut = { red: false, blue: false };
+    st.phase = "question";
+    pb.privateQuestion = q;
+    pb.lastBuzzTokenPlayed = "";
+
+    if (typeof window.renderQuestionWords === "function") {
+      window.renderQuestionWords(q.question, q.question.trim().split(/\s+/).length);
+    }
+    if (typeof window.revealAllQuestionWords === "function") window.revealAllQuestionWords();
+
+    const isAbsent = pb.room.presenceMode === "absent";
+    saveHostPrivate(q);
+    syncHostPayload({
+      selectedR: r,
+      selectedC: c,
+      questionState: "reading",
+      buzzToken: token,
+      questionLetter: String(q.letter || cell.letter),
+      questionType: String(q.type || "مباشر"),
+      // Critical privacy rule: NEVER send question text in "حاضر" mode
+      publicQuestionText: isAbsent ? String(q.question || "").slice(0, 400) : "",
+      revealedAnswer: "",
+      revealedSubmittedAnswer: "",
+      revealedSubmittedName: "",
+      firstBuzzUid: "",
+      firstBuzzName: "",
+      firstBuzzTeam: "",
+      firstBuzzAtMs: 0,
+      buzzOpenedAtMs: 0,
+      answerDeadlineMs: 0,
+      lockedRed: false,
+      lockedBlue: false,
+    });
+
+    if (typeof window.renderBoard === "function") window.renderBoard();
+    if (typeof window.updateUI === "function") window.updateUI();
+    renderHostBuzzerControls();
+
+    if (pb.room.autoOpenBuzzer) {
+      const delayMs = isAbsent ? 2000 : 1200;
+      pb.autoOpenTimeoutId = setTimeout(() => {
+        if (pb.active && pb.isHost && pb.room && pb.room.status === "playing" && pb.room.questionState === "reading") {
+          hostOpenBuzzerNow();
+        }
+      }, delayMs);
+    }
+    return true;
+  }
+
+  function hostOpenBuzzerNow() {
+    if (!pb.active || !pb.isHost || !pb.room) return;
+    clearHostAsyncTimers();
+    const now = Date.now();
+    window.state.phase = "buzz_open";
+    window.state.winnerBuzzTeam = null;
+    syncHostPayload({
+      questionState: "buzz_open",
+      buzzOpenedAtMs: now,
+      answerDeadlineMs: 0,
+      firstBuzzUid: "",
+      firstBuzzName: "",
+      firstBuzzTeam: "",
+      firstBuzzAtMs: 0,
+    });
+    try { window.SoundFX.buzzOpen(); } catch (_) {}
+    if (typeof window.updateUI === "function") window.updateUI();
+    renderHostBuzzerControls();
+  }
+
+  function hostReopenBuzzerForAll() {
+    if (!pb.active || !pb.isHost || !pb.room) return;
+    if (!window.state.selectedCell) return;
+    clearHostAsyncTimers();
+    const token = genBuzzToken();
+    window.state.lockedOut = { red: false, blue: false };
+    window.state.winnerBuzzTeam = null;
+    window.state.phase = "buzz_open";
+    pb.lastBuzzTokenPlayed = "";
+    syncHostPayload({
+      questionState: "buzz_open",
+      buzzToken: token,
+      lockedRed: false,
+      lockedBlue: false,
+      firstBuzzUid: "",
+      firstBuzzName: "",
+      firstBuzzTeam: "",
+      firstBuzzAtMs: 0,
+      buzzOpenedAtMs: Date.now(),
+      answerDeadlineMs: 0,
+    });
+    try { window.SoundFX.buzzOpen(); } catch (_) {}
+    if (typeof window.updateUI === "function") window.updateUI();
+    renderHostBuzzerControls();
+  }
+
+  function hostJudgeCorrect() {
+    if (!pb.active || !pb.isHost || !pb.room) return;
+    const st = window.state;
+    const team = pb.room.firstBuzzTeam === "blue" ? "blue" : (pb.room.firstBuzzTeam === "red" ? "red" : "");
+    if (!team || !st.selectedCell) return;
+
+    clearHostAsyncTimers();
+    try { window.SoundFX.correct(); } catch (_) {}
+    st.stats[team].correct += 1;
+    const { r, c } = st.selectedCell;
+    st.board[r][c].owner = team;
+    st.answerRevealed = true;
+
+    const isAbsent = pb.room.presenceMode === "absent";
+    const qAnswer = (pb.privateQuestion && pb.privateQuestion.answer) || (st.currentQuestion && st.currentQuestion.answer) || "";
+    const subAns = (pb.room.latestSubmission && pb.room.latestSubmission.answerText) || "";
+    const subName = pb.room.firstBuzzName || "";
+    const serialized = serializeBoard();
+
+    const winPath = window.checkWinBFS(st.board, team);
+    if (winPath) {
+      st.winningPath = new Set(winPath);
+      st.phase = "win";
+      const totalRounds = Math.min(5, Math.max(1, Number(st.config.totalRounds) || 1));
+      st.round.redWins = Math.min(5, (Number(st.round.redWins) || 0) + (team === "red" ? 1 : 0));
+      st.round.blueWins = Math.min(5, (Number(st.round.blueWins) || 0) + (team === "blue" ? 1 : 0));
+      st.round.seriesFinished = st.round.current >= totalRounds;
+      syncHostPayload({
+        boardOwners: serialized.owners,
+        questionState: "win",
+        revealedAnswer: isAbsent ? qAnswer.slice(0, 160) : "",
+        revealedSubmittedAnswer: isAbsent ? subAns.slice(0, 60) : "",
+        revealedSubmittedName: isAbsent ? subName.slice(0, 20) : "",
+        redCorrect: st.stats.red.correct,
+        blueCorrect: st.stats.blue.correct,
+        redRoundWins: st.round.redWins,
+        blueRoundWins: st.round.blueWins,
+        winnerTeam: team,
+        winningPath: Array.from(winPath),
+      });
+      try { window.SoundFX.win(); } catch (_) {}
+      if (typeof window.updateUI === "function") window.updateUI();
+      if (typeof window.showWinCelebration === "function") window.showWinCelebration(team);
+      return;
+    }
+
+    st.turn = team === "red" ? "blue" : "red";
+    st.phase = "resolved";
+    syncHostPayload({
+      turn: st.turn,
+      boardOwners: serialized.owners,
+      questionState: "resolved",
+      revealedAnswer: isAbsent ? qAnswer.slice(0, 160) : "",
+      revealedSubmittedAnswer: isAbsent ? subAns.slice(0, 60) : "",
+      revealedSubmittedName: isAbsent ? subName.slice(0, 20) : "",
+      redCorrect: st.stats.red.correct,
+      blueCorrect: st.stats.blue.correct,
+    });
+    if (typeof window.renderBoard === "function") window.renderBoard();
+    if (typeof window.updateUI === "function") window.updateUI();
+    renderHostBuzzerControls();
+  }
+
+  function hostJudgeWrong(fromTimeout = false) {
+    if (!pb.active || !pb.isHost || !pb.room) return;
+    const st = window.state;
+    const team = pb.room.firstBuzzTeam === "blue" ? "blue" : (pb.room.firstBuzzTeam === "red" ? "red" : "");
+    if (!team) return;
+
+    clearHostAsyncTimers();
+    try { window.SoundFX.wrong(); } catch (_) {}
+
+    const nextLockedRed = Boolean(pb.room.lockedRed) || team === "red";
+    const nextLockedBlue = Boolean(pb.room.lockedBlue) || team === "blue";
+    st.lockedOut = { red: nextLockedRed, blue: nextLockedBlue };
+    st.winnerBuzzTeam = null;
+
+    const isAbsent = pb.room.presenceMode === "absent";
+    const otherLocked = team === "red" ? nextLockedBlue : nextLockedRed;
+    const qAnswer = (pb.privateQuestion && pb.privateQuestion.answer) || (st.currentQuestion && st.currentQuestion.answer) || "";
+    const subAns = (pb.room.latestSubmission && pb.room.latestSubmission.answerText) || (fromTimeout ? "(انتهى الوقت)" : "");
+    const subName = pb.room.firstBuzzName || "";
+
+    if (!otherLocked) {
+      // Other team still gets a chance! Re-open buzzer for remaining team
+      st.phase = "buzz_open";
+      const nextToken = genBuzzToken();
+      syncHostPayload({
+        questionState: "buzz_open",
+        buzzToken: nextToken,
+        lockedRed: nextLockedRed,
+        lockedBlue: nextLockedBlue,
+        firstBuzzUid: "",
+        firstBuzzName: "",
+        firstBuzzTeam: "",
+        firstBuzzAtMs: 0,
+        buzzOpenedAtMs: Date.now(),
+        answerDeadlineMs: 0,
+      });
+      if (typeof window.showToast === "function") {
+        window.showToast(fromTimeout ? "انتهى وقت الإجابة — الفرصة للفريق الآخر" : "إجابة خاطئة — أُقفل جرس الفريق والفرصة للفريق الآخر");
+      }
+      try { window.SoundFX.buzzOpen(); } catch (_) {}
+    } else {
+      // Both teams locked out -> resolved without owner, reveal answer & submission only in absent mode
+      st.phase = "resolved";
+      st.turn = st.turn === "red" ? "blue" : "red";
+      syncHostPayload({
+        turn: st.turn,
+        questionState: "resolved",
+        lockedRed: true,
+        lockedBlue: true,
+        revealedAnswer: isAbsent ? qAnswer.slice(0, 160) : "",
+        revealedSubmittedAnswer: isAbsent ? subAns.slice(0, 60) : "",
+        revealedSubmittedName: isAbsent ? subName.slice(0, 20) : "",
+      });
+      if (typeof window.showToast === "function") {
+        window.showToast("أخطأ الفريقان! يمكنك استبدال السؤال أو المتابعة");
+      }
+    }
+
+    if (typeof window.updateUI === "function") window.updateUI();
+    renderHostBuzzerControls();
+  }
+
+  function hostSwapQuestion() {
+    if (!pb.active || !pb.isHost || !pb.room || !window.state.selectedCell) return;
+    const { r, c } = window.state.selectedCell;
+    onHostCellClicked(r, c);
+  }
+
+  function hostNextCellTurn() {
+    if (!pb.active || !pb.isHost || !pb.room) return;
+    clearHostAsyncTimers();
+    const st = window.state;
+    st.selectedCell = null;
+    st.currentQuestion = null;
+    st.winnerBuzzTeam = null;
+    st.lockedOut = { red: false, blue: false };
+    st.phase = "pick_cell";
+    pb.privateQuestion = null;
+    saveHostPrivate(null);
+    syncHostPayload({
+      selectedR: -1,
+      selectedC: -1,
+      questionState: "pick_cell",
+      buzzToken: "",
+      questionLetter: "",
+      questionType: "",
+      publicQuestionText: "",
+      revealedAnswer: "",
+      revealedSubmittedAnswer: "",
+      revealedSubmittedName: "",
+      firstBuzzUid: "",
+      firstBuzzName: "",
+      firstBuzzTeam: "",
+      firstBuzzAtMs: 0,
+      buzzOpenedAtMs: 0,
+      answerDeadlineMs: 0,
+      lockedRed: false,
+      lockedBlue: false,
+    });
+    if (typeof window.renderBoard === "function") window.renderBoard();
+    if (typeof window.updateUI === "function") window.updateUI();
+    renderHostBuzzerControls();
+  }
+
+  function hostToggleMidGameJoin() {
+    if (!pb.active || !pb.isHost || !pb.room) return;
+    const next = !pb.room.allowMidGameJoin;
+    syncHostPayload({ allowMidGameJoin: next });
+    if (typeof window.showToast === "function") {
+      window.showToast(next ? "تم فتح الانضمام المتأخر للمقاعد الشاغرة" : "تم إغلاق الانضمام أثناء اللعب");
+    }
+  }
+
+  function hostToggleFoulPenalty() {
+    if (!pb.active || !pb.isHost || !pb.room) return;
+    const next = !pb.room.foulPenaltyEnabled;
+    syncHostPayload({ foulPenaltyEnabled: next });
+    if (typeof window.showToast === "function") {
+      window.showToast(next ? "تم تفعيل قفل الضغط المبكر" : "تم إيقاف قفل الضغط المبكر");
+    }
+  }
+
+  function hostTogglePause(paused) {
+    if (!pb.active || !pb.isHost || !pb.room) return;
+    clearHostAsyncTimers();
+    syncHostPayload({ status: paused ? "paused" : "playing" });
+  }
+
+  function renderHostBuzzerControls() {
+    const r = pb.room;
+    const hostHostBox = document.getElementById("presenterBuzzerHostControls");
+    const buzzBanner = document.getElementById("hostBuzzBanner");
+    const subBox = document.getElementById("hostSubmissionBox");
+    if (!pb.active || !pb.isHost || !r) {
+      if (hostHostBox) hostHostBox.classList.add("hidden");
+      if (buzzBanner) buzzBanner.classList.add("hidden");
+      if (subBox) subBox.classList.add("hidden");
+      return;
+    }
+
+    if (hostHostBox) hostHostBox.classList.remove("hidden");
+
+    const qState = r.questionState || "pick_cell";
+    const hasWinner = Boolean(r.firstBuzzUid);
+    const hasCell = Boolean(window.state.selectedCell);
+    const btnOpen = document.getElementById("btnPBOpenBuzz");
+    const btnReopenAll = document.getElementById("btnPBReopenAllBuzz");
+    const btnCorrect = document.getElementById("btnPBJudgeCorrect");
+    const btnWrong = document.getElementById("btnPBJudgeWrong");
+    const btnSwap = document.getElementById("btnPBSwapQ");
+    const btnNext = document.getElementById("btnPBNextTurn");
+    const btnMidJoin = document.getElementById("btnPBToggleMidJoin");
+    const btnFoul = document.getElementById("btnPBToggleFoul");
+    const countChip = document.getElementById("pbHostPlayersCount");
+
+    if (btnOpen) btnOpen.classList.toggle("hidden", !(qState === "reading"));
+    if (btnReopenAll) btnReopenAll.classList.toggle("hidden", !hasCell || qState === "pick_cell" || qState === "win");
+    if (btnCorrect) btnCorrect.classList.toggle("hidden", !hasWinner || qState !== "answering");
+    if (btnWrong) btnWrong.classList.toggle("hidden", !hasWinner || qState !== "answering");
+    if (btnSwap) btnSwap.classList.toggle("hidden", !hasCell || qState === "pick_cell" || qState === "win");
+    if (btnNext) btnNext.classList.toggle("hidden", !(qState === "resolved"));
+
+    const redCount = (r.players || []).filter((p) => p.team === "red" && !p.kicked).length;
+    const blueCount = (r.players || []).filter((p) => p.team === "blue" && !p.kicked).length;
+    const openSeats = Math.max(0, 6 - (redCount + blueCount));
+    if (countChip) {
+      countChip.textContent = `▲ ${redCount}/3 • ◆ ${blueCount}/3`;
+    }
+    if (btnMidJoin) {
+      btnMidJoin.disabled = openSeats === 0 && !r.allowMidGameJoin;
+      btnMidJoin.textContent = r.allowMidGameJoin ? "الانضمام: مفتوح" : "الانضمام: مغلق";
+      btnMidJoin.classList.toggle("active", Boolean(r.allowMidGameJoin));
+    }
+    if (btnFoul) {
+      btnFoul.textContent = r.foulPenaltyEnabled ? "الضغط المبكر: مفعّل" : "الضغط المبكر: معطّل";
+      btnFoul.classList.toggle("active", Boolean(r.foulPenaltyEnabled));
+    }
+
+    // Large Buzz Banner
+    if (buzzBanner) {
+      const showBuzz = Boolean(hasWinner && qState === "answering");
+      buzzBanner.classList.toggle("hidden", !showBuzz);
+      if (showBuzz) {
+        const teamKey = r.firstBuzzTeam === "blue" ? "blue" : "red";
+        const colorKey = teamKey === "red" ? (r.redColor || "purple") : (r.blueColor || "lilac");
+        const col = window.TEAM_COLORS[colorKey] || window.TEAM_COLORS.orange;
+        const mainColor = (window.state.theme === "dark" && col.darkMain) ? col.darkMain : col.main;
+        const onFill = col.isLight ? "#1B2A41" : "#FFFFFF";
+        const teamName = teamKey === "red" ? (r.redName || "الفريق الأول") : (r.blueName || "الفريق الثاني");
+        const symbol = teamKey === "red" ? "▲" : "◆";
+        buzzBanner.style.background = mainColor;
+        buzzBanner.style.color = onFill;
+        const bNameEl = document.getElementById("hostBuzzPlayerName");
+        const bTeamEl = document.getElementById("hostBuzzTeamName");
+        if (bNameEl) bNameEl.textContent = `ضغط الجرس: ${r.firstBuzzName || "لاعب"}`;
+        if (bTeamEl) bTeamEl.textContent = `${symbol} ${teamName}`;
+      }
+    }
+
+    // Absent mode submission preview & auto-suggestion highlight on "صح"
+    if (btnCorrect) btnCorrect.classList.remove("pb-suggested-correct");
+    if (subBox) {
+      const sub = r.latestSubmission;
+      const showSub = Boolean(r.presenceMode === "absent" && hasWinner && qState === "answering");
+      subBox.classList.toggle("hidden", !showSub);
+      if (showSub) {
+        const subTextEl = document.getElementById("hostSubmissionText");
+        const subSuggestEl = document.getElementById("hostSubmissionSuggestBadge");
+        if (sub && sub.answerText) {
+          if (subTextEl) subTextEl.textContent = `إجابة ${sub.playerName || r.firstBuzzName}: «${sub.answerText}»`;
+          const matched = isAnswerMatchSuggested(sub.answerText, pb.privateQuestion || window.state.currentQuestion);
+          if (subSuggestEl) {
+            subSuggestEl.classList.toggle("hidden", !matched);
+            subSuggestEl.textContent = matched ? "اقتراح: مطابقة للإجابة الصحيحة ✓" : "";
+          }
+          if (btnCorrect) btnCorrect.classList.toggle("pb-suggested-correct", matched);
+        } else {
+          if (subTextEl) subTextEl.textContent = `بانتظار إرسال ${r.firstBuzzName || "اللاعب"} لإجابته المكتوبة...`;
+          if (subSuggestEl) subSuggestEl.classList.add("hidden");
+        }
+      }
+    }
+  }
+
+  function startAbsentTimeoutMonitor() {
+    const r = pb.room;
+    if (!pb.active || !pb.isHost || !r || r.presenceMode !== "absent" || r.questionState !== "answering" || !r.firstBuzzUid) {
+      clearInterval(pb.absentTimeoutCheckId);
+      pb.absentTimeoutCheckId = null;
+      return;
+    }
+    if (pb.absentTimeoutCheckId) return;
+    pb.absentTimeoutCheckId = setInterval(() => {
+      const cur = pb.room;
+      if (!pb.active || !pb.isHost || !cur || cur.questionState !== "answering" || !cur.firstBuzzUid) {
+        clearInterval(pb.absentTimeoutCheckId);
+        pb.absentTimeoutCheckId = null;
+        return;
+      }
+      if (cur.latestSubmission && cur.latestSubmission.buzzToken === cur.buzzToken && cur.latestSubmission.answerText) {
+        clearInterval(pb.absentTimeoutCheckId);
+        pb.absentTimeoutCheckId = null;
+        return;
+      }
+      const startAt = Number(pb.absentAnswerStartedAtMs) || 0;
+      if (startAt > 0 && Date.now() - startAt >= 16500) {
+        clearInterval(pb.absentTimeoutCheckId);
+        pb.absentTimeoutCheckId = null;
+        hostJudgeWrong(true);
+      }
+    }, 500);
+  }
+
+  function startPlayerHeartbeatAndTicker() {
+    if (!pb.heartbeatIntervalId) {
+      const b = bridge();
+      if (b && typeof b.updatePresenterPresence === "function") {
+        try { b.updatePresenterPresence(true, -1); } catch (_) {}
+      }
+      pb.heartbeatIntervalId = setInterval(() => {
+        if (!pb.active || pb.isHost || !pb.room) return;
+        const br = bridge();
+        if (br && typeof br.updatePresenterPresence === "function") {
+          try { br.updatePresenterPresence(true, -1); } catch (_) {}
+        }
+      }, 25000);
+    }
+    if (!pb.playerTimerIntervalId) {
+      pb.playerTimerIntervalId = setInterval(() => {
+        if (!pb.active || pb.isHost || !pb.room) return;
+        updatePlayerCountdownDOM();
+      }, 250);
+    }
+  }
+
+  function updatePlayerCountdownDOM() {
+    const r = pb.room;
+    if (!r) return;
+    const timerEl = document.getElementById("playerAbsentTimerBadge");
+    const submitBtn = document.getElementById("btnPlayerSubmitAnswer");
+    const ansInput = document.getElementById("playerAbsentAnswerInput");
+    const wonByMe = r.questionState === "answering" && r.firstBuzzUid && r.firstBuzzUid === r.myUid;
+    if (!timerEl) return;
+
+    if (r.presenceMode === "absent" && wonByMe && pb.submittedForToken !== r.buzzToken) {
+      const wonKey = `${r.buzzToken || ""}_${r.firstBuzzUid || ""}`;
+      if (pb.wonCountdownKey !== wonKey) {
+        pb.wonCountdownKey = wonKey;
+        pb.wonCountdownDeadlineMs = Date.now() + 15000;
+      }
+      const deadline = pb.wonCountdownDeadlineMs;
+      const remSec = deadline > 0 ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : 15;
+      timerEl.textContent = remSec > 0 ? `${remSec} ث` : "انتهى الوقت";
+      timerEl.classList.toggle("urgent", remSec <= 5);
+      if (remSec <= 0) {
+        if (ansInput) ansInput.disabled = true;
+        if (submitBtn) submitBtn.disabled = true;
+      }
+    } else {
+      pb.wonCountdownKey = "";
+      pb.wonCountdownDeadlineMs = 0;
+      timerEl.textContent = "15 ث";
+      timerEl.classList.remove("urgent");
+    }
+  }
+
+  function renderPlayerScreenUI() {
+    const r = pb.room;
+    if (!r || r.isHost) return;
+
+    const myNameEl = document.getElementById("playerTopName");
+    const myTeamBadge = document.getElementById("playerTopTeamBadge");
+    const scoreStrip = document.getElementById("playerScoreStrip");
+    const hexSvg = document.getElementById("playerHexCellSvg");
+    const qBox = document.getElementById("playerQuestionCard");
+    const qTextEl = document.getElementById("playerQuestionText");
+    const revealEl = document.getElementById("playerRevealBox");
+    const ansWrap = document.getElementById("playerAbsentAnswerBox");
+    const ansInput = document.getElementById("playerAbsentAnswerInput");
+    const ansSubmitBtn = document.getElementById("btnPlayerSubmitAnswer");
+    const buzzBtn = document.getElementById("playerBigBuzzerBtn");
+    const buzzLabel = document.getElementById("playerBigBuzzerLabel");
+    const buzzSub = document.getElementById("playerBigBuzzerSub");
+
+    const myTeam = r.myTeam === "blue" ? "blue" : "red";
+    const cKey = myTeam === "red" ? (r.redColor || "purple") : (r.blueColor || "lilac");
+    const col = window.TEAM_COLORS[cKey] || window.TEAM_COLORS.orange;
+    const isDark = window.state.theme === "dark";
+    const teamColor = (isDark && col.darkMain) ? col.darkMain : col.main;
+    const onFill = col.isLight ? "#1B2A41" : "#FFFFFF";
+    const teamSymbol = myTeam === "red" ? "▲" : "◆";
+    const myTeamName = myTeam === "red" ? (r.redName || "الفريق الأول") : (r.blueName || "الفريق الثاني");
+
+    if (myNameEl) myNameEl.textContent = r.myName || "لاعب";
+    if (myTeamBadge) {
+      myTeamBadge.textContent = `${teamSymbol} ${myTeamName}`;
+      myTeamBadge.style.background = teamColor;
+      myTeamBadge.style.color = onFill;
+    }
+    if (scoreStrip) {
+      const roundStr = (Number(r.totalRounds) || 1) > 1 ? ` • جولة ${r.currentRound || 1}/${r.totalRounds}` : "";
+      scoreStrip.textContent = `▲ ${r.redName}: ${r.redCorrect || 0}   |   ◆ ${r.blueName}: ${r.blueCorrect || 0}${roundStr}`;
+    }
+
+    // Large team hex cell
+    if (hexSvg) {
+      const letter = r.questionLetter || "؟";
+      hexSvg.innerHTML =
+        `<polygon points="104,12 184,58 184,148 104,194 24,148 24,58" fill="${teamColor}" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round"/>` +
+        `<text x="104" y="54" text-anchor="middle" font-family="Cairo, sans-serif" font-size="18" font-weight="900" fill="${onFill}" opacity="0.92">${teamSymbol}</text>` +
+        `<text x="104" y="130" text-anchor="middle" font-family="Cairo, sans-serif" font-size="72" font-weight="900" fill="${onFill}">${window.escapeHtml ? window.escapeHtml(letter) : letter}</text>`;
+    }
+
+    // Question / Reveal card (Privacy: question text NEVER rendered in "present" mode)
+    const showQuestionBox = Boolean(r.presenceMode === "absent" && r.publicQuestionText && r.questionState !== "pick_cell");
+    if (qBox) {
+      qBox.classList.toggle("hidden", !showQuestionBox && !r.revealedAnswer);
+    }
+    if (qTextEl) {
+      qTextEl.classList.toggle("hidden", !showQuestionBox);
+      if (showQuestionBox) {
+        qTextEl.textContent = r.publicQuestionText;
+      } else {
+        qTextEl.textContent = "";
+      }
+    }
+    if (revealEl) {
+      const showReveal = Boolean(r.revealedAnswer && (r.questionState === "resolved" || r.questionState === "win"));
+      revealEl.classList.toggle("hidden", !showReveal);
+      if (showReveal) {
+        let txt = `الإجابة الصحيحة: ${r.revealedAnswer}`;
+        if (r.revealedSubmittedAnswer) {
+          txt += `\nإجابة ${r.revealedSubmittedName || "اللاعب"}: ${r.revealedSubmittedAnswer}`;
+        }
+        revealEl.textContent = txt;
+      }
+    }
+
+    // Absent typed answer box for first buzzer
+    const wonByMe = r.questionState === "answering" && r.firstBuzzUid && r.firstBuzzUid === r.myUid;
+    const showAnsBox = Boolean(r.presenceMode === "absent" && wonByMe && r.status === "playing" && pb.submittedForToken !== r.buzzToken);
+    if (ansWrap) {
+      const wasHidden = ansWrap.classList.contains("hidden");
+      ansWrap.classList.toggle("hidden", !showAnsBox);
+      if (showAnsBox && wasHidden && ansInput) {
+        ansInput.value = "";
+        ansInput.disabled = false;
+        if (ansSubmitBtn) ansSubmitBtn.disabled = false;
+        setTimeout(() => { try { ansInput.focus(); } catch (_) {} }, 40);
+      }
+      if (showAnsBox && ansInput && ansSubmitBtn) {
+        ansInput.disabled = Boolean(pb.submittingAnswer);
+        ansSubmitBtn.disabled = Boolean(pb.submittingAnswer);
+      }
+      updatePlayerCountdownDOM();
+    }
+
+    // Huge Buzzer Button States
+    const teamLocked = myTeam === "red" ? Boolean(r.lockedRed) : Boolean(r.lockedBlue);
+    const foulUntil = Math.max(pb.localFoulUntilMs || 0, Number(r.myFoulUntilMs) || 0);
+    const isFouled = foulUntil > Date.now();
+    const isPaused = r.status === "paused";
+    const isWin = r.questionState === "win";
+    const isBuzzOpen = r.status === "playing" && r.questionState === "buzz_open" && !teamLocked && !isFouled;
+
+    let label = "انتظر السؤال";
+    let sub = r.presenceMode === "absent" ? "سيظهر السؤال هنا فور اختيار الحرف" : "استمع للمقدّم عند ظهور السؤال";
+    let stateClass = "wait";
+
+    if (isPaused) {
+      label = "اللعبة متوقفة";
+      sub = "أوقف المقدّم اللعب مؤقتاً";
+      stateClass = "paused";
+    } else if (isWin) {
+      const wName = r.winnerTeam === "blue" ? (r.blueName || "الفريق الثاني") : (r.redName || "الفريق الأول");
+      label = "انتهت الجولة!";
+      sub = `فاز ${wName}`;
+      stateClass = "wait";
+    } else if (teamLocked) {
+      label = "أُقفل جرس فريقك لهذا السؤال";
+      sub = "الفرصة الآن للفريق الآخر";
+      stateClass = "locked";
+    } else if (isFouled) {
+      label = "انتظر السؤال";
+      sub = "ضغط مبكر! مقفل لمدة ثانيتين";
+      stateClass = "locked";
+    } else if (wonByMe) {
+      label = "سبقت! أجب الآن";
+      sub = r.presenceMode === "absent"
+        ? (pb.submittedForToken === r.buzzToken ? "تم إرسال إجابتك — بانتظار حكم المقدّم" : "اكتب إجابتك وأرسلها خلال 15 ثانية")
+        : "أجب بصوتك مباشرة أمام المقدّم";
+      stateClass = "winner";
+    } else if (r.questionState === "answering" && r.firstBuzzUid) {
+      label = `سبقك ${r.firstBuzzName || "لاعب"}`;
+      sub = r.presenceMode === "absent" ? `يجيب ${r.firstBuzzName || "لاعب"} الآن...` : `يجيب ${r.firstBuzzName || "لاعب"} الآن`;
+      stateClass = "other-won";
+    } else if (isBuzzOpen) {
+      label = "اضغط!";
+      sub = "المس فوراً للحصول على الأسبقية";
+      stateClass = "open";
+    } else if (r.questionState === "reading") {
+      label = "انتظر السؤال";
+      sub = r.presenceMode === "absent" ? "اقرأ السؤال — يفتح الجرس تلقائياً..." : "استعد عند سماع السؤال...";
+      stateClass = "wait";
+    } else if (r.questionState === "resolved") {
+      label = "انتظر السؤال";
+      sub = "بانتظار اختيار الخلية التالية من المقدّم";
+      stateClass = "wait";
+    }
+
+    if (buzzLabel) buzzLabel.textContent = label;
+    if (buzzSub) buzzSub.textContent = sub;
+    if (buzzBtn) {
+      buzzBtn.className = `pb-big-buzzer pb-state-${stateClass}`;
+      buzzBtn.style.background = isBuzzOpen || wonByMe ? teamColor : "";
+      buzzBtn.style.color = isBuzzOpen || wonByMe ? onFill : "";
+      buzzBtn.setAttribute("aria-disabled", String(!isBuzzOpen));
+    }
+  }
+
+  function onPlayerBuzzerPointerDown(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const r = pb.room;
+    if (!pb.active || !r || r.isHost || r.status !== "playing") return;
+    const myTeam = r.myTeam === "blue" ? "blue" : "red";
+    const teamLocked = myTeam === "red" ? Boolean(r.lockedRed) : Boolean(r.lockedBlue);
+    if (teamLocked) return;
+
+    const now = Date.now();
+    const foulUntil = Math.max(pb.localFoulUntilMs || 0, Number(r.myFoulUntilMs) || 0);
+    if (foulUntil > now) return;
+
+    // Early press before buzzer opens -> ~2s foul lock if enabled
+    if (r.questionState === "reading") {
+      if (r.foulPenaltyEnabled) {
+        const until = now + 2000;
+        pb.localFoulUntilMs = until;
+        try { window.SoundFX.wrong(); } catch (_) {}
+        if (typeof window.triggerVibrate === "function") window.triggerVibrate(60);
+        const br = bridge();
+        if (br && typeof br.updatePresenterPresence === "function") {
+          try { br.updatePresenterPresence(true, until); } catch (_) {}
+        }
+        clearTimeout(pb.foulRefreshTimeoutId);
+        pb.foulRefreshTimeoutId = setTimeout(renderPlayerScreenUI, 2050);
+        renderPlayerScreenUI();
+      }
+      return;
+    }
+
+    if (r.questionState !== "buzz_open") return;
+    if (pb.pendingBuzzClaim) return;
+
+    pb.pendingBuzzClaim = true;
+    try {
+      if (myTeam === "red") window.SoundFX.buzzRed();
+      else window.SoundFX.buzzBlue();
+    } catch (_) {}
+    if (typeof window.triggerVibrate === "function") window.triggerVibrate(55);
+
+    const br = bridge();
+    if (br && typeof br.claimPresenterBuzz === "function") {
+      try {
+        br.claimPresenterBuzz(r.myName || "لاعب", myTeam);
+      } catch (_) {
+        pb.pendingBuzzClaim = false;
+      }
+    } else {
+      pb.pendingBuzzClaim = false;
+    }
+  }
+
+  function onPlayerSubmitAbsentAnswer() {
+    const r = pb.room;
+    if (!pb.active || !r || r.isHost || r.presenceMode !== "absent") return;
+    if (r.questionState !== "answering" || r.firstBuzzUid !== r.myUid) return;
+    if (pb.submittedForToken === r.buzzToken || pb.submittingAnswer) return;
+
+    const input = document.getElementById("playerAbsentAnswerInput");
+    const text = input ? input.value.trim().slice(0, 60) : "";
+    if (!text) {
+      if (typeof window.showToast === "function") window.showToast("اكتب إجابتك أولاً");
+      return;
+    }
+    pb.submittingAnswer = true;
+    renderPlayerScreenUI();
+    const br = bridge();
+    if (br && typeof br.submitPresenterAbsentAnswer === "function") {
+      try {
+        br.submitPresenterAbsentAnswer(r.buzzToken, r.myName || "لاعب", r.myTeam || "red", text);
+      } catch (_) {
+        pb.submittingAnswer = false;
+        renderPlayerScreenUI();
+      }
+    } else {
+      pb.submittingAnswer = false;
+    }
+  }
+
+  function applyRemotePresenterState(payload) {
+    if (!payload || typeof payload !== "object") return;
+    const prevRoom = pb.room;
+    pb.room = payload;
+
+    const joinBtn = document.getElementById("btnPresenterJoinNow");
+    if (joinBtn) {
+      joinBtn.disabled = Boolean(payload.isLoading);
+      joinBtn.textContent = payload.isLoading ? "جاري الانضمام..." : "انضم الآن";
+    }
+    const joinErr = document.getElementById("presenterJoinError");
+    if (joinErr) {
+      const msg = payload.error || "";
+      joinErr.textContent = msg;
+      joinErr.classList.toggle("hidden", !msg);
+    }
+    if (payload.error && (!prevRoom || prevRoom.error !== payload.error)) {
+      if (typeof window.showToast === "function") window.showToast(payload.error);
+    }
+    if (pb.inBuzzerSetup) renderSetupDraftUI();
+
+    if (payload.kicked) {
+      leavePresenterRoomIfActive(false);
+      if (typeof window.showToast === "function") window.showToast("تم استبعادك من الغرفة من قِبل المقدّم");
+      if (typeof window.goToHome === "function") window.goToHome();
+      return;
+    }
+
+    if (!payload.active) {
+      const hadRoom = Boolean(pb.wasActiveHostOrPlayer);
+      const amHost = Boolean(prevRoom && prevRoom.isHost);
+      leavePresenterRoomIfActive(true);
+      if (hadRoom) {
+        if (typeof window.showToast === "function") {
+          window.showToast(amHost ? "تم إغلاق غرفة المقدّم" : "أغلق المقدّم الغرفة — يمكنك العودة للرئيسية");
+        }
+        if (typeof window.goToHome === "function") window.goToHome();
+      }
+      return;
+    }
+
+    pb.active = true;
+    pb.isHost = Boolean(payload.isHost);
+    pb.wasActiveHostOrPlayer = true;
+    pb.inBuzzerSetup = false;
+
+    const st = window.state;
+    st.presenterMode = true;
+    st.config.redName = payload.redName || st.config.redName;
+    st.config.blueName = payload.blueName || st.config.blueName;
+    st.config.redColor = payload.redColor || st.config.redColor;
+    st.config.blueColor = payload.blueColor || st.config.blueColor;
+    st.config.redTone = payload.redTone || st.config.redTone;
+    st.config.blueTone = payload.blueTone || st.config.blueTone;
+    st.config.boardSize = typeof window.normalizeBoardSize === "function" ? window.normalizeBoardSize(payload.boardSize) : (Number(payload.boardSize) || 5);
+    st.config.totalRounds = Math.min(5, Math.max(1, Number(payload.totalRounds) || 1));
+    if (typeof window.applyTeamColorVars === "function") window.applyTeamColorVars();
+
+    if (payload.status === "lobby") {
+      clearHostAsyncTimers();
+      stopPlayerLoopTimers();
+      openLobbyScreen();
+      return;
+    }
+
+    if (payload.isHost) {
+      // Rebuild board from payload if needed (reconnection)
+      const size = st.config.boardSize;
+      if (Array.isArray(payload.boardLetters) && payload.boardLetters.length === size * size) {
+        const owners = Array.isArray(payload.boardOwners) ? payload.boardOwners : [];
+        const rebuilt = [];
+        for (let rIdx = 0; rIdx < size; rIdx++) {
+          const row = [];
+          for (let cIdx = 0; cIdx < size; cIdx++) {
+            const i = rIdx * size + cIdx;
+            row.push({ r: rIdx, c: cIdx, letter: payload.boardLetters[i] || "أ", owner: owners[i] === "red" || owners[i] === "blue" ? owners[i] : null });
+          }
+          rebuilt.push(row);
+        }
+        st.board = rebuilt;
+      }
+      if (payload.hostPrivate && payload.hostPrivate.questionText) {
+        pb.privateQuestion = {
+          id: payload.hostPrivate.questionId,
+          letter: payload.hostPrivate.questionLetter,
+          type: payload.hostPrivate.questionType,
+          question: payload.hostPrivate.questionText,
+          answer: payload.hostPrivate.questionAnswer,
+          alt: payload.hostPrivate.questionAlts || [],
+        };
+        st.currentQuestion = pb.privateQuestion;
+      }
+      st.turn = payload.turn === "blue" ? "blue" : "red";
+      st.selectedCell = payload.selectedR >= 0 && payload.selectedC >= 0 ? { r: payload.selectedR, c: payload.selectedC } : null;
+      st.lockedOut = { red: Boolean(payload.lockedRed), blue: Boolean(payload.lockedBlue) };
+      st.stats.red.correct = Number(payload.redCorrect) || 0;
+      st.stats.blue.correct = Number(payload.blueCorrect) || 0;
+      st.round.current = Number(payload.currentRound) || 1;
+      st.round.redWins = Number(payload.redRoundWins) || 0;
+      st.round.blueWins = Number(payload.blueRoundWins) || 0;
+      st.winningPath = new Set(Array.isArray(payload.winningPath) ? payload.winningPath : []);
+      st.paused = payload.status === "paused";
+      st.phase =
+        payload.questionState === "reading" ? "question" :
+        payload.questionState === "buzz_open" ? "buzz_open" :
+        payload.questionState === "answering" ? "answering" :
+        payload.questionState === "resolved" ? "resolved" :
+        payload.questionState === "win" ? "win" : "pick_cell";
+      st.winnerBuzzTeam = payload.firstBuzzTeam === "blue" ? "blue" : (payload.firstBuzzTeam === "red" ? "red" : null);
+
+      // Play short buzz chime once per winning buzzToken
+      if (payload.questionState === "answering" && payload.firstBuzzUid && payload.buzzToken && pb.lastBuzzTokenPlayed !== payload.buzzToken + "_" + payload.firstBuzzUid) {
+        pb.lastBuzzTokenPlayed = payload.buzzToken + "_" + payload.firstBuzzUid;
+        try {
+          if (payload.firstBuzzTeam === "blue") window.SoundFX.buzzBlue();
+          else window.SoundFX.buzzRed();
+        } catch (_) {}
+      }
+
+      if (payload.questionState === "answering" && payload.presenceMode === "absent" && payload.firstBuzzUid) {
+        const ansKey = `${payload.buzzToken || ""}_${payload.firstBuzzUid || ""}`;
+        if (pb.absentAnswerStartedKey !== ansKey) {
+          pb.absentAnswerStartedKey = ansKey;
+          pb.absentAnswerStartedAtMs = Date.now();
+        }
+        startAbsentTimeoutMonitor();
+      } else {
+        pb.absentAnswerStartedKey = "";
+        pb.absentAnswerStartedAtMs = 0;
+        clearInterval(pb.absentTimeoutCheckId);
+        pb.absentTimeoutCheckId = null;
+      }
+
+      if (document.getElementById("gameScreen").classList.contains("hidden")) {
+        showHostGameScreen();
+      } else {
+        if (typeof window.renderBoard === "function") window.renderBoard();
+        if (typeof window.updateUI === "function") window.updateUI();
+        renderHostBuzzerControls();
+      }
+    } else {
+      // Player client
+      const curQKey = `${payload.buzzToken}_${payload.questionState}`;
+      if (payload.questionState === "buzz_open" && pb.lastQuestionKey !== curQKey) {
+        pb.lastQuestionKey = curQKey;
+        try { window.SoundFX.buzzOpen(); } catch (_) {}
+      } else {
+        pb.lastQuestionKey = curQKey;
+      }
+      openPlayerScreen();
+    }
+  }
+
+  function bindPresenterEvents() {
+    const byId = (id) => document.getElementById(id);
+
+    byId("btnChoosePresenterBuzzer")?.addEventListener("click", startBuzzerSetupFromChoice);
+    byId("btnChoosePresenterNoBuzzer")?.addEventListener("click", startLegacyNoBuzzerFromChoice);
+    byId("btnOpenPresenterJoinFromChoice")?.addEventListener("click", () => openJoinScreen(""));
+    byId("btnClosePresenterChoice")?.addEventListener("click", closeChoiceModal);
+
+    // Setup segmented toggles for buzzer setup
+    ["presenterPresenceGroup", "presenterFoulGroup", "presenterAutoOpenGroup"].forEach((gId) => {
+      const g = byId(gId);
+      if (!g) return;
+      g.querySelectorAll(".seg-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          g.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          const v = btn.dataset.val;
+          if (gId === "presenterPresenceGroup") pb.setupDraft.presenceMode = v === "absent" ? "absent" : "present";
+          else if (gId === "presenterFoulGroup") pb.setupDraft.foulPenaltyEnabled = v === "on";
+          else if (gId === "presenterAutoOpenGroup") pb.setupDraft.autoOpenBuzzer = v === "auto";
+        });
+      });
+    });
+
+    // Lobby controls
+    byId("btnPresenterLobbyStart")?.addEventListener("click", () => startMatchFromLobby(false));
+    byId("btnLeavePresenterLobby")?.addEventListener("click", () => {
+      leavePresenterRoomIfActive(false);
+      if (typeof window.goToHome === "function") window.goToHome();
+    });
+    byId("btnCopyPresenterCode")?.addEventListener("click", () => {
+      const code = pb.room?.roomCode || "";
+      if (!code) return;
+      const b = bridge();
+      if (b && typeof b.copyToClipboard === "function") b.copyToClipboard(code);
+      else if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {});
+      if (typeof window.showToast === "function") window.showToast(`تم نسخ رمز الغرفة: ${code}`);
+    });
+    byId("btnCopyPresenterLink")?.addEventListener("click", () => {
+      const link = pb.room?.shareLink || "";
+      if (!link) return;
+      const b = bridge();
+      if (b && typeof b.copyToClipboard === "function") b.copyToClipboard(link);
+      else if (navigator.clipboard) navigator.clipboard.writeText(link).catch(() => {});
+      if (typeof window.showToast === "function") window.showToast("تم نسخ رابط دعوة المقدّم");
+    });
+    byId("btnSharePresenterInvite")?.addEventListener("click", () => {
+      const r = pb.room;
+      if (!r || !r.roomCode) return;
+      const text = `انضم الآن لغرفة مقدّم خلية الحروف!\nالرمز: ${r.roomCode}\nالرابط: ${r.shareLink || r.deepLink}`;
+      const b = bridge();
+      if (b && !b.isWebBridge && typeof b.shareText === "function") {
+        b.shareText(`غرفة خلية الحروف (${r.roomCode})`, text);
+      } else if (navigator.share) {
+        navigator.share({ title: `خلية الحروف (${r.roomCode})`, text, url: r.shareLink || undefined }).catch(() => {});
+      } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(() => window.showToast && window.showToast("تم نسخ الدعوة"));
+      }
+    });
+
+    // Join screen
+    byId("btnBackHomeFromPresenterJoin")?.addEventListener("click", () => {
+      clearPendingPresenterInvite();
+      if (typeof window.goToHome === "function") window.goToHome();
+    });
+    byId("presenterJoinTeamGroup")?.querySelectorAll(".seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        byId("presenterJoinTeamGroup").querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+      });
+    });
+    byId("btnPresenterJoinNow")?.addEventListener("click", () => {
+      const rawCode = (byId("presenterJoinCodeInput")?.value || "").trim();
+      const rawName = (byId("presenterJoinNameInput")?.value || "").trim().replace(/\s+/g, " ");
+      const code = extractPresenterCode(rawCode);
+      const errBox = byId("presenterJoinError");
+      const showJoinErr = (m) => {
+        if (errBox) { errBox.textContent = m; errBox.classList.remove("hidden"); }
+        if (typeof window.showToast === "function") window.showToast(m);
+      };
+      if (!code) { showJoinErr("أدخل رمز غرفة صحيح مكوّن من 6 أحرف"); return; }
+      if (rawName.length < 2 || rawName.length > 20 || !/^[\p{Script=Arabic}a-zA-Z0-9 _-]+$/u.test(rawName) || !/[\p{Script=Arabic}a-zA-Z0-9]/u.test(rawName)) {
+        showJoinErr("يجب أن يكون اسمك بين حرفين و20 حرفاً بدون رموز غريبة");
+        return;
+      }
+      if (errBox) errBox.classList.add("hidden");
+      const activeTeamBtn = byId("presenterJoinTeamGroup")?.querySelector(".seg-btn.active");
+      const prefTeam = activeTeamBtn ? (activeTeamBtn.dataset.val || "auto") : "auto";
+      savePendingPresenterInvite(code);
+      const b = bridge();
+      if (b && typeof b.joinPresenterRoom === "function") {
+        b.joinPresenterRoom(code, rawName, prefTeam);
+      } else {
+        showJoinErr("الانضمام للغرف متاح عند الاتصال بالشبكة");
+      }
+    });
+
+    // Host gameplay buttons
+    byId("btnPBOpenBuzz")?.addEventListener("click", hostOpenBuzzerNow);
+    byId("btnPBReopenAllBuzz")?.addEventListener("click", hostReopenBuzzerForAll);
+    byId("btnPBJudgeCorrect")?.addEventListener("click", hostJudgeCorrect);
+    byId("btnPBJudgeWrong")?.addEventListener("click", () => hostJudgeWrong(false));
+    byId("btnPBSwapQ")?.addEventListener("click", hostSwapQuestion);
+    byId("btnPBNextTurn")?.addEventListener("click", hostNextCellTurn);
+    byId("btnPBToggleMidJoin")?.addEventListener("click", hostToggleMidGameJoin);
+    byId("btnPBToggleFoul")?.addEventListener("click", hostToggleFoulPenalty);
+
+    // Player buzzer (pointerdown zero-latency touch) & answer submission
+    byId("playerBigBuzzerBtn")?.addEventListener("pointerdown", onPlayerBuzzerPointerDown, { passive: false });
+    byId("btnPlayerSubmitAnswer")?.addEventListener("click", onPlayerSubmitAbsentAnswer);
+    byId("playerAbsentAnswerInput")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); onPlayerSubmitAbsentAnswer(); }
+    });
+    byId("btnLeavePresenterPlayer")?.addEventListener("click", () => {
+      leavePresenterRoomIfActive(false);
+      if (typeof window.goToHome === "function") window.goToHome();
+    });
+
+    window.addEventListener("pagehide", () => {
+      if (pb.active && !pb.isHost) {
+        const b = bridge();
+        if (b && typeof b.updatePresenterPresence === "function") {
+          try { b.updatePresenterPresence(false, -1); } catch (_) {}
+        }
+      }
+    });
+  }
+
+  window.onAndroidPresenterState = (payload) => applyRemotePresenterState(payload);
+  window.onAndroidPresenterInvite = (raw) => {
+    const c = extractPresenterCode(String(raw || ""));
+    if (!c) return;
+    savePendingPresenterInvite(c);
+    const b = bridge();
+    if (b && typeof b.consumePendingPresenterInvite === "function") {
+      try { b.consumePendingPresenterInvite(); } catch (_) {}
+    }
+    openJoinScreen(c);
+  };
+  window.onAndroidPresenterBuzzResult = (res) => {
+    pb.pendingBuzzClaim = false;
+    if (res && !res.won && pb.room && pb.room.questionState === "answering" && pb.room.firstBuzzName) {
+      if (typeof window.showToast === "function") window.showToast(`سبقك ${pb.room.firstBuzzName}!`);
+    }
+  };
+  window.onAndroidPresenterSubmitResult = (res) => {
+    pb.submittingAnswer = false;
+    if (res && res.ok) {
+      pb.submittedForToken = (pb.room && pb.room.buzzToken) || "submitted";
+      if (typeof window.showToast === "function") window.showToast("تم إرسال إجابتك إلى المقدّم");
+    } else if (res && res.error) {
+      if (typeof window.showToast === "function") window.showToast(res.error);
+    }
+    renderPlayerScreenUI();
+  };
+
+  window.PresenterBuzzer = {
+    isActive: () => Boolean(pb.active),
+    isHost: () => Boolean(pb.active && pb.isHost),
+    isBuzzerSetup: () => Boolean(pb.inBuzzerSetup),
+    clearBuzzerSetup: () => { pb.inBuzzerSetup = false; },
+    openChoiceModal,
+    openJoinScreen,
+    leaveIfActive: leavePresenterRoomIfActive,
+    renderSetupDraftUI,
+    renderHostBuzzerControls,
+    onSetupStartClicked: () => {
+      if (!pb.inBuzzerSetup) return false;
+      onSetupCreatePresenterRoom();
+      return true;
+    },
+    onCellClicked: onHostCellClicked,
+    onHostPauseChanged: (paused) => hostTogglePause(paused),
+    onRestartMatch: () => {
+      if (!pb.active || !pb.isHost) return false;
+      startMatchFromLobby(false);
+      return true;
+    },
+    onContinueSeries: (continueSeries, starterTurn) => {
+      if (!pb.active || !pb.isHost) return false;
+      startMatchFromLobby(Boolean(continueSeries), starterTurn || null);
+      return true;
+    },
+    returnToLobby: () => {
+      if (!pb.active || !pb.isHost) return false;
+      clearHostAsyncTimers();
+      window.state.paused = false;
+      pb.privateQuestion = null;
+      saveHostPrivate(null);
+      syncHostPayload({
+        status: "lobby",
+        selectedR: -1,
+        selectedC: -1,
+        questionState: "pick_cell",
+        buzzToken: "",
+        questionLetter: "",
+        questionType: "",
+        publicQuestionText: "",
+        revealedAnswer: "",
+        revealedSubmittedAnswer: "",
+        revealedSubmittedName: "",
+        firstBuzzUid: "",
+        firstBuzzName: "",
+        firstBuzzTeam: "",
+        firstBuzzAtMs: 0,
+        buzzOpenedAtMs: 0,
+        answerDeadlineMs: 0,
+        lockedRed: false,
+        lockedBlue: false,
+      });
+      openLobbyScreen();
+      return true;
+    },
+    handleBack: () => {
+      const choiceModal = document.getElementById("presenterChoiceModal");
+      if (choiceModal && !choiceModal.classList.contains("hidden")) {
+        choiceModal.classList.add("hidden");
+        return "handled";
+      }
+      if (window.state.phase === "presenter_join" || window.state.phase === "presenter_lobby" || window.state.phase === "presenter_player") {
+        leavePresenterRoomIfActive(false);
+        if (typeof window.goToHome === "function") window.goToHome();
+        return "handled";
+      }
+      return "";
+    },
+    initOnLoad: () => {
+      bindPresenterEvents();
+      const b = bridge();
+      if (b && typeof b.getPresenterStateJson === "function") {
+        try {
+          const initial = JSON.parse(b.getPresenterStateJson());
+          if (initial && (initial.active || initial.roomCode)) applyRemotePresenterState(initial);
+        } catch (_) {}
+      }
+      const pInv =
+        extractPresenterCode(window.location.search || "") ||
+        extractPresenterCode(window.location.hash || "") ||
+        loadPendingPresenterInvite() ||
+        (b && typeof b.consumePendingPresenterInvite === "function" ? extractPresenterCode(b.consumePendingPresenterInvite()) : "");
+      if (pInv && !pb.active) {
+        window.onAndroidPresenterInvite(pInv);
+        return true;
+      }
+      return false;
+    },
+  };
+})();

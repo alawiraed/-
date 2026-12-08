@@ -25,6 +25,12 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isNonAnonymous() {
+      return isSignedIn() &&
+             (!('firebase' in request.auth.token) ||
+              request.auth.token.firebase.get('sign_in_provider', '') != 'anonymous');
+    }
+
     function isAdminEmail() {
       return isSignedIn() &&
              request.auth.token.email_verified == true &&
@@ -239,18 +245,188 @@ service cloud.firestore {
              ]);
     }
 
+    /* ================= Presenter Buzzer Rooms Helpers ================= */
+
+    function isValidPresenterCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$');
+    }
+
+    function presenterRoomData(roomCode) {
+      return get(/databases/$(database)/documents/presenter_rooms/$(roomCode)).data;
+    }
+
+    function presenterRoomDataAfter(roomCode) {
+      return getAfter(/databases/$(database)/documents/presenter_rooms/$(roomCode)).data;
+    }
+
+    function isPresenterHost(roomCode) {
+      return isSignedIn() && presenterRoomData(roomCode).hostUid == request.auth.uid;
+    }
+
+    function isPresenterMember(roomCode) {
+      return isSignedIn() && (request.auth.uid in presenterRoomData(roomCode).memberUids);
+    }
+
+    function presenterRoomAllKeys() {
+      return [
+        'roomCode', 'hostUid', 'hostName', 'status', 'presenceMode',
+        'foulPenaltyEnabled', 'autoOpenBuzzer', 'allowMidGameJoin',
+        'memberUids', 'redPlayerUids', 'bluePlayerUids', 'playerNames', 'kickedUids',
+        'redName', 'blueName', 'redColor', 'blueColor', 'redTone', 'blueTone',
+        'boardSize', 'difficultyMode', 'totalRounds', 'currentRound', 'redRoundWins', 'blueRoundWins',
+        'turn', 'boardLetters', 'boardOwners', 'selectedR', 'selectedC',
+        'questionState', 'buzzToken', 'questionLetter', 'questionType',
+        'publicQuestionText', 'revealedAnswer', 'revealedSubmittedAnswer', 'revealedSubmittedName',
+        'firstBuzzUid', 'firstBuzzName', 'firstBuzzTeam', 'firstBuzzAtMs',
+        'buzzOpenedAtMs', 'answerDeadlineMs', 'lockedRed', 'lockedBlue',
+        'redCorrect', 'blueCorrect', 'winnerTeam', 'winningPath', 'matchStartedAtMs',
+        'createdAt', 'updatedAt', 'expireAt'
+      ];
+    }
+
+    function isValidPresenterName(name) {
+      return name is string &&
+             name.size() >= 2 &&
+             name.size() <= 20 &&
+             name.matches('^[\\p{Arabic}a-zA-Z0-9 _\\-]+$') &&
+             name.matches('.*[\\p{Arabic}a-zA-Z0-9].*');
+    }
+
+    function isValidPresenterRoomCreate(d, roomCode) {
+      return isValidPresenterCode(d.roomCode) &&
+             d.roomCode == roomCode &&
+             d.hostUid == request.auth.uid &&
+             d.hostName is string && d.hostName.size() >= 1 && d.hostName.size() <= 60 &&
+             d.status == 'lobby' &&
+             d.presenceMode in ['present', 'absent'] &&
+             d.foulPenaltyEnabled is bool && d.autoOpenBuzzer is bool && d.allowMidGameJoin is bool &&
+             d.memberUids == [request.auth.uid] &&
+             d.redPlayerUids == [] && d.bluePlayerUids == [] &&
+             d.playerNames == [] && d.kickedUids == [] &&
+             d.redName is string && d.redName.size() >= 1 && d.redName.size() <= 60 &&
+             d.blueName is string && d.blueName.size() >= 1 && d.blueName.size() <= 60 &&
+             isValidTeamColor(d.redColor) && isValidTeamColor(d.blueColor) &&
+             isValidBuzzerTone(d.redTone) && isValidBuzzerTone(d.blueTone) &&
+             d.boardSize in [3, 4, 5, 7] &&
+             d.difficultyMode in ['1', '2', '3', 'progressive'] &&
+             d.totalRounds is int && d.totalRounds >= 1 && d.totalRounds <= 5 &&
+             d.currentRound == 1 && d.redRoundWins == 0 && d.blueRoundWins == 0 &&
+             d.turn in ['red', 'blue'] &&
+             d.boardLetters is list && d.boardLetters.size() <= 49 &&
+             d.boardOwners is list && d.boardOwners.size() <= 49 &&
+             d.selectedR == -1 && d.selectedC == -1 &&
+             d.questionState == 'pick_cell' &&
+             d.buzzToken == '' && d.questionLetter == '' && d.questionType == '' &&
+             d.publicQuestionText == '' && d.revealedAnswer == '' &&
+             d.revealedSubmittedAnswer == '' && d.revealedSubmittedName == '' &&
+             d.firstBuzzUid == '' && d.firstBuzzName == '' && d.firstBuzzTeam == '' &&
+             d.firstBuzzAtMs == 0 && d.buzzOpenedAtMs == 0 && d.answerDeadlineMs == 0 &&
+             d.lockedRed == false && d.lockedBlue == false &&
+             d.redCorrect == 0 && d.blueCorrect == 0 &&
+             d.winnerTeam == '' && d.winningPath == [] && d.matchStartedAtMs == 0 &&
+             d.createdAt is timestamp && d.createdAt <= request.time &&
+             d.updatedAt is timestamp && d.updatedAt <= request.time &&
+             d.expireAt is timestamp && d.expireAt > request.time && d.expireAt <= request.time + duration.value(7, 'd');
+    }
+
+    function canHostUpdatePresenterRoom(roomCode, d, p) {
+      return request.auth != null &&
+             request.auth.uid == p.hostUid &&
+             (p.status == 'lobby' || d.presenceMode == p.presenceMode) &&
+             d.diff(p).affectedKeys().hasOnly([
+               'status', 'presenceMode', 'foulPenaltyEnabled', 'autoOpenBuzzer', 'allowMidGameJoin',
+               'memberUids', 'redPlayerUids', 'bluePlayerUids', 'playerNames', 'kickedUids',
+               'redName', 'blueName', 'redColor', 'blueColor', 'redTone', 'blueTone',
+               'boardSize', 'difficultyMode', 'totalRounds', 'currentRound', 'redRoundWins', 'blueRoundWins',
+               'turn', 'boardLetters', 'boardOwners', 'selectedR', 'selectedC',
+               'questionState', 'buzzToken', 'questionLetter', 'questionType',
+               'publicQuestionText', 'revealedAnswer', 'revealedSubmittedAnswer', 'revealedSubmittedName',
+               'firstBuzzUid', 'firstBuzzName', 'firstBuzzTeam', 'firstBuzzAtMs',
+               'buzzOpenedAtMs', 'answerDeadlineMs', 'lockedRed', 'lockedBlue',
+               'redCorrect', 'blueCorrect', 'winnerTeam', 'winningPath', 'matchStartedAtMs', 'updatedAt', 'expireAt'
+             ]) &&
+             d.status in ['lobby', 'playing', 'paused', 'closed'] &&
+             d.presenceMode in ['present', 'absent'] &&
+             d.memberUids is list && d.memberUids.size() >= 1 && d.memberUids.size() <= 7 &&
+             p.hostUid in d.memberUids &&
+             d.redPlayerUids is list && d.redPlayerUids.size() <= 3 &&
+             d.bluePlayerUids is list && d.bluePlayerUids.size() <= 3 &&
+             d.questionState in ['pick_cell', 'reading', 'buzz_open', 'answering', 'resolved', 'win'] &&
+             d.publicQuestionText is string && d.publicQuestionText.size() <= 400 &&
+             (d.presenceMode == 'absent' || d.publicQuestionText == '') &&
+             d.revealedAnswer is string && d.revealedAnswer.size() <= 160 &&
+             d.revealedSubmittedAnswer is string && d.revealedSubmittedAnswer.size() <= 60 &&
+             d.revealedSubmittedName is string && d.revealedSubmittedName.size() <= 20 &&
+             ((d.presenceMode == 'absent' && d.questionState in ['resolved', 'win']) ||
+               (d.revealedAnswer == '' && d.revealedSubmittedAnswer == '' && d.revealedSubmittedName == '')) &&
+             d.updatedAt is timestamp && d.updatedAt <= request.time &&
+             (!('expireAt' in d) || (d.expireAt is timestamp && d.expireAt >= p.createdAt && d.expireAt <= request.time + duration.value(7, 'd')));
+    }
+
+    function canPlayerJoinPresenterRoom(roomCode, d, p) {
+      return request.auth != null &&
+             isValidPresenterCode(roomCode) &&
+             request.auth.uid != p.hostUid &&
+             !(request.auth.uid in p.memberUids) &&
+             !(request.auth.uid in p.kickedUids) &&
+             p.memberUids.size() < 7 &&
+             (p.status == 'lobby' || (p.status in ['playing', 'paused'] && p.allowMidGameJoin == true)) &&
+             d.diff(p).affectedKeys().hasOnly(['memberUids', 'redPlayerUids', 'bluePlayerUids', 'playerNames', 'updatedAt']) &&
+             d.updatedAt is timestamp && d.updatedAt <= request.time &&
+             d.memberUids == p.memberUids.concat([request.auth.uid]) &&
+             (
+               (p.redPlayerUids.size() < 3 && d.redPlayerUids == p.redPlayerUids.concat([request.auth.uid]) && d.bluePlayerUids == p.bluePlayerUids) ||
+               (p.bluePlayerUids.size() < 3 && d.bluePlayerUids == p.bluePlayerUids.concat([request.auth.uid]) && d.redPlayerUids == p.redPlayerUids)
+             ) &&
+             d.playerNames.size() == p.playerNames.size() + 1 &&
+             isValidPresenterName(d.playerNames[p.playerNames.size()]) &&
+             !(d.playerNames[p.playerNames.size()] in p.playerNames) &&
+             d.playerNames == p.playerNames.concat([d.playerNames[p.playerNames.size()]]);
+    }
+
+    function canPlayerClaimPresenterBuzz(roomCode, d, p) {
+      return request.auth != null &&
+             isValidPresenterCode(roomCode) &&
+             request.auth.uid in p.memberUids &&
+             request.auth.uid != p.hostUid &&
+             !(request.auth.uid in p.kickedUids) &&
+             p.status == 'playing' &&
+             p.questionState == 'buzz_open' &&
+             p.firstBuzzUid == '' &&
+             d.diff(p).affectedKeys().hasOnly([
+               'firstBuzzUid', 'firstBuzzName', 'firstBuzzTeam', 'firstBuzzAtMs', 'questionState', 'updatedAt'
+             ]) &&
+             d.firstBuzzUid == request.auth.uid &&
+             d.firstBuzzTeam in ['red', 'blue'] &&
+             (
+               d.firstBuzzTeam == 'red'
+                 ? (request.auth.uid in p.redPlayerUids && !p.lockedRed)
+                 : (request.auth.uid in p.bluePlayerUids && !p.lockedBlue)
+             ) &&
+             d.firstBuzzName is string &&
+             d.firstBuzzName.size() >= 2 &&
+             d.firstBuzzName.size() <= 20 &&
+             exists(/databases/$(database)/documents/presenter_rooms/$(roomCode)/players/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/presenter_rooms/$(roomCode)/players/$(request.auth.uid)).data.name == d.firstBuzzName &&
+             get(/databases/$(database)/documents/presenter_rooms/$(roomCode)/players/$(request.auth.uid)).data.team == d.firstBuzzTeam &&
+             get(/databases/$(database)/documents/presenter_rooms/$(roomCode)/players/$(request.auth.uid)).data.foulUntilMs <= request.time.toMillis() &&
+             d.questionState == 'answering' &&
+             d.firstBuzzAtMs is int && d.firstBuzzAtMs >= 0 && d.firstBuzzAtMs <= request.time.toMillis() + 5000 &&
+             d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
     match /users/{userId} {
-      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow get: if isNonAnonymous() && isValidId(userId) && request.auth.uid == userId;
       allow list: if false;
 
-      allow create: if isSignedIn() &&
+      allow create: if isNonAnonymous() &&
                        isValidId(userId) &&
                        request.auth.uid == userId &&
                        incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'matchesPlayed', 'createdAt', 'updatedAt']) &&
                        isValidUserProfile(incoming());
 
-      allow update: if isSignedIn() &&
+      allow update: if isNonAnonymous() &&
                        isValidId(userId) &&
                        request.auth.uid == userId &&
                        incoming().userId == existing().userId &&
@@ -258,12 +434,12 @@ service cloud.firestore {
                        isValidUserProfile(incoming()) &&
                        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'matchesPlayed', 'updatedAt']);
 
-      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow delete: if isNonAnonymous() && isValidId(userId) && request.auth.uid == userId;
 
       match /matches/{matchId} {
-        allow get, list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+        allow get, list: if isNonAnonymous() && isValidId(userId) && request.auth.uid == userId;
 
-        allow create: if isSignedIn() &&
+        allow create: if isNonAnonymous() &&
                          isValidId(userId) &&
                          isValidId(matchId) &&
                          request.auth.uid == userId &&
@@ -279,7 +455,20 @@ service cloud.firestore {
 
         allow update: if false;
 
-        allow delete: if isSignedIn() && isValidId(userId) && isValidId(matchId) && request.auth.uid == userId;
+        allow delete: if isNonAnonymous() && isValidId(userId) && isValidId(matchId) && request.auth.uid == userId;
+      }
+
+      match /hosted_presenter_rooms/{roomCode} {
+        allow get, list: if isNonAnonymous() && isValidId(userId) && request.auth.uid == userId;
+        allow create, update: if isNonAnonymous() &&
+                                 isValidId(userId) &&
+                                 isValidPresenterCode(roomCode) &&
+                                 request.auth.uid == userId &&
+                                 incoming().keys().hasOnly(['roomCode', 'createdAt']) &&
+                                 incoming().roomCode == roomCode &&
+                                 incoming().createdAt is timestamp &&
+                                 incoming().createdAt <= request.time;
+        allow delete: if isNonAnonymous() && isValidId(userId) && isValidPresenterCode(roomCode) && request.auth.uid == userId;
       }
     }
 
@@ -292,7 +481,7 @@ service cloud.firestore {
 
       allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
 
-      allow create: if isSignedIn() &&
+      allow create: if isNonAnonymous() &&
                        isValidRoomCode(roomId) &&
                        incoming().roomCode == roomId &&
                        incoming().hostUid == request.auth.uid &&
@@ -302,18 +491,6 @@ service cloud.firestore {
                        incoming().guestReady == false &&
                        incoming().get('guestUid', null) == null &&
                        incoming().get('guestName', null) == null &&
-                       incoming().keys().hasAll([
-                         'roomCode', 'hostUid', 'hostName', 'memberUids', 'status', 'hostReady', 'guestReady',
-                         'redName', 'blueName', 'redColor', 'blueColor', 'redTone', 'blueTone', 'boardSize',
-                         'totalRounds', 'currentRound', 'redRoundWins', 'blueRoundWins',
-                         'gamePhase', 'turn', 'boardLetters', 'boardOwners', 'selectedR', 'selectedC',
-                         'questionId', 'questionLetter', 'questionType', 'questionText', 'questionAnswer',
-                         'buzzWinner', 'buzzOpenedAtMs', 'lockedRed', 'lockedBlue', 'redSkips', 'blueSkips',
-                         'redCorrect', 'blueCorrect', 'answerRevealed', 'winnerTeam', 'winningPath',
-                         'matchStartedAtMs', 'questionStartedAtMs', 'skipRequestStatus', 'skipRequestBy',
-                         'quickMsgId', 'quickMsgKey', 'quickMsgSender', 'quickMsgText',
-                         'submittedAnswer', 'createdAt', 'updatedAt'
-                       ]) &&
                        incoming().keys().hasOnly([
                          'roomCode', 'hostUid', 'hostName', 'guestUid', 'guestName', 'memberUids', 'status', 'hostReady', 'guestReady',
                          'redName', 'blueName', 'redColor', 'blueColor', 'redTone', 'blueTone', 'boardSize', 'difficultyMode',
@@ -339,7 +516,146 @@ service cloud.firestore {
       // Action 2: Joined member updates role-scoped settings, ready state, or gameplay state
       allow update: if canUpdateActiveRoom(roomId, request.resource.data, resource.data);
 
-      allow delete: if isSignedIn() && isValidRoomCode(roomId) && resource != null && existing().hostUid == request.auth.uid;
+      allow delete: if isNonAnonymous() && isValidRoomCode(roomId) && resource != null && existing().hostUid == request.auth.uid;
+    }
+
+    match /presenter_rooms/{roomCode} {
+      allow get: if isSignedIn() &&
+                    isValidPresenterCode(roomCode) &&
+                    (
+                      resource == null ||
+                      request.auth.uid in existing().memberUids ||
+                      (
+                        !(request.auth.uid in existing().kickedUids) &&
+                        (
+                          existing().status == 'lobby' ||
+                          (existing().status in ['playing', 'paused'] && existing().allowMidGameJoin == true && existing().memberUids.size() < 7)
+                        )
+                      )
+                    );
+
+      // Listing presenter rooms is completely prohibited
+      allow list: if false;
+
+      allow create: if isNonAnonymous() &&
+                       incoming().keys().hasOnly(presenterRoomAllKeys()) &&
+                       isValidPresenterRoomCreate(incoming(), roomCode);
+
+      allow update: if canHostUpdatePresenterRoom(roomCode, request.resource.data, resource.data);
+      allow update: if canPlayerJoinPresenterRoom(roomCode, request.resource.data, resource.data);
+      allow update: if canPlayerClaimPresenterBuzz(roomCode, request.resource.data, resource.data);
+
+      allow delete: if isNonAnonymous() && isValidPresenterCode(roomCode) && resource != null && existing().hostUid == request.auth.uid;
+
+      match /private/{docId} {
+        allow get: if docId == 'host_state' && isPresenterHost(roomCode);
+        allow list: if false;
+
+        allow create, update: if docId == 'host_state' &&
+                                isPresenterHost(roomCode) &&
+                                incoming().keys().hasAll([
+                                  'hostUid', 'questionId', 'questionLetter', 'questionType',
+                                  'questionText', 'questionAnswer', 'questionAlts', 'updatedAt'
+                                ]) &&
+                                incoming().keys().hasOnly([
+                                  'hostUid', 'questionId', 'questionLetter', 'questionType',
+                                  'questionText', 'questionAnswer', 'questionAlts', 'updatedAt'
+                                ]) &&
+                                incoming().hostUid == request.auth.uid &&
+                                incoming().questionId is string && incoming().questionId.size() <= 80 &&
+                                incoming().questionLetter is string && incoming().questionLetter.size() <= 8 &&
+                                incoming().questionType is string && incoming().questionType.size() <= 40 &&
+                                incoming().questionText is string && incoming().questionText.size() <= 400 &&
+                                incoming().questionAnswer is string && incoming().questionAnswer.size() <= 160 &&
+                                incoming().questionAlts is list && incoming().questionAlts.size() <= 10 &&
+                                incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow delete: if docId == 'host_state' && isPresenterHost(roomCode);
+      }
+
+      match /players/{playerId} {
+        allow get, list: if isValidId(playerId) && isPresenterMember(roomCode);
+
+        allow create: if isSignedIn() &&
+                         playerId == request.auth.uid &&
+                         isValidId(playerId) &&
+                         (playerId in presenterRoomDataAfter(roomCode).memberUids) &&
+                         incoming().keys().hasAll([
+                           'uid', 'name', 'team', 'connected', 'foulUntilMs', 'kicked', 'joinedAt', 'lastSeenAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'uid', 'name', 'team', 'connected', 'foulUntilMs', 'kicked', 'joinedAt', 'lastSeenAt'
+                         ]) &&
+                         incoming().uid == playerId &&
+                         isValidPresenterName(incoming().name) &&
+                         (incoming().name in presenterRoomDataAfter(roomCode).playerNames) &&
+                         incoming().team in ['red', 'blue'] &&
+                         (
+                           incoming().team == 'red'
+                             ? (playerId in presenterRoomDataAfter(roomCode).redPlayerUids)
+                             : (playerId in presenterRoomDataAfter(roomCode).bluePlayerUids)
+                         ) &&
+                         incoming().connected == true &&
+                         incoming().foulUntilMs is int && incoming().foulUntilMs == 0 &&
+                         incoming().kicked == false &&
+                         incoming().joinedAt is timestamp && incoming().joinedAt <= request.time &&
+                         incoming().lastSeenAt is timestamp && incoming().lastSeenAt <= request.time;
+
+        allow update: if isSignedIn() &&
+                         isValidId(playerId) &&
+                         isPresenterMember(roomCode) &&
+                         (
+                           (
+                             isPresenterHost(roomCode) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['team', 'kicked', 'lastSeenAt']) &&
+                             incoming().team in ['red', 'blue'] &&
+                             incoming().kicked is bool &&
+                             incoming().lastSeenAt is timestamp && incoming().lastSeenAt <= request.time
+                           ) ||
+                           (
+                             playerId == request.auth.uid &&
+                             existing().kicked == false &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['connected', 'lastSeenAt', 'foulUntilMs']) &&
+                             incoming().connected is bool &&
+                             incoming().foulUntilMs is int &&
+                             incoming().foulUntilMs >= existing().foulUntilMs &&
+                             incoming().foulUntilMs <= request.time.toMillis() + 5000 &&
+                             incoming().lastSeenAt is timestamp && incoming().lastSeenAt <= request.time
+                           )
+                         );
+
+        allow delete: if isPresenterHost(roomCode) && isValidId(playerId);
+      }
+
+      match /submissions/{buzzToken} {
+        allow get, list: if isValidId(buzzToken) && isPresenterHost(roomCode);
+
+        allow create: if isSignedIn() &&
+                         isValidId(buzzToken) &&
+                         !isPresenterHost(roomCode) &&
+                         presenterRoomData(roomCode).presenceMode == 'absent' &&
+                         presenterRoomData(roomCode).status == 'playing' &&
+                         presenterRoomData(roomCode).questionState == 'answering' &&
+                         presenterRoomData(roomCode).firstBuzzUid == request.auth.uid &&
+                         presenterRoomData(roomCode).buzzToken == buzzToken &&
+                         incoming().keys().hasAll([
+                           'uid', 'playerName', 'team', 'buzzToken', 'answerText', 'submittedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'uid', 'playerName', 'team', 'buzzToken', 'answerText', 'submittedAt'
+                         ]) &&
+                         incoming().uid == request.auth.uid &&
+                         incoming().team == presenterRoomData(roomCode).firstBuzzTeam &&
+                         incoming().buzzToken == buzzToken &&
+                         exists(/databases/$(database)/documents/presenter_rooms/$(roomCode)/players/$(request.auth.uid)) &&
+                         incoming().playerName == get(/databases/$(database)/documents/presenter_rooms/$(roomCode)/players/$(request.auth.uid)).data.name &&
+                         incoming().playerName is string && incoming().playerName.size() >= 2 && incoming().playerName.size() <= 20 &&
+                         incoming().answerText is string && incoming().answerText.size() >= 1 && incoming().answerText.size() <= 60 &&
+                         incoming().submittedAt is timestamp && incoming().submittedAt <= request.time;
+
+        allow update: if false;
+        allow delete: if isValidId(buzzToken) && isPresenterHost(roomCode);
+      }
     }
 
     match /question_reports/{reportId} {

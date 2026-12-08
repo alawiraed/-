@@ -1,4 +1,4 @@
-const CACHE_VERSION = "horoof-v10";
+const CACHE_VERSION = "horoof-v11";
 const OFFLINE_ASSETS = [
   "./",
   "./index.html",
@@ -13,6 +13,8 @@ const OFFLINE_ASSETS = [
   "./icon-512.png",
   "./validate.js",
   "./web-firebase.js",
+  "./qr.js",
+  "./presenter-buzzer.js",
   "./bank-01.js",
   "./bank-02.js",
   "./bank-03.js",
