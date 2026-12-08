@@ -574,7 +574,8 @@ service cloud.firestore {
       }
 
       match /players/{playerId} {
-        allow get, list: if isValidId(playerId) && isPresenterMember(roomCode);
+        allow get: if isValidId(playerId) && isPresenterMember(roomCode);
+        allow list: if isPresenterMember(roomCode);
 
         allow create: if isSignedIn() &&
                          playerId == request.auth.uid &&
@@ -628,7 +629,8 @@ service cloud.firestore {
       }
 
       match /submissions/{buzzToken} {
-        allow get, list: if isValidId(buzzToken) && isPresenterHost(roomCode);
+        allow get: if isValidId(buzzToken) && isPresenterHost(roomCode);
+        allow list: if isPresenterHost(roomCode);
 
         allow create: if isSignedIn() &&
                          isValidId(buzzToken) &&

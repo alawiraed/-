@@ -483,96 +483,122 @@ class PresenterRoomRepository(
     return try {
       val uid = requireUid()
       check(uid == user.uid) { "Signed-in user mismatch" }
-      val snapshot =
+      val cleanName = sanitizePlayerName(rawNickname)
+      for (attempt in 0..1) {
+        val snapshot =
+          try {
+            docRef.get().await()
+          } catch (fsEx: FirebaseFirestoreException) {
+            if (fsEx.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+              return Result.failure(IllegalStateException("هذه الغرفة لم تعد متاحة"))
+            }
+            throw fsEx
+          }
+        if (!snapshot.exists()) {
+          return Result.failure(IllegalStateException("هذه الغرفة لم تعد متاحة"))
+        }
+        val room = snapshot.toObject(PresenterRoom::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+          ?: return Result.failure(IllegalStateException("تعذّر قراءة بيانات الغرفة"))
+        if (room.status == "closed") {
+          return Result.failure(IllegalStateException("هذه الغرفة لم تعد متاحة"))
+        }
+        if (uid in room.kickedUids) {
+          return Result.failure(IllegalStateException("تم استبعادك من هذه الغرفة"))
+        }
+        // Host or existing player reconnecting preserves identity/team
+        if (uid in room.memberUids) {
+          if (uid != room.hostUid) {
+            val playerDocRef = docRef.collection("players").document(uid)
+            runCatching {
+              val pSnap = playerDocRef.get().await()
+              if (pSnap.exists()) {
+                playerDocRef.update(
+                  mapOf(
+                    "connected" to true,
+                    "lastSeenAt" to FieldValue.serverTimestamp(),
+                  )
+                ).await()
+              } else if (uid in room.redPlayerUids || uid in room.bluePlayerUids) {
+                val existingTeam = if (uid in room.bluePlayerUids) "blue" else "red"
+                val matchedName =
+                  cleanName.takeIf { it in room.playerNames }
+                    ?: room.playerNames.firstOrNull()
+                    ?: "لاعب"
+                playerDocRef.set(
+                  mapOf(
+                    "uid" to uid,
+                    "name" to matchedName,
+                    "team" to existingTeam,
+                    "connected" to true,
+                    "foulUntilMs" to 0L,
+                    "kicked" to false,
+                    "joinedAt" to FieldValue.serverTimestamp(),
+                    "lastSeenAt" to FieldValue.serverTimestamp(),
+                  )
+                ).await()
+              }
+            }
+          }
+          return Result.success(code)
+        }
+        if (room.status != "lobby" && !room.allowMidGameJoin) {
+          return Result.failure(IllegalStateException("الانضمام مغلق بعد بدء المباراة حتى يفتحه المقدّم"))
+        }
+        if (room.redPlayerUids.size >= 3 && room.bluePlayerUids.size >= 3) {
+          return Result.failure(IllegalStateException("الغرفة ممتلئة"))
+        }
+        if (!isValidPlayerName(cleanName)) {
+          return Result.failure(IllegalArgumentException("يجب أن يكون الاسم بين حرفين و20 حرفاً بدون رموز غريبة"))
+        }
+        if (room.playerNames.any { it.trim().equals(cleanName, ignoreCase = true) }) {
+          return Result.failure(IllegalArgumentException("هذا الاسم مستخدم داخل الغرفة، اختر اسماً آخر"))
+        }
+        val chosenTeam = when {
+          preferredTeam == "red" && room.redPlayerUids.size < 3 -> "red"
+          preferredTeam == "blue" && room.bluePlayerUids.size < 3 -> "blue"
+          room.redPlayerUids.size <= room.bluePlayerUids.size && room.redPlayerUids.size < 3 -> "red"
+          room.bluePlayerUids.size < 3 -> "blue"
+          else -> return Result.failure(IllegalStateException("الغرفة ممتلئة"))
+        }
+        val newRed = if (chosenTeam == "red") room.redPlayerUids + uid else room.redPlayerUids
+        val newBlue = if (chosenTeam == "blue") room.bluePlayerUids + uid else room.bluePlayerUids
+
+        val batch = db.batch()
+        batch.update(
+          docRef,
+          mapOf(
+            "memberUids" to (room.memberUids + uid),
+            "redPlayerUids" to newRed,
+            "bluePlayerUids" to newBlue,
+            "playerNames" to (room.playerNames + cleanName),
+            "updatedAt" to FieldValue.serverTimestamp(),
+          ),
+        )
+        batch.set(
+          docRef.collection("players").document(uid),
+          mapOf(
+            "uid" to uid,
+            "name" to cleanName,
+            "team" to chosenTeam,
+            "connected" to true,
+            "foulUntilMs" to 0L,
+            "kicked" to false,
+            "joinedAt" to FieldValue.serverTimestamp(),
+            "lastSeenAt" to FieldValue.serverTimestamp(),
+          ),
+        )
         try {
-          docRef.get().await()
+          batch.commit().await()
+          return Result.success(code)
         } catch (fsEx: FirebaseFirestoreException) {
           if (fsEx.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
-            return Result.failure(IllegalStateException("هذه الغرفة لم تعد متاحة"))
+            if (attempt == 0) continue
+            return Result.failure(IllegalStateException("تعذّر الانضمام الآن، تحقق من الاسم أو حالة الغرفة وحاول مجدداً"))
           }
           throw fsEx
         }
-      if (!snapshot.exists()) {
-        return Result.failure(IllegalStateException("هذه الغرفة لم تعد متاحة"))
       }
-      val room = snapshot.toObject(PresenterRoom::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-        ?: return Result.failure(IllegalStateException("تعذّر قراءة بيانات الغرفة"))
-      if (room.status == "closed") {
-        return Result.failure(IllegalStateException("هذه الغرفة لم تعد متاحة"))
-      }
-      if (uid in room.kickedUids) {
-        return Result.failure(IllegalStateException("تم استبعادك من هذه الغرفة"))
-      }
-      // Host or existing player reconnecting preserves identity/team
-      if (uid in room.memberUids) {
-        if (uid != room.hostUid) {
-          runCatching {
-            docRef.collection("players").document(uid).update(
-              mapOf(
-                "connected" to true,
-                "lastSeenAt" to FieldValue.serverTimestamp(),
-              )
-            ).await()
-          }
-        }
-        return Result.success(code)
-      }
-      if (room.status != "lobby" && !room.allowMidGameJoin) {
-        return Result.failure(IllegalStateException("الانضمام مغلق بعد بدء المباراة حتى يفتحه المقدّم"))
-      }
-      if (room.redPlayerUids.size >= 3 && room.bluePlayerUids.size >= 3) {
-        return Result.failure(IllegalStateException("الغرفة ممتلئة"))
-      }
-      val cleanName = sanitizePlayerName(rawNickname)
-      if (!isValidPlayerName(cleanName)) {
-        return Result.failure(IllegalArgumentException("يجب أن يكون الاسم بين حرفين و20 حرفاً بدون رموز غريبة"))
-      }
-      if (room.playerNames.any { it.trim().equals(cleanName, ignoreCase = true) }) {
-        return Result.failure(IllegalArgumentException("هذا الاسم مستخدم داخل الغرفة، اختر اسماً آخر"))
-      }
-      val chosenTeam = when {
-        preferredTeam == "red" && room.redPlayerUids.size < 3 -> "red"
-        preferredTeam == "blue" && room.bluePlayerUids.size < 3 -> "blue"
-        room.redPlayerUids.size <= room.bluePlayerUids.size && room.redPlayerUids.size < 3 -> "red"
-        room.bluePlayerUids.size < 3 -> "blue"
-        else -> return Result.failure(IllegalStateException("الغرفة ممتلئة"))
-      }
-      val newRed = if (chosenTeam == "red") room.redPlayerUids + uid else room.redPlayerUids
-      val newBlue = if (chosenTeam == "blue") room.bluePlayerUids + uid else room.bluePlayerUids
-
-      val batch = db.batch()
-      batch.update(
-        docRef,
-        mapOf(
-          "memberUids" to (room.memberUids + uid),
-          "redPlayerUids" to newRed,
-          "bluePlayerUids" to newBlue,
-          "playerNames" to (room.playerNames + cleanName),
-          "updatedAt" to FieldValue.serverTimestamp(),
-        ),
-      )
-      batch.set(
-        docRef.collection("players").document(uid),
-        mapOf(
-          "uid" to uid,
-          "name" to cleanName,
-          "team" to chosenTeam,
-          "connected" to true,
-          "foulUntilMs" to 0L,
-          "kicked" to false,
-          "joinedAt" to FieldValue.serverTimestamp(),
-          "lastSeenAt" to FieldValue.serverTimestamp(),
-        ),
-      )
-      try {
-        batch.commit().await()
-      } catch (fsEx: FirebaseFirestoreException) {
-        if (fsEx.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
-          return Result.failure(IllegalStateException("تعذّر الانضمام الآن، تحقق من الاسم أو حالة الغرفة وحاول مجدداً"))
-        }
-        throw fsEx
-      }
-      Result.success(code)
+      Result.failure(IllegalStateException("تعذّر الانضمام الآن، حاول مجدداً"))
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {

@@ -19,6 +19,7 @@
   const VALID_SKIP_STATUSES = new Set(["", "pending", "rejected"]);
   const VALID_QUICK_MSG_KEYS = new Set(["", "ready", "gl", "nice", "hurry", "clap", "wow", "laugh", "gg"]);
   const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const PRESENTER_CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
   let sdk = null;
   let app = null;
@@ -147,6 +148,28 @@
    */
   const AuthGateway = {
     async signInWithGoogle() {
+      if (sdk && auth && provider) {
+        if (auth.currentUser && !auth.currentUser.isAnonymous) return auth.currentUser;
+        try {
+          const cred = await sdk.signInWithPopup(auth, provider);
+          if (cred && cred.user) {
+            currentUser = cred.user;
+            return cred.user;
+          }
+        } catch (popupErr) {
+          if (popupErr && popupErr.code === "auth/popup-blocked") {
+            try {
+              sessionStorage.setItem("lh_pending_redirect", "1");
+              if (pendingInvite) saveStoredInvite(pendingInvite);
+              if (pendingPresenterInvite) saveStoredPresenterInvite(pendingPresenterInvite);
+            } catch (_) {}
+            await sdk.signInWithRedirect(auth, provider);
+            return null;
+          }
+          throw new Error(formatWebAuthError(popupErr));
+        }
+        throw new Error("تعذّر إتمام تسجيل الدخول بحساب Google");
+      }
       await ensureFirebase();
       if (auth.currentUser && !auth.currentUser.isAnonymous) return auth.currentUser;
       try {
@@ -171,14 +194,14 @@
     },
 
     async ensureHostSession() {
-      await ensureFirebase();
+      if (!sdk || !auth || !provider) await ensureFirebase();
       const u = auth.currentUser;
       if (u && !u.isAnonymous) return u;
       return this.signInWithGoogle();
     },
 
     async ensurePresenterPlayerSession() {
-      await ensureFirebase();
+      if (!sdk || !auth || !provider) await ensureFirebase();
       if (auth.currentUser) return auth.currentUser;
       return this.signInWithGoogle();
     },
@@ -725,24 +748,34 @@
         presenterPlayers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
         pushPresenterState();
       },
-      () => {}
+      (err) => {
+        console.warn("presenter players listener error", err);
+      }
     );
   }
 
-  function generateCode() {
+  function generateCodeFrom(chars) {
     let out = "";
     if (window.crypto && typeof window.crypto.getRandomValues === "function") {
       const buf = new Uint32Array(6);
       window.crypto.getRandomValues(buf);
       for (let i = 0; i < 6; i++) {
-        out += CODE_CHARS.charAt(buf[i] % CODE_CHARS.length);
+        out += chars.charAt(buf[i] % chars.length);
       }
       return out;
     }
     for (let i = 0; i < 6; i++) {
-      out += CODE_CHARS.charAt(Math.floor(Math.random() * CODE_CHARS.length));
+      out += chars.charAt(Math.floor(Math.random() * chars.length));
     }
     return out;
+  }
+
+  function generateCode() {
+    return generateCodeFrom(CODE_CHARS);
+  }
+
+  function generatePresenterCode() {
+    return generateCodeFrom(PRESENTER_CODE_CHARS);
   }
 
   window.AndroidBridge = {
@@ -1509,7 +1542,7 @@
 
         let chosenCode = "";
         for (let i = 0; i < 6; i++) {
-          const cand = generateCode();
+          const cand = generatePresenterCode();
           let existingSnap = null;
           try { existingSnap = await sdk.getDoc(sdk.doc(db, "presenter_rooms", cand)); } catch (_) {}
           if (!existingSnap || !existingSnap.exists()) {
@@ -1607,77 +1640,111 @@
         pendingPresenterInvite = "";
         clearStoredPresenterInvite();
 
-        const roomRef = sdk.doc(db, "presenter_rooms", code);
-        let snap;
-        try {
-          snap = await sdk.getDoc(roomRef);
-        } catch (getErr) {
-          if (getErr && getErr.code === "permission-denied") throw new Error("هذه الغرفة لم تعد متاحة");
-          throw getErr;
-        }
-        if (!snap.exists()) throw new Error("هذه الغرفة لم تعد متاحة");
-        const room = snap.data();
-        if (room.status === "closed") throw new Error("هذه الغرفة لم تعد متاحة");
-        if (Array.isArray(room.kickedUids) && room.kickedUids.includes(user.uid)) {
-          throw new Error("تم استبعادك من هذه الغرفة");
-        }
-        if (Array.isArray(room.memberUids) && room.memberUids.includes(user.uid)) {
-          if (room.hostUid !== user.uid) {
-            try {
-              await sdk.updateDoc(sdk.doc(db, "presenter_rooms", code, "players", user.uid), {
-                connected: true,
-                lastSeenAt: sdk.serverTimestamp(),
-              });
-            } catch (_) {}
-          }
-          activePresenterCode = code;
-          subscribePresenterRoom(code);
-          return;
-        }
-        if (room.status !== "lobby" && !room.allowMidGameJoin) {
-          throw new Error("الانضمام مغلق بعد بدء المباراة حتى يفتحه المقدّم");
-        }
-        const redUids = Array.isArray(room.redPlayerUids) ? room.redPlayerUids : [];
-        const blueUids = Array.isArray(room.bluePlayerUids) ? room.bluePlayerUids : [];
-        const names = Array.isArray(room.playerNames) ? room.playerNames : [];
-        if (redUids.length >= 3 && blueUids.length >= 3) {
-          throw new Error("الغرفة ممتلئة");
-        }
         const cleanName = String(nickname || "").trim().replace(/\s+/g, " ");
-        if (cleanName.length < 2 || cleanName.length > 20 || !/^[\p{Script=Arabic}a-zA-Z0-9 _-]+$/u.test(cleanName) || !/[\p{Script=Arabic}a-zA-Z0-9]/u.test(cleanName)) {
-          throw new Error("يجب أن يكون الاسم بين حرفين و20 حرفاً بدون رموز غريبة");
-        }
-        if (names.some((n) => String(n || "").trim().toLowerCase() === cleanName.toLowerCase())) {
-          throw new Error("هذا الاسم مستخدم داخل الغرفة، اختر اسماً آخر");
-        }
-        let chosenTeam = "";
-        if (preferredTeam === "red" && redUids.length < 3) chosenTeam = "red";
-        else if (preferredTeam === "blue" && blueUids.length < 3) chosenTeam = "blue";
-        else if (redUids.length <= blueUids.length && redUids.length < 3) chosenTeam = "red";
-        else if (blueUids.length < 3) chosenTeam = "blue";
-        else throw new Error("الغرفة ممتلئة");
+        const roomRef = sdk.doc(db, "presenter_rooms", code);
+        for (let attempt = 0; attempt < 2; attempt++) {
+          let snap;
+          try {
+            snap = await sdk.getDoc(roomRef);
+          } catch (getErr) {
+            if (getErr && getErr.code === "permission-denied") throw new Error("هذه الغرفة لم تعد متاحة");
+            throw getErr;
+          }
+          if (!snap.exists()) throw new Error("هذه الغرفة لم تعد متاحة");
+          const room = snap.data();
+          if (room.status === "closed") throw new Error("هذه الغرفة لم تعد متاحة");
+          if (Array.isArray(room.kickedUids) && room.kickedUids.includes(user.uid)) {
+            throw new Error("تم استبعادك من هذه الغرفة");
+          }
+          if (Array.isArray(room.memberUids) && room.memberUids.includes(user.uid)) {
+            if (room.hostUid !== user.uid) {
+              const pRef = sdk.doc(db, "presenter_rooms", code, "players", user.uid);
+              try {
+                const pSnap = await sdk.getDoc(pRef);
+                if (pSnap.exists()) {
+                  await sdk.updateDoc(pRef, {
+                    connected: true,
+                    lastSeenAt: sdk.serverTimestamp(),
+                  });
+                } else {
+                  const idxRed = Array.isArray(room.redPlayerUids) ? room.redPlayerUids.indexOf(user.uid) : -1;
+                  const idxBlue = Array.isArray(room.bluePlayerUids) ? room.bluePlayerUids.indexOf(user.uid) : -1;
+                  const existingTeam = idxBlue >= 0 ? "blue" : "red";
+                  const fallbackName = (Array.isArray(room.playerNames) && room.playerNames[0]) || cleanName || "لاعب";
+                  if (idxRed >= 0 || idxBlue >= 0) {
+                    await sdk.setDoc(pRef, {
+                      uid: user.uid,
+                      name: cleanName && Array.isArray(room.playerNames) && room.playerNames.includes(cleanName) ? cleanName : fallbackName,
+                      team: existingTeam,
+                      connected: true,
+                      foulUntilMs: 0,
+                      kicked: false,
+                      joinedAt: sdk.serverTimestamp(),
+                      lastSeenAt: sdk.serverTimestamp(),
+                    });
+                  }
+                }
+              } catch (_) {}
+            }
+            activePresenterCode = code;
+            subscribePresenterRoom(code);
+            return;
+          }
+          if (room.status !== "lobby" && !room.allowMidGameJoin) {
+            throw new Error("الانضمام مغلق بعد بدء المباراة حتى يفتحه المقدّم");
+          }
+          const redUids = Array.isArray(room.redPlayerUids) ? room.redPlayerUids : [];
+          const blueUids = Array.isArray(room.bluePlayerUids) ? room.bluePlayerUids : [];
+          const names = Array.isArray(room.playerNames) ? room.playerNames : [];
+          if (redUids.length >= 3 && blueUids.length >= 3) {
+            throw new Error("الغرفة ممتلئة");
+          }
+          if (cleanName.length < 2 || cleanName.length > 20 || !/^[\p{Script=Arabic}a-zA-Z0-9 _-]+$/u.test(cleanName) || !/[\p{Script=Arabic}a-zA-Z0-9]/u.test(cleanName)) {
+            throw new Error("يجب أن يكون الاسم بين حرفين و20 حرفاً بدون رموز غريبة");
+          }
+          if (names.some((n) => String(n || "").trim().toLowerCase() === cleanName.toLowerCase())) {
+            throw new Error("هذا الاسم مستخدم داخل الغرفة، اختر اسماً آخر");
+          }
+          let chosenTeam = "";
+          if (preferredTeam === "red" && redUids.length < 3) chosenTeam = "red";
+          else if (preferredTeam === "blue" && blueUids.length < 3) chosenTeam = "blue";
+          else if (redUids.length <= blueUids.length && redUids.length < 3) chosenTeam = "red";
+          else if (blueUids.length < 3) chosenTeam = "blue";
+          else throw new Error("الغرفة ممتلئة");
 
-        const batch = sdk.writeBatch(db);
-        batch.update(roomRef, {
-          memberUids: [...(Array.isArray(room.memberUids) ? room.memberUids : []), user.uid],
-          redPlayerUids: chosenTeam === "red" ? [...redUids, user.uid] : redUids,
-          bluePlayerUids: chosenTeam === "blue" ? [...blueUids, user.uid] : blueUids,
-          playerNames: [...names, cleanName],
-          updatedAt: sdk.serverTimestamp(),
-        });
-        batch.set(sdk.doc(db, "presenter_rooms", code, "players", user.uid), {
-          uid: user.uid,
-          name: cleanName,
-          team: chosenTeam,
-          connected: true,
-          foulUntilMs: 0,
-          kicked: false,
-          joinedAt: sdk.serverTimestamp(),
-          lastSeenAt: sdk.serverTimestamp(),
-        });
-        await batch.commit();
-        activePresenterCode = code;
-        subscribePresenterRoom(code);
+          const batch = sdk.writeBatch(db);
+          batch.update(roomRef, {
+            memberUids: [...(Array.isArray(room.memberUids) ? room.memberUids : []), user.uid],
+            redPlayerUids: chosenTeam === "red" ? [...redUids, user.uid] : redUids,
+            bluePlayerUids: chosenTeam === "blue" ? [...blueUids, user.uid] : blueUids,
+            playerNames: [...names, cleanName],
+            updatedAt: sdk.serverTimestamp(),
+          });
+          batch.set(sdk.doc(db, "presenter_rooms", code, "players", user.uid), {
+            uid: user.uid,
+            name: cleanName,
+            team: chosenTeam,
+            connected: true,
+            foulUntilMs: 0,
+            kicked: false,
+            joinedAt: sdk.serverTimestamp(),
+            lastSeenAt: sdk.serverTimestamp(),
+          });
+          try {
+            await batch.commit();
+            activePresenterCode = code;
+            subscribePresenterRoom(code);
+            return;
+          } catch (commitErr) {
+            if (commitErr && commitErr.code === "permission-denied" && attempt === 0) {
+              continue;
+            }
+            if (commitErr && commitErr.code === "permission-denied") {
+              throw new Error("تعذّر الانضمام الآن، تحقق من الاسم أو حالة الغرفة وحاول مجدداً");
+            }
+            throw commitErr;
+          }
+        }
       } catch (err) {
         presenterError =
           err && err.code === "permission-denied"

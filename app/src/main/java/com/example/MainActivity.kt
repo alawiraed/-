@@ -747,6 +747,7 @@ fun LetterHiveScreen(
             val isFirestoreError =
               generateSequence(error) { it.cause }.any { it is FirebaseFirestoreException }
             if (!isFirestoreError && error is CancellationException) throw error
+            android.util.Log.w("PresenterRoom", "observePlayers error: ${error.message}", error)
           }
           .collect { list ->
             presenterPlayers = list

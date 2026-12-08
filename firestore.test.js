@@ -4,6 +4,7 @@ const {
   assertSucceeds,
 } = require("@firebase/rules-unit-testing");
 const { test, before, after, beforeEach } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
 let testEnv;
@@ -914,18 +915,18 @@ test("Presenter rooms (/presenter_rooms/{roomCode}): host-only create, atomic jo
   });
   await assertFails(dupBatchP2.commit());
 
-  // Player 2 joins Team Blue with valid unique name
+  // Player 2 joins Team Blue with valid unique Arabic name containing space & digit
   const batchP2 = anonP2Db.batch();
   batchP2.update(p2RoomRef, {
     memberUids: [ALICE_UID, "anon_p1", "anon_p2"],
     redPlayerUids: ["anon_p1"],
     bluePlayerUids: ["anon_p2"],
-    playerNames: ["سعود", "نورة"],
+    playerNames: ["سعود", "نورة 2"],
     updatedAt: new Date(Date.now() - 800),
   });
   batchP2.set(p2RoomRef.collection("players").doc("anon_p2"), {
     uid: "anon_p2",
-    name: "نورة",
+    name: "نورة 2",
     team: "blue",
     connected: true,
     foulUntilMs: 0,
@@ -934,6 +935,14 @@ test("Presenter rooms (/presenter_rooms/{roomCode}): host-only create, atomic jo
     lastSeenAt: nowPast,
   });
   await assertSucceeds(batchP2.commit());
+
+  // Host and joined players can list /players collection; outsider cannot
+  const hostPlayersSnap = await assertSucceeds(hostRoomRef.collection("players").get());
+  assert.equal(hostPlayersSnap.size, 2);
+  const p1PlayersSnap = await assertSucceeds(p1RoomRef.collection("players").get());
+  assert.equal(p1PlayersSnap.size, 2);
+  await assertSucceeds(p2RoomRef.collection("players").get());
+  await assertFails(outsiderRoomRef.collection("players").get());
 
   // Host starts playing and opens buzzer; outsider cannot read non-lobby room when allowMidGameJoin=false
   await assertSucceeds(
@@ -990,7 +999,7 @@ test("Presenter rooms (/presenter_rooms/{roomCode}): host-only create, atomic jo
   await assertFails(
     p2RoomRef.update({
       firstBuzzUid: "anon_p2",
-      firstBuzzName: "نورة",
+      firstBuzzName: "نورة 2",
       firstBuzzTeam: "blue",
       firstBuzzAtMs: Date.now() - 410,
       questionState: "answering",
@@ -1012,7 +1021,7 @@ test("Presenter rooms (/presenter_rooms/{roomCode}): host-only create, atomic jo
   await assertFails(
     p2RoomRef.update({
       firstBuzzUid: "anon_p2",
-      firstBuzzName: "نورة",
+      firstBuzzName: "نورة 2",
       firstBuzzTeam: "blue",
       firstBuzzAtMs: Date.now() - 390,
       questionState: "answering",
@@ -1020,14 +1029,14 @@ test("Presenter rooms (/presenter_rooms/{roomCode}): host-only create, atomic jo
     })
   );
 
-  // Absent mode submission: only firstBuzzUid ("anon_p1") can submit once (<=60 chars), only host can read
+  // Absent mode submission: only firstBuzzUid ("anon_p1") can submit once (<=60 chars), only host can read/list
   const subRefP1 = p1RoomRef.collection("submissions").doc("btok_1");
   const subRefP2 = p2RoomRef.collection("submissions").doc("btok_1");
   const subRefHost = hostRoomRef.collection("submissions").doc("btok_1");
   await assertFails(
     subRefP2.set({
       uid: "anon_p2",
-      playerName: "نورة",
+      playerName: "نورة 2",
       team: "blue",
       buzzToken: "btok_1",
       answerText: "عمان",
@@ -1057,10 +1066,13 @@ test("Presenter rooms (/presenter_rooms/{roomCode}): host-only create, atomic jo
   );
   // Cannot overwrite/edit single submission
   await assertFails(subRefP1.update({ answerText: "تعديل" }));
-  // Players cannot read submissions; host can read
+  // Players cannot get or list submissions; host can get and list
   await assertFails(subRefP1.get());
   await assertFails(subRefP2.get());
+  await assertFails(p1RoomRef.collection("submissions").get());
   await assertSucceeds(subRefHost.get());
+  const hostSubsSnap = await assertSucceeds(hostRoomRef.collection("submissions").get());
+  assert.equal(hostSubsSnap.size, 1);
 
   // Player can update own heartbeat/foulUntilMs within [existing, now + 5000ms], cannot decrease or exceed +5000ms or mutate team
   const validFoul = Date.now() + 2000;
