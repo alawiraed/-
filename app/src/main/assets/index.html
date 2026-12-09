@@ -1125,7 +1125,11 @@
       flex-direction: column;
       gap: 12px;
     }
-    .room-banner-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .room-banner-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    .online-room-meta { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 10px; }
+    .online-qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
+    .online-qr-card { width: 148px; height: 148px; padding: 4px; }
+    .online-qr-caption { font-size: 12px; font-weight: 800; color: var(--muted); text-align: center; }
     .room-code-block { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .room-code-pill {
       display: inline-flex;
@@ -1746,6 +1750,22 @@
         align-items: center;
       }
       .pb-lobby-meta .room-share-actions {
+        justify-content: center;
+      }
+      .room-banner-top {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .online-room-meta {
+        min-width: 0;
+        width: 100%;
+        align-items: center;
+        text-align: center;
+      }
+      .online-room-meta .room-code-block {
+        align-items: center;
+      }
+      .online-room-meta .room-share-actions {
         justify-content: center;
       }
     }
@@ -2673,14 +2693,15 @@
     .pb-qr-card {
       width: 176px;
       height: 176px;
-      padding: 6px;
+      padding: 4px;
       border-radius: 14px;
       border: 2px solid var(--ink);
-      background: #FFFFFF;
+      background: #FFFFFF !important;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      overflow: hidden;
       margin: 0 auto;
     }
     .pb-qr-card svg {
@@ -3522,28 +3543,34 @@
 
       <div id="onlineRoomBanner" class="online-room-banner hidden">
         <div class="room-banner-top">
-          <div class="room-code-block">
-            <div style="font-size:13px; font-weight:700; color:var(--muted);">غرفة أونلاين نشطة — رمز الغرفة والرابط</div>
-            <div class="room-code-pill" id="onlineRoomCodeDisplay" dir="ltr">------</div>
-            <div class="room-link-text" id="onlineRoomLinkDisplay" dir="ltr"></div>
+          <div class="online-qr-wrap hidden" id="onlineRoomQrWrap">
+            <div class="pb-qr-card online-qr-card" id="onlineRoomQrBox" aria-label="رمز QR لدعوة اللاعب الثاني"></div>
+            <div class="online-qr-caption">امسح للانضمام</div>
           </div>
-          <div class="room-share-actions">
-            <button type="button" class="btn btn-sm" id="btnCopyRoomCode">
-              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-              <span>نسخ الرمز</span>
-            </button>
-            <button type="button" class="btn btn-sm" id="btnCopyRoomLink">
-              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-              <span>نسخ الرابط</span>
-            </button>
-            <button type="button" class="btn btn-sm btn-primary" id="btnShareRoomInvite">
-              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-              <span>مشاركة الدعوة</span>
-            </button>
-            <button type="button" class="btn btn-sm btn-danger" id="btnLeaveOnlineRoom">
-              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-              <span>مغادرة الغرفة</span>
-            </button>
+          <div class="online-room-meta">
+            <div class="room-code-block">
+              <div style="font-size:13px; font-weight:700; color:var(--muted);">غرفة أونلاين نشطة — رمز الغرفة والرابط</div>
+              <div class="room-code-pill" id="onlineRoomCodeDisplay" dir="ltr">------</div>
+              <div class="room-link-text" id="onlineRoomLinkDisplay" dir="ltr"></div>
+            </div>
+            <div class="room-share-actions">
+              <button type="button" class="btn btn-sm" id="btnCopyRoomCode">
+                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>نسخ الرمز</span>
+              </button>
+              <button type="button" class="btn btn-sm" id="btnCopyRoomLink">
+                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                <span>نسخ الرابط</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-primary" id="btnShareRoomInvite">
+                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                <span>مشاركة الدعوة</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-danger" id="btnLeaveOnlineRoom">
+                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                <span>مغادرة الغرفة</span>
+              </button>
+            </div>
           </div>
         </div>
         <div class="room-players-row">
@@ -4452,6 +4479,7 @@
   <script src="bank-10.js" onerror="console.info('bank-10.js غير موجود حالياً')"></script>
   <script src="validate.js" onerror="console.info('validate.js غير موجود حالياً')"></script>
   <script src="web-firebase.js" onerror="console.info('web-firebase.js غير موجود حالياً')"></script>
+  <script src="qr.js" onerror="console.info('qr.js غير موجود حالياً')"></script>
 
   <script>
     "use strict";
@@ -8965,7 +8993,14 @@
       const active = Boolean(state.online.active);
       if (banner) banner.classList.toggle("hidden", !active);
       if (kbGroup) kbGroup.classList.toggle("hidden", active);
+      const qrWrap = document.getElementById("onlineRoomQrWrap");
+      const qrBox = document.getElementById("onlineRoomQrBox");
       if (!active) {
+        if (qrWrap) qrWrap.classList.add("hidden");
+        if (qrBox) {
+          qrBox.dataset.qrTarget = "";
+          qrBox.innerHTML = "";
+        }
         if (startBtn) {
           startBtn.disabled = false;
           setButtonSpanLabel(startBtn, "ابدأ المباراة");
@@ -8987,6 +9022,25 @@
 
       if (codeEl) codeEl.textContent = state.online.roomCode || "------";
       if (linkEl) linkEl.textContent = state.online.shareLink || "";
+      if (qrBox && typeof window.generateQrSvg === "function") {
+        const qrTarget = state.online.shareLink || state.online.deepLink || state.online.roomCode || "";
+        if (!qrTarget) {
+          qrBox.dataset.qrTarget = "";
+          qrBox.innerHTML = "";
+          if (qrWrap) qrWrap.classList.add("hidden");
+        } else {
+          if (qrBox.dataset.qrTarget !== qrTarget || !qrBox.innerHTML) {
+            const svg = window.generateQrSvg(qrTarget, 168);
+            if (svg) {
+              qrBox.dataset.qrTarget = qrTarget;
+              qrBox.innerHTML = svg;
+            }
+          }
+          if (qrWrap) qrWrap.classList.toggle("hidden", !qrBox.innerHTML);
+        }
+      } else if (qrWrap) {
+        qrWrap.classList.add("hidden");
+      }
       if (hostEl) {
         hostEl.classList.toggle("player-ready", isReadyStatus && hostReady);
         hostEl.textContent = `▲ اللاعب الأول: ${state.online.hostName || "المضيف"}${isReadyStatus && hostReady ? " • مستعد" : ""}`;
@@ -10752,7 +10806,6 @@
       requestAnimationFrame(pollGamepads);
     });
   </script>
-  <script src="qr.js" onerror="console.info('qr.js غير موجود حالياً')"></script>
   <script src="presenter-buzzer.js" onerror="console.info('presenter-buzzer.js غير موجود حالياً')"></script>
 </body>
 </html>

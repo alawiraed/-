@@ -1,4 +1,4 @@
-// Pure offline QR Code SVG generator (ISO/IEC 18004, Byte mode, ECC Level L, Versions 1-8)
+// Pure offline QR Code SVG generator (ISO/IEC 18004, Byte mode, ECC Level L, Versions 1-12)
 (function initQrGenerator() {
   "use strict";
 
@@ -51,17 +51,21 @@
     return buf.slice(data.length);
   }
 
-  // Level L versions 1-8: [dataCodewords, blocks, eccPerBlock, alignmentCenters]
+  // ISO/IEC 18004 ECC Level L tables for Versions 1-12
   const VERSIONS = [
     null,
-    { data: 19, blocks: 1, ecc: 7, align: [] },
-    { data: 34, blocks: 1, ecc: 10, align: [6, 18] },
-    { data: 55, blocks: 1, ecc: 15, align: [6, 22] },
-    { data: 80, blocks: 1, ecc: 20, align: [6, 26] },
-    { data: 108, blocks: 1, ecc: 26, align: [6, 30] },
-    { data: 136, blocks: 2, ecc: 18, align: [6, 34] },
-    { data: 156, blocks: 2, ecc: 20, align: [6, 22, 38] },
-    { data: 194, blocks: 2, ecc: 24, align: [6, 24, 42] },
+    { data: 19, ecc: 7, g1Blocks: 1, g1Data: 19, g2Blocks: 0, g2Data: 0, align: [] },
+    { data: 34, ecc: 10, g1Blocks: 1, g1Data: 34, g2Blocks: 0, g2Data: 0, align: [6, 18] },
+    { data: 55, ecc: 15, g1Blocks: 1, g1Data: 55, g2Blocks: 0, g2Data: 0, align: [6, 22] },
+    { data: 80, ecc: 20, g1Blocks: 1, g1Data: 80, g2Blocks: 0, g2Data: 0, align: [6, 26] },
+    { data: 108, ecc: 26, g1Blocks: 1, g1Data: 108, g2Blocks: 0, g2Data: 0, align: [6, 30] },
+    { data: 136, ecc: 18, g1Blocks: 2, g1Data: 68, g2Blocks: 0, g2Data: 0, align: [6, 34] },
+    { data: 156, ecc: 20, g1Blocks: 2, g1Data: 78, g2Blocks: 0, g2Data: 0, align: [6, 22, 38] },
+    { data: 194, ecc: 24, g1Blocks: 2, g1Data: 97, g2Blocks: 0, g2Data: 0, align: [6, 24, 42] },
+    { data: 232, ecc: 30, g1Blocks: 2, g1Data: 116, g2Blocks: 0, g2Data: 0, align: [6, 26, 46] },
+    { data: 274, ecc: 18, g1Blocks: 2, g1Data: 68, g2Blocks: 2, g2Data: 69, align: [6, 28, 50] },
+    { data: 324, ecc: 20, g1Blocks: 4, g1Data: 81, g2Blocks: 0, g2Data: 0, align: [6, 30, 54] },
+    { data: 370, ecc: 24, g1Blocks: 2, g1Data: 92, g2Blocks: 2, g2Data: 93, align: [6, 32, 58] },
   ];
 
   function toUtf8Bytes(str) {
@@ -74,11 +78,15 @@
     return out;
   }
 
+  function countIndicatorBits(version) {
+    return version <= 9 ? 8 : 16;
+  }
+
   function chooseVersion(byteLen) {
     for (let v = 1; v < VERSIONS.length; v++) {
       const capBits = VERSIONS[v].data * 8;
-      // Mode indicator (4) + char count (8 for v1-9) + payload bits
-      if (4 + 8 + byteLen * 8 <= capBits) return v;
+      // Mode indicator (4) + char count (8 for v1-9, 16 for v10+) + payload bits
+      if (4 + countIndicatorBits(v) + byteLen * 8 <= capBits) return v;
     }
     return -1;
   }
@@ -95,7 +103,7 @@
     }
 
     pushBits(0b0100, 4); // Byte mode
-    pushBits(bytes.length, 8);
+    pushBits(bytes.length, countIndicatorBits(version));
     for (let i = 0; i < bytes.length; i++) pushBits(bytes[i], 8);
 
     const rem = Math.min(4, totalBits - bits.length);
@@ -116,21 +124,33 @@
       padIdx++;
     }
 
-    const blockDataLen = spec.data / spec.blocks;
     const dataBlocks = [];
     const eccBlocks = [];
-    for (let b = 0; b < spec.blocks; b++) {
-      const slice = codewords.slice(b * blockDataLen, (b + 1) * blockDataLen);
+    let offset = 0;
+    for (let b = 0; b < spec.g1Blocks; b++) {
+      const slice = codewords.slice(offset, offset + spec.g1Data);
+      offset += spec.g1Data;
+      dataBlocks.push(slice);
+      eccBlocks.push(rsRemainder(slice, spec.ecc));
+    }
+    for (let b = 0; b < spec.g2Blocks; b++) {
+      const slice = codewords.slice(offset, offset + spec.g2Data);
+      offset += spec.g2Data;
       dataBlocks.push(slice);
       eccBlocks.push(rsRemainder(slice, spec.ecc));
     }
 
     const interleaved = [];
-    for (let i = 0; i < blockDataLen; i++) {
-      for (let b = 0; b < spec.blocks; b++) interleaved.push(dataBlocks[b][i]);
+    const maxDataLen = Math.max(spec.g1Data, spec.g2Data);
+    for (let i = 0; i < maxDataLen; i++) {
+      for (let b = 0; b < dataBlocks.length; b++) {
+        if (i < dataBlocks[b].length) interleaved.push(dataBlocks[b][i]);
+      }
     }
     for (let i = 0; i < spec.ecc; i++) {
-      for (let b = 0; b < spec.blocks; b++) interleaved.push(eccBlocks[b][i]);
+      for (let b = 0; b < eccBlocks.length; b++) {
+        interleaved.push(eccBlocks[b][i]);
+      }
     }
     return interleaved;
   }
@@ -165,11 +185,8 @@
     placeFinder(0, size - 7);
     placeFinder(size - 7, 0);
 
-    for (let i = 8; i < size - 8; i++) {
-      setFunc(6, i, i % 2 === 0);
-      setFunc(i, 6, i % 2 === 0);
-    }
-
+    // Alignment patterns placed before timing patterns so timing-crossing centers (e.g. V7+) are not skipped.
+    // Only skip centers that overlap one of the 3 finder patterns.
     const centers = VERSIONS[version].align;
     for (let i = 0; i < centers.length; i++) {
       for (let j = 0; j < centers.length; j++) {
@@ -185,7 +202,13 @@
       }
     }
 
-    // Reserve format info + dark module
+    // Timing patterns
+    for (let i = 8; i < size - 8; i++) {
+      setFunc(6, i, i % 2 === 0);
+      setFunc(i, 6, i % 2 === 0);
+    }
+
+    // Reserve format info + fixed dark module
     for (let i = 0; i < 9; i++) {
       if (!reserved[8][i]) reserved[8][i] = true;
       if (!reserved[i][8]) reserved[i][8] = true;
@@ -233,15 +256,19 @@
     }
     const bits = ((data << 10) | rem) ^ 0x5412;
 
+    // ISO/IEC 18004 Figure 19: bit 14 (MSB) at (8,0) & (size-1,8) -> bit 0 (LSB) at (0,8) & (8,size-1)
     for (let i = 0; i < 15; i++) {
-      const bit = Boolean((bits >>> i) & 1);
+      const bit = Boolean((bits >>> (14 - i)) & 1);
+
+      // Copy 1 around top-left finder
       if (i < 6) modules[8][i] = bit;
       else if (i < 8) modules[8][i + 1] = bit;
-      else modules[8][size - 15 + i] = bit;
-
-      if (i < 8) modules[size - 1 - i][8] = bit;
-      else if (i < 9) modules[15 - i][8] = bit;
+      else if (i === 8) modules[7][8] = bit;
       else modules[14 - i][8] = bit;
+
+      // Copy 2 along bottom-left (col 8) and top-right (row 8), keeping (size-8, 8) dark
+      if (i < 7) modules[size - 1 - i][8] = bit;
+      else modules[8][size - 15 + i] = bit;
     }
   }
 
@@ -284,9 +311,13 @@
 
   function computePenalty(size, m) {
     let penalty = 0;
+    let darkCount = 0;
+
     for (let r = 0; r < size; r++) {
       let runLen = 1;
+      if (m[r][0]) darkCount++;
       for (let c = 1; c < size; c++) {
+        if (m[r][c]) darkCount++;
         if (m[r][c] === m[r][c - 1]) runLen++;
         else {
           if (runLen >= 5) penalty += 3 + (runLen - 5);
@@ -295,6 +326,7 @@
       }
       if (runLen >= 5) penalty += 3 + (runLen - 5);
     }
+
     for (let c = 0; c < size; c++) {
       let runLen = 1;
       for (let r = 1; r < size; r++) {
@@ -306,12 +338,46 @@
       }
       if (runLen >= 5) penalty += 3 + (runLen - 5);
     }
+
     for (let r = 0; r < size - 1; r++) {
       for (let c = 0; c < size - 1; c++) {
         const v = m[r][c];
         if (v === m[r][c + 1] && v === m[r + 1][c] && v === m[r + 1][c + 1]) penalty += 3;
       }
     }
+
+    // Rule 3: finder-like 1:1:3:1:1 patterns (00001011101 or 10111010000)
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c <= size - 11; c++) {
+        if (
+          (!m[r][c] && !m[r][c + 1] && !m[r][c + 2] && !m[r][c + 3] &&
+           m[r][c + 4] && !m[r][c + 5] && m[r][c + 6] && m[r][c + 7] && m[r][c + 8] && !m[r][c + 9] && m[r][c + 10]) ||
+          (m[r][c] && !m[r][c + 1] && m[r][c + 2] && m[r][c + 3] && m[r][c + 4] && !m[r][c + 5] && m[r][c + 6] &&
+           !m[r][c + 7] && !m[r][c + 8] && !m[r][c + 9] && !m[r][c + 10])
+        ) {
+          penalty += 40;
+        }
+      }
+    }
+    for (let c = 0; c < size; c++) {
+      for (let r = 0; r <= size - 11; r++) {
+        if (
+          (!m[r][c] && !m[r + 1][c] && !m[r + 2][c] && !m[r + 3][c] &&
+           m[r + 4][c] && !m[r + 5][c] && m[r + 6][c] && m[r + 7][c] && m[r + 8][c] && !m[r + 9][c] && m[r + 10][c]) ||
+          (m[r][c] && !m[r + 1][c] && m[r + 2][c] && m[r + 3][c] && m[r + 4][c] && !m[r + 5][c] && m[r + 6][c] &&
+           !m[r + 7][c] && !m[r + 8][c] && !m[r + 9][c] && !m[r + 10][c])
+        ) {
+          penalty += 40;
+        }
+      }
+    }
+
+    // Rule 4: dark module ratio balance
+    const pct = (darkCount * 100) / (size * size);
+    const prev5 = Math.floor(pct / 5) * 5;
+    const next5 = prev5 + 5;
+    penalty += Math.min(Math.abs(prev5 - 50) / 5, Math.abs(next5 - 50) / 5) * 10;
+
     return penalty;
   }
 
@@ -350,7 +416,7 @@
   window.generateQrSvg = function generateQrSvg(text, sizePx = 180) {
     const qr = encodeQrMatrix(text);
     if (!qr) return "";
-    const quiet = 2;
+    const quiet = 4;
     const total = qr.size + quiet * 2;
     const px = Math.max(96, Math.min(400, Number(sizePx) || 180));
     let d = "";
@@ -361,6 +427,6 @@
         }
       }
     }
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${px}" height="${px}" shape-rendering="crispEdges" role="img" aria-label="رمز QR للانضمام"><rect width="100%" height="100%" fill="#FFFFFF"/><path d="${d}" fill="#1B2A41"/></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${px}" height="${px}" shape-rendering="crispEdges" role="img" aria-label="رمز QR للانضمام"><rect width="100%" height="100%" fill="#FFFFFF"/><path d="${d}" fill="#000000"/></svg>`;
   };
 })();

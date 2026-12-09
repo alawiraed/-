@@ -404,9 +404,18 @@
     }
     if (qrBox && typeof window.generateQrSvg === "function") {
       const qrTarget = r.shareLink || r.deepLink || r.roomCode || "";
-      if (qrBox.dataset.qrTarget !== qrTarget) {
-        qrBox.dataset.qrTarget = qrTarget;
-        qrBox.innerHTML = qrTarget ? window.generateQrSvg(qrTarget, 168) : "";
+      if (!qrTarget) {
+        qrBox.dataset.qrTarget = "";
+        qrBox.innerHTML = "";
+      } else if (qrBox.dataset.qrTarget !== qrTarget || !qrBox.innerHTML) {
+        const svg = window.generateQrSvg(qrTarget, 168);
+        if (svg) {
+          qrBox.dataset.qrTarget = qrTarget;
+          qrBox.innerHTML = svg;
+        } else {
+          qrBox.dataset.qrTarget = "";
+          qrBox.innerHTML = "";
+        }
       }
     }
     if (shareWrap) shareWrap.classList.toggle("hidden", !isHost);
