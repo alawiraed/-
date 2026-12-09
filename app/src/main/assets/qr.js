@@ -418,15 +418,56 @@
     if (!qr) return "";
     const quiet = 4;
     const total = qr.size + quiet * 2;
-    const px = Math.max(96, Math.min(400, Number(sizePx) || 180));
+    const px = Math.max(96, Math.min(480, Number(sizePx) || 180));
     let d = "";
     for (let r = 0; r < qr.size; r++) {
-      for (let c = 0; c < qr.size; c++) {
-        if (qr.modules[r][c]) {
-          d += `M${c + quiet},${r + quiet}h1v1h-1z`;
+      let c = 0;
+      while (c < qr.size) {
+        if (!qr.modules[r][c]) {
+          c++;
+          continue;
         }
+        let run = 1;
+        while (c + run < qr.size && qr.modules[r][c + run]) run++;
+        d += `M${c + quiet},${r + quiet}h${run}v1h-${run}z`;
+        c += run;
       }
     }
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${px}" height="${px}" shape-rendering="crispEdges" role="img" aria-label="رمز QR للانضمام"><rect width="100%" height="100%" fill="#FFFFFF"/><path d="${d}" fill="#000000"/></svg>`;
+  };
+
+  window.generateQrMarkup = function generateQrMarkup(text, sizePx = 180) {
+    const qr = encodeQrMatrix(text);
+    if (!qr) return "";
+    const quiet = 4;
+    const total = qr.size + quiet * 2;
+    const targetPx = Math.max(120, Math.min(480, Number(sizePx) || 180));
+    if (typeof document !== "undefined" && typeof document.createElement === "function") {
+      try {
+        const canvas = document.createElement("canvas");
+        const scale = Math.max(4, Math.ceil(Math.max(targetPx, 280) / total));
+        const imgPx = total * scale;
+        canvas.width = imgPx;
+        canvas.height = imgPx;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(0, 0, imgPx, imgPx);
+          ctx.fillStyle = "#000000";
+          for (let r = 0; r < qr.size; r++) {
+            for (let c = 0; c < qr.size; c++) {
+              if (qr.modules[r][c]) {
+                ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+              }
+            }
+          }
+          const dataUrl = canvas.toDataURL("image/png");
+          if (dataUrl && dataUrl.startsWith("data:image/png")) {
+            return `<img src="${dataUrl}" width="${targetPx}" height="${targetPx}" alt="رمز QR للانضمام" style="width:100%;height:100%;display:block;image-rendering:pixelated;object-fit:contain;" />`;
+          }
+        }
+      } catch (_) {}
+    }
+    return window.generateQrSvg(text, targetPx);
   };
 })();

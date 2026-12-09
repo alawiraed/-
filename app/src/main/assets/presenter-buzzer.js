@@ -402,16 +402,19 @@
       const openTxt = r.autoOpenBuzzer ? "فتح الجرس: تلقائي" : "فتح الجرس: يدوي من المقدّم";
       rulesSummary.textContent = `${foulTxt} • ${openTxt}`;
     }
-    if (qrBox && typeof window.generateQrSvg === "function") {
+    const qrRenderer = typeof window.generateQrMarkup === "function"
+      ? window.generateQrMarkup
+      : (typeof window.generateQrSvg === "function" ? window.generateQrSvg : null);
+    if (qrBox && qrRenderer) {
       const qrTarget = r.shareLink || r.deepLink || r.roomCode || "";
       if (!qrTarget) {
         qrBox.dataset.qrTarget = "";
         qrBox.innerHTML = "";
       } else if (qrBox.dataset.qrTarget !== qrTarget || !qrBox.innerHTML) {
-        const svg = window.generateQrSvg(qrTarget, 168);
-        if (svg) {
+        const markup = qrRenderer(qrTarget, 176);
+        if (markup) {
           qrBox.dataset.qrTarget = qrTarget;
-          qrBox.innerHTML = svg;
+          qrBox.innerHTML = markup;
         } else {
           qrBox.dataset.qrTarget = "";
           qrBox.innerHTML = "";

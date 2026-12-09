@@ -1,4 +1,4 @@
-const CACHE_VERSION = "horoof-v14";
+const CACHE_VERSION = "horoof-v15";
 const OFFLINE_ASSETS = [
   "./",
   "./index.html",
@@ -27,6 +27,17 @@ const OFFLINE_ASSETS = [
   "./bank-10.js"
 ];
 
+function isAppShellOrScript(url) {
+  const path = url.pathname || "";
+  if (path.endsWith("/bank-01.js") || path.endsWith("/bank-02.js") || path.endsWith("/bank-03.js") ||
+      path.endsWith("/bank-04.js") || path.endsWith("/bank-05.js") || path.endsWith("/bank-06.js") ||
+      path.endsWith("/bank-07.js") || path.endsWith("/bank-08.js") || path.endsWith("/bank-09.js") ||
+      path.endsWith("/bank-10.js")) {
+    return false;
+  }
+  return path.endsWith("/") || path.endsWith(".html") || path.endsWith(".js") || path.endsWith(".css");
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_VERSION).then((cache) => cache.addAll(OFFLINE_ASSETS)).then(() => self.skipWaiting())
@@ -51,23 +62,27 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  if (req.mode === "navigate") {
+  if (req.mode === "navigate" || isAppShellOrScript(url)) {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res && res.ok) {
+          if (res && res.ok && res.type === "basic") {
             const copy = res.clone();
             caches.open(CACHE_VERSION).then((cache) => cache.put(req, copy)).catch(() => {});
           }
           return res;
         })
-        .catch(() => caches.match(req).then((cached) => cached || caches.match("./index.html")))
+        .catch(() =>
+          caches.match(req, { ignoreSearch: true }).then((cached) =>
+            cached || (req.mode === "navigate" ? caches.match("./index.html") : undefined)
+          )
+        )
     );
     return;
   }
 
   event.respondWith(
-    caches.match(req).then((cached) => {
+    caches.match(req, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
       return fetch(req).then((res) => {
         if (res && res.ok && res.type === "basic") {

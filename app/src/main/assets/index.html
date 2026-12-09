@@ -7,7 +7,7 @@
   <title>خلية الحروف</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="stylesheet" href="fonts.css" />
+  <link rel="stylesheet" href="fonts.css?v=15" />
   <style>
     :root {
       --bg: #FBF6EC;
@@ -1128,7 +1128,7 @@
     .room-banner-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
     .online-room-meta { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 10px; }
     .online-qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
-    .online-qr-card { width: 148px; height: 148px; padding: 4px; }
+    .online-qr-card { width: 164px; height: 164px; padding: 4px; }
     .online-qr-caption { font-size: 12px; font-weight: 800; color: var(--muted); text-align: center; }
     .room-code-block { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .room-code-pill {
@@ -2704,10 +2704,12 @@
       overflow: hidden;
       margin: 0 auto;
     }
-    .pb-qr-card svg {
+    .pb-qr-card svg,
+    .pb-qr-card img {
       width: 100%;
       height: 100%;
       display: block;
+      image-rendering: pixelated;
     }
     .pb-lobby-meta {
       flex: 1;
@@ -4477,9 +4479,9 @@
   <script src="bank-08.js" onerror="console.info('bank-08.js غير موجود حالياً')"></script>
   <script src="bank-09.js" onerror="console.info('bank-09.js غير موجود حالياً')"></script>
   <script src="bank-10.js" onerror="console.info('bank-10.js غير موجود حالياً')"></script>
-  <script src="validate.js" onerror="console.info('validate.js غير موجود حالياً')"></script>
-  <script src="web-firebase.js" onerror="console.info('web-firebase.js غير موجود حالياً')"></script>
-  <script src="qr.js" onerror="console.info('qr.js غير موجود حالياً')"></script>
+  <script src="validate.js?v=15" onerror="console.info('validate.js غير موجود حالياً')"></script>
+  <script src="web-firebase.js?v=15" onerror="console.info('web-firebase.js غير موجود حالياً')"></script>
+  <script src="qr.js?v=15" onerror="console.info('qr.js غير موجود حالياً')"></script>
 
   <script>
     "use strict";
@@ -9022,7 +9024,10 @@
 
       if (codeEl) codeEl.textContent = state.online.roomCode || "------";
       if (linkEl) linkEl.textContent = state.online.shareLink || "";
-      if (qrBox && typeof window.generateQrSvg === "function") {
+      const qrRenderer = typeof window.generateQrMarkup === "function"
+        ? window.generateQrMarkup
+        : (typeof window.generateQrSvg === "function" ? window.generateQrSvg : null);
+      if (qrBox && qrRenderer) {
         const qrTarget = state.online.shareLink || state.online.deepLink || state.online.roomCode || "";
         if (!qrTarget) {
           qrBox.dataset.qrTarget = "";
@@ -9030,10 +9035,10 @@
           if (qrWrap) qrWrap.classList.add("hidden");
         } else {
           if (qrBox.dataset.qrTarget !== qrTarget || !qrBox.innerHTML) {
-            const svg = window.generateQrSvg(qrTarget, 168);
-            if (svg) {
+            const markup = qrRenderer(qrTarget, 176);
+            if (markup) {
               qrBox.dataset.qrTarget = qrTarget;
-              qrBox.innerHTML = svg;
+              qrBox.innerHTML = markup;
             }
           }
           if (qrWrap) qrWrap.classList.toggle("hidden", !qrBox.innerHTML);
@@ -10740,7 +10745,9 @@
       if (isNativeAndroidWebView) return;
 
       if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
+          .then((reg) => { if (reg && typeof reg.update === "function") reg.update().catch(() => {}); })
+          .catch(() => {});
       }
     }
 
@@ -10806,6 +10813,6 @@
       requestAnimationFrame(pollGamepads);
     });
   </script>
-  <script src="presenter-buzzer.js" onerror="console.info('presenter-buzzer.js غير موجود حالياً')"></script>
+  <script src="presenter-buzzer.js?v=15" onerror="console.info('presenter-buzzer.js غير موجود حالياً')"></script>
 </body>
 </html>
