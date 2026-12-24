@@ -56,6 +56,7 @@ import com.example.ai.AnswerJudgeViewModel
 import com.example.ai.JudgeUiState
 import com.example.ai.configureAppCheck
 import com.example.auth.AuthGateway
+import com.example.data.FeedbackAndErrorRepository
 import com.example.data.GoogleAuthHelper
 import com.example.data.MatchRecord
 import com.example.data.OnlineRoom
@@ -438,6 +439,7 @@ private fun buildPresenterStateJson(
         put("connected", p.connected)
         put("foulUntilMs", p.foulUntilMs)
         put("kicked", p.kicked)
+        put("ready", p.ready)
         put("lastSeenAtMs", p.lastSeenAt?.toDate()?.time ?: 0L)
       }
     )
@@ -483,10 +485,12 @@ private fun buildPresenterStateJson(
       put("isHost", isHost)
       put("myTeam", myTeam)
       put("myName", myPlayer?.name ?: "")
+      put("myReady", myPlayer?.ready ?: false)
       put("myFoulUntilMs", myPlayer?.foulUntilMs ?: 0L)
       put("kicked", (uid.isNotBlank() && room != null && uid in room.kickedUids) || (myPlayer?.kicked == true))
       put("hostUid", room?.hostUid ?: "")
       put("hostName", room?.hostName ?: "")
+      put("hostReady", room?.hostReady ?: false)
       put("status", room?.status ?: "")
       put("presenceMode", room?.presenceMode ?: "present")
       put("foulPenaltyEnabled", room?.foulPenaltyEnabled ?: true)
@@ -564,6 +568,7 @@ fun LetterHiveScreen(
   val onlineRoomRepository = remember(context) { OnlineRoomRepository(context.applicationContext) }
   val presenterRoomRepository = remember(context) { PresenterRoomRepository(context.applicationContext) }
   val questionReportRepository = remember(context) { QuestionReportRepository(context.applicationContext) }
+  val feedbackAndErrorRepository = remember(context) { FeedbackAndErrorRepository(context.applicationContext) }
   val answerJudgeViewModel: AnswerJudgeViewModel = viewModel()
   val judgeUiState by answerJudgeViewModel.uiState.collectAsStateWithLifecycle()
   var lastDispatchedJudgeRequestId by remember { mutableStateOf<String?>(null) }
@@ -1152,6 +1157,24 @@ fun LetterHiveScreen(
                   )
                 }
               },
+              onSubmitFeedback = { type, text, contact ->
+                coroutineScope.launch(Dispatchers.Main) {
+                  val res = feedbackAndErrorRepository.submitFeedback(type, text, contact)
+                  val payload = JSONObject().apply {
+                    put("ok", res.isSuccess)
+                    put("error", res.exceptionOrNull()?.localizedMessage ?: "")
+                  }.toString()
+                  webViewRef?.evaluateJavascript(
+                    "window.onAndroidFeedbackResult && window.onAndroidFeedbackResult($payload)",
+                    null,
+                  )
+                }
+              },
+              onLogClientError = { type, message, page ->
+                coroutineScope.launch(Dispatchers.IO) {
+                  feedbackAndErrorRepository.logClientError(type, message, page)
+                }
+              },
               onFetchQuestionReportsAdmin = {
                 coroutineScope.launch(Dispatchers.Main) {
                   val res = questionReportRepository.fetchReportsForAdmin()
@@ -1431,6 +1454,32 @@ fun LetterHiveScreen(
                   }
                 }
               },
+              onSetPresenterPlayerReady = { ready ->
+                val code = activePresenterCode
+                if (!code.isNullOrBlank()) {
+                  coroutineScope.launch {
+                    val res = presenterRoomRepository.updatePlayerReady(code, ready)
+                    res.onFailure { err -> presenterError = err.localizedMessage ?: "تعذّر تحديث حالة الجاهزية" }
+                  }
+                }
+              },
+              onResetPresenterPlayersReady = {
+                val code = activePresenterCode
+                if (!code.isNullOrBlank()) {
+                  coroutineScope.launch {
+                    presenterRoomRepository.resetAllPlayersReady(code)
+                  }
+                }
+              },
+              onSyncPresenterTeamSetup = { team, name, color, tone ->
+                val code = activePresenterCode
+                if (!code.isNullOrBlank()) {
+                  coroutineScope.launch {
+                    val res = presenterRoomRepository.syncPlayerTeamSetup(code, team, name, color, tone)
+                    res.onFailure { err -> presenterError = err.localizedMessage ?: "تعذّر حفظ إعدادات الفريق" }
+                  }
+                }
+              },
               onGetPresenterStateJson = { latestPresenterStateJson },
               onConsumePendingPresenterInvite = {
                 val inv = latestPendingPresenterInvite ?: ""
@@ -1536,6 +1585,8 @@ class AndroidHiveBridge(
   private val onShareText: (String, String) -> Unit,
   private val onCopyToClipboard: (String) -> Unit,
   private val onSubmitQuestionReport: (String, String, String, String, String) -> Unit,
+  private val onSubmitFeedback: (String, String, String) -> Unit,
+  private val onLogClientError: (String, String, String) -> Unit,
   private val onFetchQuestionReportsAdmin: () -> Unit,
   private val onMarkQuestionReportReviewed: (String, Boolean) -> Unit,
   private val onDeleteQuestionReport: (String) -> Unit,
@@ -1551,6 +1602,9 @@ class AndroidHiveBridge(
   private val onClaimPresenterBuzz: (String, String) -> Unit,
   private val onSubmitPresenterAbsentAnswer: (String, String, String, String) -> Unit,
   private val onUpdatePresenterPresence: (Boolean, Long) -> Unit,
+  private val onSetPresenterPlayerReady: (Boolean) -> Unit,
+  private val onResetPresenterPlayersReady: () -> Unit,
+  private val onSyncPresenterTeamSetup: (String, String, String, String) -> Unit,
   private val onGetPresenterStateJson: () -> String,
   private val onConsumePendingPresenterInvite: () -> String,
 ) {
@@ -1745,6 +1799,16 @@ class AndroidHiveBridge(
   }
 
   @JavascriptInterface
+  fun submitFeedback(type: String, text: String, contact: String) {
+    onSubmitFeedback(type, text, contact)
+  }
+
+  @JavascriptInterface
+  fun logClientError(type: String, message: String, page: String) {
+    onLogClientError(type, message, page)
+  }
+
+  @JavascriptInterface
   fun fetchQuestionReportsAdmin() {
     onFetchQuestionReportsAdmin()
   }
@@ -1883,6 +1947,21 @@ class AndroidHiveBridge(
   @JavascriptInterface
   fun updatePresenterPresence(connected: Boolean, foulUntilMs: Long) {
     onUpdatePresenterPresence(connected, foulUntilMs)
+  }
+
+  @JavascriptInterface
+  fun setPresenterPlayerReady(ready: Boolean) {
+    onSetPresenterPlayerReady(ready)
+  }
+
+  @JavascriptInterface
+  fun resetPresenterPlayersReady() {
+    onResetPresenterPlayersReady()
+  }
+
+  @JavascriptInterface
+  fun syncPresenterTeamSetup(team: String, name: String, color: String, tone: String) {
+    onSyncPresenterTeamSetup(team, name, color, tone)
   }
 
   @JavascriptInterface

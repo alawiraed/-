@@ -982,6 +982,154 @@ class QuestionReportRepository(
   }
 }
 
+class FeedbackAndErrorRepository(
+  private val context: Context,
+  private val db: FirebaseFirestore,
+) {
+  constructor(
+    context: Context
+  ) : this(
+    context.applicationContext,
+    FirebaseFirestore.getInstance(
+      context.applicationContext.getString(R.string.firestore_database_id)
+    ),
+  )
+
+  private val prefs by lazy {
+    context.applicationContext.getSharedPreferences("letterhive_prefs", Context.MODE_PRIVATE)
+  }
+
+  companion object {
+    private const val MAX_FEEDBACK_PER_HOUR = 5
+    private const val MAX_ERRORS_PER_HOUR = 15
+    private const val ONE_HOUR_MS = 3_600_000L
+    private val VALID_FEEDBACK_TYPES = setOf("complaint", "suggestion", "bug")
+    private val EMAIL_SCRUB_REGEX = Regex("[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}")
+    private val QUERY_SCRUB_REGEX = Regex("[?#][^\\s)]+")
+  }
+
+  private fun getOrCreateDeviceId(): String {
+    val existing = prefs.getString("report_device_id", null)
+    if (!existing.isNullOrBlank() && existing.length >= 8) return existing.take(64)
+    val generated = "dev_${java.util.UUID.randomUUID().toString().replace("-", "").take(24)}"
+    prefs.edit().putString("report_device_id", generated).apply()
+    return generated
+  }
+
+  private fun readRecentTimestamps(key: String, nowMs: Long): MutableList<Long> {
+    val raw = prefs.getString(key, "[]") ?: "[]"
+    val list = mutableListOf<Long>()
+    runCatching {
+      val arr = JSONArray(raw)
+      for (i in 0 until arr.length()) {
+        val ts = arr.optLong(i, 0L)
+        if (ts > 0L && nowMs - ts < ONE_HOUR_MS) {
+          list.add(ts)
+        }
+      }
+    }
+    return list
+  }
+
+  private fun saveRecentTimestamps(key: String, list: List<Long>) {
+    val arr = JSONArray()
+    list.forEach { arr.put(it) }
+    prefs.edit().putString(key, arr.toString()).apply()
+  }
+
+  suspend fun submitFeedback(
+    type: String,
+    text: String,
+    contact: String = "",
+  ): Result<Unit> {
+    val safeType = type.trim()
+    if (safeType !in VALID_FEEDBACK_TYPES) {
+      return Result.failure(IllegalArgumentException("اختر نوع الرسالة أولاً"))
+    }
+    val safeText = text.trim()
+    if (safeText.length < 3 || safeText.length > 500) {
+      return Result.failure(IllegalArgumentException("يجب أن يكون النص بين 3 و 500 حرف"))
+    }
+    val safeContact = contact.trim().take(120)
+
+    val nowMs = System.currentTimeMillis()
+    val recent = readRecentTimestamps("feedback_timestamps_json", nowMs)
+    if (recent.size >= MAX_FEEDBACK_PER_HOUR) {
+      return Result.failure(IllegalStateException("وصلت للحد الأقصى للرسائل (5 في الساعة). حاول لاحقاً."))
+    }
+
+    val deviceId = getOrCreateDeviceId()
+    val feedbackId = "fb_${java.util.UUID.randomUUID().toString().replace("-", "").take(20)}"
+    val docRef = db.collection("feedback").document(feedbackId)
+
+    return try {
+      val payload = mutableMapOf<String, Any>(
+        "type" to safeType,
+        "text" to safeText,
+        "deviceId" to deviceId,
+        "status" to "new",
+        "createdAt" to FieldValue.serverTimestamp(),
+      )
+      if (safeContact.isNotEmpty()) {
+        payload["contact"] = safeContact
+      }
+      docRef.set(payload).await()
+      recent.add(nowMs)
+      saveRecentTimestamps("feedback_timestamps_json", recent)
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.CREATE, docRef.path)
+      Result.failure(e)
+    }
+  }
+
+  suspend fun logClientError(
+    type: String,
+    message: String,
+    page: String,
+  ): Result<Unit> {
+    val nowMs = System.currentTimeMillis()
+    val recent = readRecentTimestamps("client_error_timestamps_json", nowMs)
+    if (recent.size >= MAX_ERRORS_PER_HOUR) {
+      return Result.success(Unit)
+    }
+
+    val safeType = type.trim().ifEmpty { "js_error" }.take(60)
+    val scrubbedMsg =
+      message
+        .replace(EMAIL_SCRUB_REGEX, "[email]")
+        .replace(QUERY_SCRUB_REGEX, "")
+        .trim()
+        .ifEmpty { "Unknown error" }
+        .take(300)
+    val safePage = page.trim().ifEmpty { "unknown" }.take(60)
+    val deviceId = getOrCreateDeviceId()
+    val errorId = "err_${java.util.UUID.randomUUID().toString().replace("-", "").take(20)}"
+    val docRef = db.collection("client_errors").document(errorId)
+
+    return try {
+      val payload = mapOf(
+        "type" to safeType,
+        "message" to scrubbedMsg,
+        "page" to safePage,
+        "deviceId" to deviceId,
+        "createdAt" to FieldValue.serverTimestamp(),
+      )
+      docRef.set(payload).await()
+      recent.add(nowMs)
+      saveRecentTimestamps("client_error_timestamps_json", recent)
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.CREATE, docRef.path)
+      Result.failure(e)
+    }
+  }
+}
+
 internal fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
   val listener = FirebaseAuth.AuthStateListener { auth -> trySend(auth.currentUser) }
   addAuthStateListener(listener)

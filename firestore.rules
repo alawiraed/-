@@ -280,7 +280,7 @@ service cloud.firestore {
         'firstBuzzUid', 'firstBuzzName', 'firstBuzzTeam', 'firstBuzzAtMs',
         'buzzOpenedAtMs', 'answerDeadlineMs', 'lockedRed', 'lockedBlue',
         'redCorrect', 'blueCorrect', 'winnerTeam', 'winningPath', 'matchStartedAtMs',
-        'createdAt', 'updatedAt', 'expireAt'
+        'hostReady', 'createdAt', 'updatedAt', 'expireAt'
       ];
     }
 
@@ -324,6 +324,7 @@ service cloud.firestore {
              d.lockedRed == false && d.lockedBlue == false &&
              d.redCorrect == 0 && d.blueCorrect == 0 &&
              d.winnerTeam == '' && d.winningPath == [] && d.matchStartedAtMs == 0 &&
+             (!('hostReady' in d) || d.hostReady is bool) &&
              d.createdAt is timestamp && d.createdAt <= request.time &&
              d.updatedAt is timestamp && d.updatedAt <= request.time &&
              d.expireAt is timestamp && d.expireAt > request.time && d.expireAt <= request.time + duration.value(7, 'd');
@@ -332,7 +333,7 @@ service cloud.firestore {
     function canHostUpdatePresenterRoom(roomCode, d, p) {
       return request.auth != null &&
              request.auth.uid == p.hostUid &&
-             (p.status == 'lobby' || d.presenceMode == p.presenceMode) &&
+             (p.status in ['lobby', 'setup'] || d.presenceMode == p.presenceMode) &&
              d.diff(p).affectedKeys().hasOnly([
                'status', 'presenceMode', 'foulPenaltyEnabled', 'autoOpenBuzzer', 'allowMidGameJoin',
                'memberUids', 'redPlayerUids', 'bluePlayerUids', 'playerNames', 'kickedUids',
@@ -343,10 +344,12 @@ service cloud.firestore {
                'publicQuestionText', 'revealedAnswer', 'revealedSubmittedAnswer', 'revealedSubmittedName',
                'firstBuzzUid', 'firstBuzzName', 'firstBuzzTeam', 'firstBuzzAtMs',
                'buzzOpenedAtMs', 'answerDeadlineMs', 'lockedRed', 'lockedBlue',
-               'redCorrect', 'blueCorrect', 'winnerTeam', 'winningPath', 'matchStartedAtMs', 'updatedAt', 'expireAt'
+               'redCorrect', 'blueCorrect', 'winnerTeam', 'winningPath', 'matchStartedAtMs',
+               'hostReady', 'updatedAt', 'expireAt'
              ]) &&
-             d.status in ['lobby', 'playing', 'paused', 'closed'] &&
+             d.status in ['lobby', 'setup', 'playing', 'paused', 'closed'] &&
              d.presenceMode in ['present', 'absent'] &&
+             (!('hostReady' in d) || d.hostReady is bool) &&
              d.memberUids is list && d.memberUids.size() >= 1 && d.memberUids.size() <= 7 &&
              p.hostUid in d.memberUids &&
              d.redPlayerUids is list && d.redPlayerUids.size() <= 3 &&
@@ -361,6 +364,32 @@ service cloud.firestore {
                (d.revealedAnswer == '' && d.revealedSubmittedAnswer == '' && d.revealedSubmittedName == '')) &&
              d.updatedAt is timestamp && d.updatedAt <= request.time &&
              (!('expireAt' in d) || (d.expireAt is timestamp && d.expireAt >= p.createdAt && d.expireAt <= request.time + duration.value(7, 'd')));
+    }
+
+    function canPlayerUpdatePresenterTeamSetup(roomCode, d, p) {
+      return request.auth != null &&
+             isValidPresenterCode(roomCode) &&
+             p.status == 'setup' &&
+             request.auth.uid in p.memberUids &&
+             request.auth.uid != p.hostUid &&
+             !(request.auth.uid in p.kickedUids) &&
+             d.updatedAt is timestamp && d.updatedAt <= request.time &&
+             (
+               (
+                 request.auth.uid in p.redPlayerUids &&
+                 d.diff(p).affectedKeys().hasOnly(['redName', 'redColor', 'redTone', 'updatedAt']) &&
+                 d.redName is string && d.redName.size() >= 1 && d.redName.size() <= 60 &&
+                 isValidTeamColor(d.redColor) && (d.redColor == p.redColor || d.redColor != p.blueColor) &&
+                 isValidBuzzerTone(d.redTone) && (d.redTone == p.redTone || d.redTone != p.blueTone)
+               ) ||
+               (
+                 request.auth.uid in p.bluePlayerUids &&
+                 d.diff(p).affectedKeys().hasOnly(['blueName', 'blueColor', 'blueTone', 'updatedAt']) &&
+                 d.blueName is string && d.blueName.size() >= 1 && d.blueName.size() <= 60 &&
+                 isValidTeamColor(d.blueColor) && (d.blueColor == p.blueColor || d.blueColor != p.redColor) &&
+                 isValidBuzzerTone(d.blueTone) && (d.blueTone == p.blueTone || d.blueTone != p.redTone)
+               )
+             );
     }
 
     function canPlayerJoinPresenterRoom(roomCode, d, p) {
@@ -417,7 +446,7 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow get: if isNonAnonymous() && isValidId(userId) && request.auth.uid == userId;
-      allow list: if false;
+      allow list: if isAdminEmail();
 
       allow create: if isNonAnonymous() &&
                        isValidId(userId) &&
@@ -479,7 +508,7 @@ service cloud.firestore {
                      request.auth.uid in existing().memberUids ||
                      (existing().status == 'waiting' && existing().memberUids.size() == 1));
 
-      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+      allow list: if isAdminEmail() || (isSignedIn() && request.auth.uid in existing().memberUids);
 
       allow create: if isNonAnonymous() &&
                        isValidRoomCode(roomId) &&
@@ -534,16 +563,26 @@ service cloud.firestore {
                       )
                     );
 
-      // Listing presenter rooms is completely prohibited
-      allow list: if false;
+      // Listing presenter rooms is prohibited for players; allowed for verified admin
+      allow list: if isAdminEmail();
 
       allow create: if isNonAnonymous() &&
                        incoming().keys().hasOnly(presenterRoomAllKeys()) &&
                        isValidPresenterRoomCreate(incoming(), roomCode);
 
-      allow update: if canHostUpdatePresenterRoom(roomCode, request.resource.data, resource.data);
-      allow update: if canPlayerJoinPresenterRoom(roomCode, request.resource.data, resource.data);
-      allow update: if canPlayerClaimPresenterBuzz(roomCode, request.resource.data, resource.data);
+      allow update: if isSignedIn() && isValidPresenterCode(roomCode) && (
+        request.auth.uid == resource.data.hostUid
+          ? canHostUpdatePresenterRoom(roomCode, request.resource.data, resource.data)
+          : (
+              !(request.auth.uid in resource.data.memberUids)
+                ? canPlayerJoinPresenterRoom(roomCode, request.resource.data, resource.data)
+                : (
+                    resource.data.status == 'setup'
+                      ? canPlayerUpdatePresenterTeamSetup(roomCode, request.resource.data, resource.data)
+                      : canPlayerClaimPresenterBuzz(roomCode, request.resource.data, resource.data)
+                  )
+            )
+      );
 
       allow delete: if isNonAnonymous() && isValidPresenterCode(roomCode) && resource != null && existing().hostUid == request.auth.uid;
 
@@ -585,7 +624,7 @@ service cloud.firestore {
                            'uid', 'name', 'team', 'connected', 'foulUntilMs', 'kicked', 'joinedAt', 'lastSeenAt'
                          ]) &&
                          incoming().keys().hasOnly([
-                           'uid', 'name', 'team', 'connected', 'foulUntilMs', 'kicked', 'joinedAt', 'lastSeenAt'
+                           'uid', 'name', 'team', 'connected', 'foulUntilMs', 'kicked', 'ready', 'joinedAt', 'lastSeenAt'
                          ]) &&
                          incoming().uid == playerId &&
                          isValidPresenterName(incoming().name) &&
@@ -599,6 +638,7 @@ service cloud.firestore {
                          incoming().connected == true &&
                          incoming().foulUntilMs is int && incoming().foulUntilMs == 0 &&
                          incoming().kicked == false &&
+                         (!('ready' in incoming()) || incoming().ready is bool) &&
                          incoming().joinedAt is timestamp && incoming().joinedAt <= request.time &&
                          incoming().lastSeenAt is timestamp && incoming().lastSeenAt <= request.time;
 
@@ -608,19 +648,21 @@ service cloud.firestore {
                          (
                            (
                              isPresenterHost(roomCode) &&
-                             incoming().diff(existing()).affectedKeys().hasOnly(['team', 'kicked', 'lastSeenAt']) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['team', 'kicked', 'ready', 'lastSeenAt']) &&
                              incoming().team in ['red', 'blue'] &&
                              incoming().kicked is bool &&
+                             (!('ready' in incoming()) || incoming().ready is bool) &&
                              incoming().lastSeenAt is timestamp && incoming().lastSeenAt <= request.time
                            ) ||
                            (
                              playerId == request.auth.uid &&
                              existing().kicked == false &&
-                             incoming().diff(existing()).affectedKeys().hasOnly(['connected', 'lastSeenAt', 'foulUntilMs']) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['connected', 'lastSeenAt', 'foulUntilMs', 'ready']) &&
                              incoming().connected is bool &&
                              incoming().foulUntilMs is int &&
                              incoming().foulUntilMs >= existing().foulUntilMs &&
                              incoming().foulUntilMs <= request.time.toMillis() + 5000 &&
+                             (!('ready' in incoming()) || incoming().ready is bool) &&
                              incoming().lastSeenAt is timestamp && incoming().lastSeenAt <= request.time
                            )
                          );
@@ -680,6 +722,44 @@ service cloud.firestore {
                        incoming().reviewed is bool;
 
       allow delete: if isAdminEmail() && isValidId(reportId);
+    }
+
+    match /feedback/{feedbackId} {
+      allow get, list: if isAdminEmail();
+
+      allow create: if isValidId(feedbackId) &&
+        incoming().keys().hasAll(['type','text','deviceId','status','createdAt']) &&
+        incoming().keys().hasOnly(['type','text','contact','deviceId','status','createdAt']) &&
+        incoming().type in ['complaint','suggestion','bug'] &&
+        incoming().text is string && incoming().text.size() >= 3 && incoming().text.size() <= 500 &&
+        (!('contact' in incoming()) || (incoming().contact is string && incoming().contact.size() <= 120)) &&
+        incoming().deviceId is string && incoming().deviceId.size() >= 8 && incoming().deviceId.size() <= 80 &&
+        incoming().status == 'new' &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+
+      allow update: if isAdminEmail() &&
+                       isValidId(feedbackId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                       incoming().status in ['new', 'in_review', 'done', 'ignored'] &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time;
+
+      allow delete: if isAdminEmail() && isValidId(feedbackId);
+    }
+
+    match /client_errors/{errorId} {
+      allow get, list: if isAdminEmail();
+
+      allow create: if isValidId(errorId) &&
+        incoming().keys().hasAll(['type','message','page','deviceId','createdAt']) &&
+        incoming().keys().hasOnly(['type','message','page','deviceId','createdAt']) &&
+        incoming().type is string && incoming().type.size() <= 60 &&
+        incoming().message is string && incoming().message.size() <= 300 &&
+        incoming().page is string && incoming().page.size() <= 60 &&
+        incoming().deviceId is string && incoming().deviceId.size() >= 8 && incoming().deviceId.size() <= 80 &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+
+      allow delete: if isAdminEmail() && isValidId(errorId);
     }
   }
 }

@@ -433,10 +433,12 @@
       isHost,
       myTeam,
       myName: (myPlayer && myPlayer.name) || "",
+      myReady: Boolean(myPlayer && myPlayer.ready),
       myFoulUntilMs: (myPlayer && Number(myPlayer.foulUntilMs)) || 0,
       kicked: Boolean((uid && presenterRoom && Array.isArray(presenterRoom.kickedUids) && presenterRoom.kickedUids.includes(uid)) || (myPlayer && myPlayer.kicked)),
       hostUid: (presenterRoom && presenterRoom.hostUid) || "",
       hostName: (presenterRoom && presenterRoom.hostName) || "",
+      hostReady: Boolean(presenterRoom && presenterRoom.hostReady),
       status: (presenterRoom && presenterRoom.status) || "",
       presenceMode: (presenterRoom && presenterRoom.presenceMode) || "present",
       foulPenaltyEnabled: presenterRoom ? presenterRoom.foulPenaltyEnabled !== false : true,
@@ -490,6 +492,7 @@
           connected: Boolean(p.connected),
           foulUntilMs: Number(p.foulUntilMs) || 0,
           kicked: Boolean(p.kicked),
+          ready: Boolean(p.ready),
           lastSeenAtMs: tsToMs(p.lastSeenAt),
         })),
       hostPrivate: isHost && presenterHostState ? {
@@ -1556,79 +1559,114 @@
       }
     },
 
-    async fetchQuestionReportsAdmin() {
-      const dispatch = (ok, reports = [], error = "") => {
-        if (typeof window.onAndroidAdminReportsLoaded === "function") {
-          window.onAndroidAdminReportsLoaded({ ok, reports, error });
+    async submitFeedback(type, text, contact) {
+      const dispatchResult = (ok, error = "") => {
+        if (typeof window.onAndroidFeedbackResult === "function") {
+          window.onAndroidFeedbackResult({ ok, error });
         }
       };
       try {
-        await ensureFirebase();
-        const user = auth.currentUser;
-        if (!user || !user.emailVerified || String(user.email || "").toLowerCase() !== "lwyrayd77@gmail.com") {
-          dispatch(false, [], "هذا القسم متاح لمشرف التطبيق فقط");
+        const VALID_TYPES = new Set(["complaint", "suggestion", "bug"]);
+        const safeType = VALID_TYPES.has(String(type || "").trim()) ? String(type).trim() : "";
+        if (!safeType) {
+          dispatchResult(false, "اختر نوع الرسالة أولاً");
           return;
         }
-        const q = sdk.query(
-          sdk.collection(db, "question_reports"),
-          sdk.orderBy("createdAt", "desc"),
-          sdk.limit(200)
-        );
-        const snap = await sdk.getDocs(q);
-        const reports = snap.docs.map((d) => {
-          const data = d.data() || {};
-          return {
-            id: d.id,
-            questionId: data.questionId || "",
-            questionLetter: data.questionLetter || "",
-            questionText: data.questionText || "",
-            reason: data.reason || "other",
-            reasonLabel: data.reasonLabel || "سبب آخر",
-            note: data.note || "",
-            reviewed: Boolean(data.reviewed),
-            createdAtMs: tsToMs(data.createdAt),
-          };
-        });
-        dispatch(true, reports, "");
+        const safeText = String(text || "").trim();
+        if (safeText.length < 3 || safeText.length > 500) {
+          dispatchResult(false, "يجب أن يكون النص من 3 إلى 500 حرف");
+          return;
+        }
+        const safeContact = String(contact || "").trim().slice(0, 120);
+
+        const now = Date.now();
+        const ONE_HOUR = 3600 * 1000;
+        let timestamps = [];
+        try {
+          timestamps = JSON.parse(localStorage.getItem("lh_feedback_timestamps") || "[]")
+            .map(Number)
+            .filter((ts) => Number.isFinite(ts) && ts > 0 && now - ts < ONE_HOUR);
+        } catch (_) { timestamps = []; }
+        if (timestamps.length >= 5) {
+          dispatchResult(false, "وصلت للحد الأقصى للرسائل (5 في الساعة). حاول لاحقاً.");
+          return;
+        }
+
+        await ensureFirebase();
+        let deviceId = "";
+        try {
+          deviceId = localStorage.getItem("lh_report_device_id") || "";
+          if (deviceId.length < 8) {
+            deviceId = `web_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+            localStorage.setItem("lh_report_device_id", deviceId);
+          }
+        } catch (_) {
+          deviceId = `web_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+        }
+        const feedbackId = `fb_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+        const payload = {
+          type: safeType,
+          text: safeText,
+          deviceId: deviceId.slice(0, 80),
+          status: "new",
+          createdAt: sdk.serverTimestamp(),
+        };
+        if (safeContact) {
+          payload.contact = safeContact;
+        }
+        await sdk.setDoc(sdk.doc(db, "feedback", feedbackId), payload);
+        timestamps.push(now);
+        try { localStorage.setItem("lh_feedback_timestamps", JSON.stringify(timestamps)); } catch (_) {}
+        dispatchResult(true, "");
       } catch (err) {
-        dispatch(false, [], (err && err.message) || "تعذّر تحميل البلاغات");
+        dispatchResult(false, (err && err.message) || "تعذّر إرسال الرسالة حالياً");
       }
     },
 
-    async markQuestionReportReviewed(reportId, reviewed) {
+    async logClientError(type, message, page) {
       try {
-        await ensureFirebase();
-        if (!reportId) return;
-        await sdk.updateDoc(sdk.doc(db, "question_reports", String(reportId).trim()), {
-          reviewed: Boolean(reviewed),
-        });
-        await this.fetchQuestionReportsAdmin();
-      } catch (err) {
-        if (typeof window.onAndroidAdminReportsLoaded === "function") {
-          window.onAndroidAdminReportsLoaded({
-            ok: false,
-            reports: [],
-            error: (err && err.message) || "تعذّر تحديث حالة البلاغ",
-          });
-        }
-      }
-    },
+        const now = Date.now();
+        const ONE_HOUR = 3600 * 1000;
+        let timestamps = [];
+        try {
+          timestamps = JSON.parse(localStorage.getItem("lh_client_error_timestamps") || "[]")
+            .map(Number)
+            .filter((ts) => Number.isFinite(ts) && ts > 0 && now - ts < ONE_HOUR);
+        } catch (_) { timestamps = []; }
+        if (timestamps.length >= 15) return;
 
-    async deleteQuestionReport(reportId) {
-      try {
         await ensureFirebase();
-        if (!reportId) return;
-        await sdk.deleteDoc(sdk.doc(db, "question_reports", String(reportId).trim()));
-        await this.fetchQuestionReportsAdmin();
-      } catch (err) {
-        if (typeof window.onAndroidAdminReportsLoaded === "function") {
-          window.onAndroidAdminReportsLoaded({
-            ok: false,
-            reports: [],
-            error: (err && err.message) || "تعذّر حذف البلاغ",
-          });
+        let deviceId = "";
+        try {
+          deviceId = localStorage.getItem("lh_report_device_id") || "";
+          if (deviceId.length < 8) {
+            deviceId = `web_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+            localStorage.setItem("lh_report_device_id", deviceId);
+          }
+        } catch (_) {
+          deviceId = `web_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
         }
-      }
+
+        const safeType = (String(type || "js_error").trim() || "js_error").slice(0, 60);
+        const scrubbedMsg = (
+          String(message || "Unknown error")
+            .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+            .replace(/[?#][^\s)]+/g, "")
+            .trim() || "Unknown error"
+        ).slice(0, 300);
+        const safePage = (String(page || "unknown").trim() || "unknown").slice(0, 60);
+        const errorId = `err_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+
+        await sdk.setDoc(sdk.doc(db, "client_errors", errorId), {
+          type: safeType,
+          message: scrubbedMsg,
+          page: safePage,
+          deviceId: deviceId.slice(0, 80),
+          createdAt: sdk.serverTimestamp(),
+        });
+        timestamps.push(now);
+        try { localStorage.setItem("lh_client_error_timestamps", JSON.stringify(timestamps)); } catch (_) {}
+      } catch (_) {}
     },
 
     async deletePresenterSubcollections(code) {
@@ -1768,6 +1806,7 @@
           winnerTeam: "",
           winningPath: [],
           matchStartedAtMs: 0,
+          hostReady: false,
           createdAt: sdk.serverTimestamp(),
           updatedAt: sdk.serverTimestamp(),
           expireAt: sdk.Timestamp.fromMillis(Date.now() + PRESENTER_TTL_MS),
@@ -1842,6 +1881,7 @@
                       connected: true,
                       foulUntilMs: 0,
                       kicked: false,
+                      ready: false,
                       joinedAt: sdk.serverTimestamp(),
                       lastSeenAt: sdk.serverTimestamp(),
                     });
@@ -1891,6 +1931,7 @@
             connected: true,
             foulUntilMs: 0,
             kicked: false,
+            ready: false,
             joinedAt: sdk.serverTimestamp(),
             lastSeenAt: sdk.serverTimestamp(),
           });
@@ -1980,7 +2021,7 @@
         const takeArr = (k, maxItems) => (Array.isArray(json[k]) ? json[k].slice(0, maxItems).map((v) => String(v || "")) : null);
 
         const st = takeStr("status", 20);
-        if (st && ["lobby", "playing", "paused", "closed"].includes(st)) payload.status = st;
+        if (st && ["lobby", "setup", "playing", "paused", "closed"].includes(st)) payload.status = st;
         const pm = takeStr("presenceMode", 20);
         if (pm && (pm === "present" || pm === "absent")) payload.presenceMode = pm;
         if ("foulPenaltyEnabled" in json) payload.foulPenaltyEnabled = Boolean(json.foulPenaltyEnabled);
@@ -2033,6 +2074,7 @@
         const wp = takeArr("winningPath", 49);
         if (wp) payload.winningPath = wp.filter((v) => /^\d{1,2},\d{1,2}$/.test(v));
         if ("matchStartedAtMs" in json) payload.matchStartedAtMs = Math.max(0, Number(json.matchStartedAtMs) || 0);
+        if ("hostReady" in json) payload.hostReady = Boolean(json.hostReady);
 
         if (Object.keys(payload).length === 0) return;
         payload.updatedAt = sdk.serverTimestamp();
@@ -2218,6 +2260,61 @@
         if (Number(foulUntilMs) >= 0) payload.foulUntilMs = Number(foulUntilMs);
         await sdk.updateDoc(sdk.doc(db, "presenter_rooms", code, "players", user.uid), payload);
       } catch (_) {}
+    },
+
+    async setPresenterPlayerReady(ready) {
+      const code = activePresenterCode;
+      if (!code) return;
+      try {
+        await ensureFirebase();
+        const user = auth.currentUser;
+        if (!user) return;
+        await sdk.updateDoc(sdk.doc(db, "presenter_rooms", code, "players", user.uid), {
+          ready: Boolean(ready),
+          lastSeenAt: sdk.serverTimestamp(),
+        });
+      } catch (err) {
+        presenterError = (err && err.message) || "تعذّر تحديث حالة الجاهزية";
+        pushPresenterState();
+      }
+    },
+
+    async resetPresenterPlayersReady() {
+      const code = activePresenterCode;
+      if (!code) return;
+      try {
+        await ensureFirebase();
+        const user = auth.currentUser;
+        if (!user || !presenterRoom || presenterRoom.hostUid !== user.uid) return;
+        const snap = await sdk.getDocs(sdk.collection(db, "presenter_rooms", code, "players"));
+        if (snap.empty) return;
+        const batch = sdk.writeBatch(db);
+        snap.docs.forEach((d) => {
+          batch.update(d.ref, { ready: false, lastSeenAt: sdk.serverTimestamp() });
+        });
+        await batch.commit();
+      } catch (err) {
+        console.warn("resetPresenterPlayersReady failed", err);
+      }
+    },
+
+    async syncPresenterTeamSetup(team, name, color, tone) {
+      const code = activePresenterCode;
+      if (!code) return;
+      try {
+        await ensureFirebase();
+        if (!auth.currentUser) return;
+        const safeTeam = team === "blue" ? "blue" : "red";
+        if (!VALID_COLORS.has(color) || !VALID_TONES.has(tone)) return;
+        const safeName = String(name || "").trim().slice(0, 60) || (safeTeam === "blue" ? "الفريق الثاني" : "الفريق الأول");
+        const payload = safeTeam === "blue"
+          ? { blueName: safeName, blueColor: color, blueTone: tone, updatedAt: sdk.serverTimestamp() }
+          : { redName: safeName, redColor: color, redTone: tone, updatedAt: sdk.serverTimestamp() };
+        await sdk.updateDoc(sdk.doc(db, "presenter_rooms", code), payload);
+      } catch (err) {
+        presenterError = (err && err.message) || "تعذّر حفظ إعدادات الفريق";
+        pushPresenterState();
+      }
     },
 
     getPresenterStateJson() {

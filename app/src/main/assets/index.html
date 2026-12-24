@@ -2463,29 +2463,31 @@
       outline: 2px solid var(--ink);
     }
 
-    .admin-reports-card {
-      grid-column: 1 / -1;
-    }
-    .admin-report-item {
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: var(--bg);
-      border: 2px solid var(--ink);
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .admin-report-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+    .feedback-types-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 8px;
-      flex-wrap: wrap;
     }
-    .admin-report-actions {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
+    @media (max-width: 520px) {
+      .feedback-types-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .feedback-type-btn {
+      width: 100%;
+      min-height: 44px;
+    }
+    .feedback-type-btn.active {
+      background: var(--team1);
+      color: #1B2A41;
+      border-color: var(--ink);
+      outline: 2px solid var(--ink);
+    }
+    .feedback-char-hint {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      text-align: left;
     }
 
     /* ================= النوافذ المنبثقة والتنبيهات ================= */
@@ -2936,15 +2938,75 @@
       border-radius: 12px;
       padding: 7px 10px;
     }
-    .pb-player-hex-wrap {
+    .pb-setup-banner {
+      background: var(--surface);
+      border: 2.5px solid var(--ink);
+      border-radius: 18px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pb-setup-banner-top {
       display: flex;
       align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pb-setup-ready-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .pb-swap-highlight {
+      border-width: 3px !important;
+      transform: scale(1.04);
+      box-shadow: 0 0 0 3px rgba(246, 160, 77, 0.45);
+    }
+    .pb-player-play-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 98px;
+      gap: 10px;
+      align-items: center;
+    }
+    .pb-player-board-card {
+      background: var(--surface);
+      border: 2px solid var(--ink);
+      border-radius: 16px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      min-width: 0;
+    }
+    .pb-player-mini-label {
+      font-size: 11px;
+      font-weight: 900;
+      color: var(--muted);
+    }
+    #playerBoardSvg {
+      width: 100%;
+      max-height: clamp(160px, 28dvh, 240px);
+      height: auto;
+      display: block;
+    }
+    .pb-player-hex-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
       justify-content: center;
-      padding: 2px 0;
+      gap: 4px;
+      background: var(--surface);
+      border: 2px solid var(--ink);
+      border-radius: 16px;
+      padding: 8px 6px;
     }
     #playerHexCellSvg {
-      width: clamp(92px, 15dvh, 134px);
-      height: clamp(92px, 15dvh, 134px);
+      width: clamp(74px, 11dvh, 96px);
+      height: clamp(74px, 11dvh, 96px);
       display: block;
     }
     .pb-player-question-card {
@@ -3057,23 +3119,30 @@
     }
     @media (min-width: 600px) {
       #presenterPlayerScreen {
-        max-width: 700px;
-        padding: 20px 24px 24px;
+        max-width: 760px;
+        padding: 18px 22px 22px;
         gap: 12px;
       }
+      .pb-player-play-grid {
+        grid-template-columns: minmax(0, 1fr) 132px;
+        gap: 12px;
+      }
+      #playerBoardSvg {
+        max-height: 290px;
+      }
       #playerHexCellSvg {
-        width: 136px;
-        height: 136px;
+        width: 112px;
+        height: 112px;
       }
     }
     @media (min-width: 960px) {
       #presenterPlayerScreen {
-        max-width: 740px;
-        padding: 24px 28px;
+        max-width: 820px;
+        padding: 22px 28px;
         justify-content: center;
       }
       .pb-big-buzzer {
-        max-height: 360px;
+        max-height: 300px;
       }
     }
     @media (hover: hover) and (pointer: fine) {
@@ -3217,6 +3286,10 @@
           <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           <span>سياسة الخصوصية وحقوق البيانات</span>
         </button>
+        <button type="button" class="home-privacy-link" id="btnHomeFeedback">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>شكوى أو اقتراح</span>
+        </button>
       </div>
     </div>
   </section>
@@ -3305,6 +3378,10 @@
               <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
               <span>سياسة الخصوصية</span>
             </button>
+            <button type="button" class="btn" id="btnSettingsFeedback" style="width:100%;">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <span>شكوى أو اقتراح</span>
+            </button>
             <button type="button" class="btn btn-danger-outline hidden" id="btnOpenDeleteAccountModal" style="width:100%;">
               <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
               <span>حذف الحساب والبيانات نهائياً</span>
@@ -3331,18 +3408,6 @@
               <span>حذف المخصصة</span>
             </button>
           </div>
-        </div>
-
-        <div class="field-group admin-reports-card hidden" id="adminReportsCard">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-            <label style="margin:0;">
-              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
-              <span>مراجعة بلاغات الأسئلة (للمشرف)</span>
-            </label>
-            <button type="button" class="btn btn-sm" id="btnRefreshAdminReports">تحديث البلاغات</button>
-          </div>
-          <div class="privacy-account-status" id="adminReportsSummary">اضغط «تحديث البلاغات» لعرض الأسئلة الأكثر بلاغاً ومراجعتها.</div>
-          <div id="adminReportsList" style="display:flex; flex-direction:column; gap:8px;"></div>
         </div>
       </div>
 
@@ -3587,6 +3652,18 @@
           </div>
           <div class="quick-msg-row" id="setupQuickMsgRow"></div>
         </div>
+      </div>
+
+      <div id="presenterSetupBanner" class="pb-setup-banner hidden">
+        <div class="pb-setup-banner-top">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="pb-mode-pill" id="presenterSetupModePill">حاضر (أقرأ الأسئلة بصوتي)</span>
+            <span class="room-player-chip" id="presenterSetupReadyCount">جاهزون: 0/0</span>
+          </div>
+          <div class="room-code-pill" id="presenterSetupCode" dir="ltr" style="font-size:15px; padding:4px 12px;">------</div>
+        </div>
+        <div class="pb-setup-ready-list" id="presenterSetupReadyList"></div>
+        <div class="room-status-hint" id="presenterSetupHint">بعد الانتهاء من الاسم واللون والنغمة والإعدادات اضغط زر «انتهاء».</div>
       </div>
 
       <div class="setup-grid">
@@ -4056,7 +4133,11 @@
         <p>لا يطلب التطبيق سوى صلاحية الإنترنت (للمزامنة والأونلاين) والاهتزاز (لتنبيه الجرس). عند تصدير أو استيراد أسئلتك المخصصة يُستخدم منتقي ملفات النظام الآمن دون الوصول إلى ملفات جهازك الأخرى.</p>
       </div>
       <div class="privacy-section">
-        <h4>5. التحكم في بياناتك وحذف الحساب</h4>
+        <h4>5. الشكاوى والاقتراحات وسجل الأخطاء التقنية</h4>
+        <p>عند إرسال شكوى أو اقتراح أو بلاغ عن سؤال، نحتفظ بنوع الرسالة ونصّها ومعرّف جهاز عشوائي (وبريد التواصل اختيارياً فقط إذا أدخلته بنفسك) للمراجعة والتحسين. كما نسجّل أخطاء جافاسكربت غير المتوقعة تلقائياً (نوع الخطأ، رسالة الخطأ، الشاشة الحالية، ومعرّف جهاز عشوائي) دون أي بيانات شخصية لرفع استقرار التطبيق.</p>
+      </div>
+      <div class="privacy-section">
+        <h4>6. التحكم في بياناتك وحذف الحساب</h4>
         <p>لا نبيع بياناتك ولا نشاركها مع جهات إعلانية. يمكنك حذف أي مباراة من سجل المباريات أو حذف حسابك وجميع بياناتك السحابية نهائياً من شاشة «الإعدادات العامة» في أي وقت.</p>
       </div>
       <div style="display:flex; justify-content:flex-end; margin-top:12px;">
@@ -4189,6 +4270,30 @@
     </div>
   </div>
 
+  <!-- ================= نافذة الشكاوى والاقتراحات ================= -->
+  <div id="feedbackModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">شكوى أو اقتراح</h3>
+        <button type="button" class="btn btn-sm" id="btnCloseFeedbackModal" aria-label="إغلاق">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="feedback-types-grid" id="feedbackTypesGrid">
+        <button type="button" class="btn feedback-type-btn active" data-type="suggestion">اقتراح</button>
+        <button type="button" class="btn feedback-type-btn" data-type="complaint">شكوى</button>
+        <button type="button" class="btn feedback-type-btn" data-type="bug">مشكلة تقنية</button>
+      </div>
+      <textarea id="feedbackTextInput" class="text-input" rows="4" minlength="3" maxlength="500" placeholder="اكتب رسالتك هنا (من 3 إلى 500 حرف)..."></textarea>
+      <div class="feedback-char-hint" id="feedbackCharCount">0 / 500</div>
+      <input type="email" id="feedbackContactInput" class="text-input" maxlength="120" placeholder="بريد التواصل (اختياري)..." autocomplete="email" />
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn" id="btnCancelFeedback">إلغاء</button>
+        <button type="button" class="btn btn-primary" id="btnSubmitFeedback">إرسال</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= نافذة اقتراح العرض الكبير في وضع المقدم ================= -->
   <div id="bigScreenPromptModal" class="modal-backdrop hidden">
     <div class="modal-card" style="text-align:center;">
@@ -4274,7 +4379,7 @@
       <div id="presenterLobbyPlayerWaitHint" class="online-status-banner hidden"></div>
 
       <div class="setup-footer" style="justify-content:center;">
-        <button type="button" class="btn btn-primary" id="btnPresenterLobbyStart" style="min-width:240px;">ابدأ المباراة</button>
+        <button type="button" class="btn btn-primary" id="btnPresenterLobbyStart" style="min-width:240px;">ابدأ</button>
       </div>
     </div>
   </section>
@@ -4332,8 +4437,15 @@
 
     <div class="pb-player-score-strip" id="playerScoreStrip">▲ الفريق الأول: 0 | ◆ الفريق الثاني: 0</div>
 
-    <div class="pb-player-hex-wrap">
-      <svg id="playerHexCellSvg" viewBox="0 0 208 206" aria-label="خلية الحرف الحالي"></svg>
+    <div class="pb-player-play-grid">
+      <div class="pb-player-board-card">
+        <div class="pb-player-mini-label">خلية اللعب</div>
+        <svg id="playerBoardSvg" role="img" aria-label="لوحة خلية اللعب"></svg>
+      </div>
+      <div class="pb-player-hex-wrap">
+        <div class="pb-player-mini-label">الحرف المختار</div>
+        <svg id="playerHexCellSvg" viewBox="0 0 208 206" aria-label="خلية الحرف الحالي"></svg>
+      </div>
     </div>
 
     <div class="pb-player-question-card hidden" id="playerQuestionCard">
@@ -4479,12 +4591,62 @@
   <script src="bank-08.js" onerror="console.info('bank-08.js غير موجود حالياً')"></script>
   <script src="bank-09.js" onerror="console.info('bank-09.js غير موجود حالياً')"></script>
   <script src="bank-10.js" onerror="console.info('bank-10.js غير موجود حالياً')"></script>
-  <script src="validate.js?v=15" onerror="console.info('validate.js غير موجود حالياً')"></script>
-  <script src="web-firebase.js?v=15" onerror="console.info('web-firebase.js غير موجود حالياً')"></script>
-  <script src="qr.js?v=15" onerror="console.info('qr.js غير موجود حالياً')"></script>
+  <script src="validate.js?v=16" onerror="console.info('validate.js غير موجود حالياً')"></script>
+  <script src="web-firebase.js?v=17" onerror="console.info('web-firebase.js غير موجود حالياً')"></script>
+  <script src="qr.js?v=16" onerror="console.info('qr.js غير موجود حالياً')"></script>
 
   <script>
     "use strict";
+
+    /* ================= مسجل أخطاء جافاسكربت غير المتوقعة (بلا بيانات شخصية) ================= */
+    (function initClientErrorLogger() {
+      const seen = new Map();
+      let sentCount = 0;
+      const MAX_SESSION_ERRORS = 10;
+
+      function sanitizeErrorMsg(raw) {
+        return (
+          String(raw || "Unexpected error")
+            .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+            .replace(/[?#][^\s)]+/g, "")
+            .trim() || "Unexpected error"
+        ).slice(0, 300);
+      }
+
+      function reportUnexpectedError(errType, rawMessage) {
+        try {
+          if (sentCount >= MAX_SESSION_ERRORS) return;
+          const safeMsg = sanitizeErrorMsg(rawMessage);
+          if (!safeMsg || safeMsg === "ResizeObserver loop limit exceeded" || safeMsg === "ResizeObserver loop completed with undelivered notifications.") return;
+          const safeType = (String(errType || "js_error").trim() || "js_error").slice(0, 60);
+          const now = Date.now();
+          const key = `${safeType}\0${safeMsg}`;
+          const prevTs = seen.get(key) || 0;
+          if (now - prevTs < 60000) return;
+          seen.set(key, now);
+
+          const safePage = (String((window.state && window.state.phase) || "unknown").trim() || "unknown").slice(0, 60);
+          if (window.AndroidBridge && typeof window.AndroidBridge.logClientError === "function") {
+            sentCount += 1;
+            window.AndroidBridge.logClientError(safeType, safeMsg, safePage);
+          }
+        } catch (_) {}
+      }
+
+      window.addEventListener("error", (ev) => {
+        const errObj = ev && ev.error;
+        const type = (errObj && errObj.name) ? errObj.name : "js_error";
+        const msg = (errObj && errObj.message) || (ev && ev.message) || "Script error";
+        reportUnexpectedError(type, msg);
+      });
+
+      window.addEventListener("unhandledrejection", (ev) => {
+        const reason = ev && ev.reason;
+        const type = (reason && reason.name) ? reason.name : "unhandled_rejection";
+        const msg = (reason && reason.message) || (typeof reason === "string" ? reason : "Unhandled promise rejection");
+        reportUnexpectedError(type, msg);
+      });
+    })();
 
     /* ================= الثوابت العامة ================= */
     // الحروف الـ 28 المعتمدة مع استبعاد: ء ؤ ئ ى ة
@@ -4676,7 +4838,7 @@
       fontScaleBeforeBigDisplay: 1,
       pendingBigDisplayForPresenter: false,
       selectedReportReason: "",
-      adminReports: [],
+      selectedFeedbackType: "suggestion",
       presenterMode: false,
       presenterActionGuardUntil: 0,
       paused: false,
@@ -4742,7 +4904,6 @@
     };
     window.state = state;
 
-    const ADMIN_EMAIL = "lwyrayd77@gmail.com";
     const PUBLIC_GAME_URL = "https://ais-pre-tppf6vs7wj6lbzsmexruka-68197029196.europe-west2.run.app";
 
     const PENDING_INVITE_SESSION_KEY = "lh_pending_room_invite";
@@ -8234,10 +8395,18 @@
 
     function updateSetupPermissionsUI() {
       const isOnline = Boolean(state.online.active);
-      const isHost = Boolean(state.online.isHost);
-      const canEditRed = !isOnline || isHost;
-      const canEditBlue = !isOnline || !isHost;
-      const canEditHostGlobal = !isOnline || isHost;
+      const isPBSetup = Boolean(window.PresenterBuzzer && window.PresenterBuzzer.isSharedSetup());
+      const isRoleScoped = isOnline || isPBSetup;
+      const isHost = isPBSetup ? window.PresenterBuzzer.isHost() : Boolean(state.online.isHost);
+      const canEditRed = isPBSetup
+        ? window.PresenterBuzzer.canEditSlot("red")
+        : (!isOnline || isHost);
+      const canEditBlue = isPBSetup
+        ? window.PresenterBuzzer.canEditSlot("blue")
+        : (!isOnline || !isHost);
+      const canEditHostGlobal = isPBSetup
+        ? window.PresenterBuzzer.canEditGlobal()
+        : (!isOnline || isHost);
 
       const redInput = document.getElementById("redTeamInput");
       const blueInput = document.getElementById("blueTeamInput");
@@ -8270,31 +8439,38 @@
       const roundsRolePill = document.getElementById("roundsRolePill");
       const diffRolePill = document.getElementById("difficultyRolePill");
       if (redRolePill) {
-        redRolePill.classList.toggle("hidden", !isOnline);
-        if (isOnline) redRolePill.textContent = isHost ? "إعداداتك (المضيف)" : "يتحكم به المضيف";
+        redRolePill.classList.toggle("hidden", !isRoleScoped);
+        if (isPBSetup) redRolePill.textContent = isHost ? "يتحكم به المقدّم والفريق" : (canEditRed ? "إعدادات فريقك" : "يتحكم به الفريق الأول");
+        else if (isOnline) redRolePill.textContent = isHost ? "إعداداتك (المضيف)" : "يتحكم به المضيف";
       }
       if (blueRolePill) {
-        blueRolePill.classList.toggle("hidden", !isOnline);
-        if (isOnline) blueRolePill.textContent = !isHost ? "إعداداتك (الضيف)" : "يتحكم به الضيف";
+        blueRolePill.classList.toggle("hidden", !isRoleScoped);
+        if (isPBSetup) blueRolePill.textContent = isHost ? "يتحكم به المقدّم والفريق" : (canEditBlue ? "إعدادات فريقك" : "يتحكم به الفريق الثاني");
+        else if (isOnline) blueRolePill.textContent = !isHost ? "إعداداتك (الضيف)" : "يتحكم به الضيف";
       }
       if (boardRolePill) {
-        boardRolePill.classList.toggle("hidden", !isOnline);
-        if (isOnline) boardRolePill.textContent = "يتحكم به المضيف";
+        boardRolePill.classList.toggle("hidden", !isRoleScoped);
+        if (isRoleScoped) boardRolePill.textContent = isPBSetup ? "يتحكم به المقدّم" : "يتحكم به المضيف";
       }
       if (roundsRolePill) {
-        roundsRolePill.classList.toggle("hidden", !isOnline);
-        if (isOnline) roundsRolePill.textContent = "يتحكم به المضيف";
+        roundsRolePill.classList.toggle("hidden", !isRoleScoped);
+        if (isRoleScoped) roundsRolePill.textContent = isPBSetup ? "يتحكم به المقدّم" : "يتحكم به المضيف";
       }
       if (diffRolePill) {
-        diffRolePill.classList.toggle("hidden", !isOnline);
-        if (isOnline) diffRolePill.textContent = "يتحكم به المضيف";
+        diffRolePill.classList.toggle("hidden", !isRoleScoped);
+        if (isRoleScoped) diffRolePill.textContent = isPBSetup ? "يتحكم به المقدّم" : "يتحكم به المضيف";
       }
     }
 
     function selectTeamColor(teamSlot, colorKey) {
       if (!TEAM_COLORS[colorKey]) return;
+      const isPBSetup = Boolean(window.PresenterBuzzer && window.PresenterBuzzer.isSharedSetup());
       if (state.online.active && !canEditOnlineSlot(teamSlot)) {
         showToast(state.online.isHost ? "يتحكم اللاعب الضيف بلون الفريق الثاني" : "يتحكم المضيف بلون الفريق الأول");
+        return;
+      }
+      if (isPBSetup && !window.PresenterBuzzer.canEditSlot(teamSlot)) {
+        showToast("يمكنك تعديل لون فريقك فقط");
         return;
       }
       const otherSlot = teamSlot === "red" ? "blue" : "red";
@@ -8307,8 +8483,8 @@
       if (prevColor === colorKey) return;
 
       if (state.config[otherColorProp] === colorKey) {
-        if (state.online.active) {
-          showToast("هذا اللون مختار من اللاعب الآخر");
+        if (state.online.active || isPBSetup) {
+          showToast("هذا اللون مختار من الفريق الآخر");
           return;
         }
         state.config[otherColorProp] = prevColor;
@@ -8326,19 +8502,21 @@
       renderColorPickers();
       renderTonePickers();
       syncOnlineSettingsFromUI();
+      if (isPBSetup) window.PresenterBuzzer.onSetupSettingChanged(teamSlot);
       saveUiSession();
     }
 
     function renderColorPickers() {
       const keys = Object.keys(TEAM_COLORS);
       const isDark = state.theme === "dark";
+      const isPBSetup = Boolean(window.PresenterBuzzer && window.PresenterBuzzer.isSharedSetup());
       [
         { slot: "red", containerId: "redColorPicker", activeKey: state.config.redColor, otherKey: state.config.blueColor },
         { slot: "blue", containerId: "blueColorPicker", activeKey: state.config.blueColor, otherKey: state.config.redColor }
       ].forEach(({ slot, containerId, activeKey, otherKey }) => {
         const container = document.getElementById(containerId);
         if (!container) return;
-        const slotLocked = state.online.active && !canEditOnlineSlot(slot);
+        const slotLocked = (state.online.active && !canEditOnlineSlot(slot)) || (isPBSetup && !window.PresenterBuzzer.canEditSlot(slot));
         container.innerHTML = "";
         keys.forEach(k => {
           const c = TEAM_COLORS[k];
@@ -8350,7 +8528,7 @@
           btn.className = "color-swatch" +
             (isActive ? " active" : "") +
             (isOther ? " other-team" : "");
-          btn.disabled = slotLocked || (state.online.active && isOther);
+          btn.disabled = slotLocked || ((state.online.active || isPBSetup) && isOther);
           btn.title = c.label;
           btn.setAttribute("aria-label", `اختيار اللون ${c.label}`);
           btn.setAttribute("aria-pressed", String(isActive));
@@ -8375,8 +8553,13 @@
 
     function selectTeamTone(teamSlot, toneKey) {
       if (!BUZZER_TONES[toneKey]) return;
+      const isPBSetup = Boolean(window.PresenterBuzzer && window.PresenterBuzzer.isSharedSetup());
       if (state.online.active && !canEditOnlineSlot(teamSlot)) {
         showToast(state.online.isHost ? "يتحكم اللاعب الضيف بنغمة الفريق الثاني" : "يتحكم المضيف بنغمة الفريق الأول");
+        return;
+      }
+      if (isPBSetup && !window.PresenterBuzzer.canEditSlot(teamSlot)) {
+        showToast("يمكنك تعديل نغمة فريقك فقط");
         return;
       }
       const otherSlot = teamSlot === "red" ? "blue" : "red";
@@ -8385,8 +8568,8 @@
       const prevTone = state.config[thisProp];
       if (prevTone !== toneKey) {
         if (state.config[otherProp] === toneKey) {
-          if (state.online.active) {
-            showToast("هذه النغمة مختارة من اللاعب الآخر");
+          if (state.online.active || isPBSetup) {
+            showToast("هذه النغمة مختارة من الفريق الآخر");
             return;
           }
           state.config[otherProp] = prevTone;
@@ -8394,6 +8577,7 @@
         state.config[thisProp] = toneKey;
         renderTonePickers();
         syncOnlineSettingsFromUI();
+        if (isPBSetup) window.PresenterBuzzer.onSetupSettingChanged(teamSlot);
         saveUiSession();
       }
       if (state.muted) {
@@ -8405,13 +8589,14 @@
 
     function renderTonePickers() {
       const keys = Object.keys(BUZZER_TONES);
+      const isPBSetup = Boolean(window.PresenterBuzzer && window.PresenterBuzzer.isSharedSetup());
       [
         { slot: "red", containerId: "redTonePicker", activeKey: state.config.redTone, otherKey: state.config.blueTone },
         { slot: "blue", containerId: "blueTonePicker", activeKey: state.config.blueTone, otherKey: state.config.redTone }
       ].forEach(({ slot, containerId, activeKey, otherKey }) => {
         const container = document.getElementById(containerId);
         if (!container) return;
-        const slotLocked = state.online.active && !canEditOnlineSlot(slot);
+        const slotLocked = (state.online.active && !canEditOnlineSlot(slot)) || (isPBSetup && !window.PresenterBuzzer.canEditSlot(slot));
         container.innerHTML = "";
         keys.forEach(k => {
           const t = BUZZER_TONES[k];
@@ -8420,7 +8605,7 @@
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "tone-chip" + (isActive ? " active" : "") + (isOther ? " other-team" : "");
-          btn.disabled = slotLocked || (state.online.active && isOther);
+          btn.disabled = slotLocked || ((state.online.active || isPBSetup) && isOther);
           btn.setAttribute("aria-label", `اختيار نغمة ${t.label} بتردد ${t.freqLabel}`);
           btn.setAttribute("aria-pressed", String(isActive));
 
@@ -8460,8 +8645,10 @@
         const group = document.getElementById(groupId);
         group.querySelectorAll(".seg-btn").forEach(btn => {
           btn.addEventListener("click", () => {
-            if ((groupId === "boardSizeGroup" || groupId === "roundsCountGroup" || groupId === "difficultyModeGroup") && state.online.active && !state.online.isHost) {
-              showToast("يتحكم المضيف في حجم اللوحة وعدد الجولات ومستوى الصعوبة");
+            const isPBSetup = Boolean(window.PresenterBuzzer && window.PresenterBuzzer.isSharedSetup());
+            if ((groupId === "boardSizeGroup" || groupId === "roundsCountGroup" || groupId === "difficultyModeGroup") &&
+                ((state.online.active && !state.online.isHost) || (isPBSetup && !window.PresenterBuzzer.canEditGlobal()))) {
+              showToast(isPBSetup ? "يتحكم المقدّم في حجم اللوحة وعدد الجولات ومستوى الصعوبة" : "يتحكم المضيف في حجم اللوحة وعدد الجولات ومستوى الصعوبة");
               return;
             }
             group.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("active"));
@@ -8474,16 +8661,19 @@
       bindSegmented("boardSizeGroup", val => {
         state.config.boardSize = normalizeBoardSize(val);
         syncOnlineSettingsFromUI();
+        if (window.PresenterBuzzer && window.PresenterBuzzer.isSharedSetup()) window.PresenterBuzzer.onSetupSettingChanged();
         saveUiSession();
       });
       bindSegmented("roundsCountGroup", val => {
         state.config.totalRounds = Math.min(5, Math.max(1, Number(val) || 1));
         syncOnlineSettingsFromUI();
+        if (window.PresenterBuzzer && window.PresenterBuzzer.isSharedSetup()) window.PresenterBuzzer.onSetupSettingChanged();
         saveUiSession();
       });
       bindSegmented("difficultyModeGroup", val => {
         state.config.difficultyMode = ["1", "2", "3", "progressive"].includes(val) ? val : "progressive";
         syncOnlineSettingsFromUI();
+        if (window.PresenterBuzzer && window.PresenterBuzzer.isSharedSetup()) window.PresenterBuzzer.onSetupSettingChanged();
         saveUiSession();
       });
       bindSegmented("generalSoundGroup", val => { setMuted(val === "off"); });
@@ -8782,17 +8972,6 @@
       if (confirmDelBtn) {
         confirmDelBtn.disabled = Boolean(auth.isLoading);
         confirmDelBtn.textContent = auth.isLoading ? "جاري حذف الحساب..." : "نعم، احذف حسابي نهائياً";
-      }
-
-      const adminCard = document.getElementById("adminReportsCard");
-      const isAdmin = Boolean(auth.signedIn && String(auth.email || "").toLowerCase() === ADMIN_EMAIL);
-      if (adminCard) {
-        adminCard.classList.toggle("hidden", !isAdmin);
-      }
-      if (!isAdmin) {
-        state.adminReports = [];
-        const adminList = document.getElementById("adminReportsList");
-        if (adminList) adminList.innerHTML = "";
       }
 
       const howToSignInBtn = document.getElementById("btnHowToPlaySignIn");
@@ -9154,6 +9333,7 @@
     }
 
     function cancelOnlineReady() {
+      if (window.PresenterBuzzer && window.PresenterBuzzer.onSetupCancelReady()) return;
       if (!state.online.active || state.online.status !== "ready") return;
       const myReadyKey = state.online.isHost ? "hostReady" : "guestReady";
       if (!state.online[myReadyKey]) return;
@@ -9610,9 +9790,6 @@
       hideAllScreens();
       document.getElementById("generalSettingsScreen").classList.remove("hidden");
       state.phase = "general_settings";
-      if (state.auth.signedIn && String(state.auth.email || "").toLowerCase() === ADMIN_EMAIL) {
-        loadAdminReports();
-      }
       saveUiSession();
     }
 
@@ -9871,165 +10048,65 @@
       }
     };
 
-    function loadAdminReports() {
-      if (!state.auth.signedIn || String(state.auth.email || "").toLowerCase() !== ADMIN_EMAIL) return;
-      const summaryEl = document.getElementById("adminReportsSummary");
-      if (summaryEl) summaryEl.textContent = "جاري تحميل البلاغات...";
-      if (window.AndroidBridge && typeof window.AndroidBridge.fetchQuestionReportsAdmin === "function") {
-        window.AndroidBridge.fetchQuestionReportsAdmin();
+    function openFeedbackModal() {
+      state.selectedFeedbackType = "suggestion";
+      document.querySelectorAll("#feedbackTypesGrid .feedback-type-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.type === "suggestion");
+      });
+      const textEl = document.getElementById("feedbackTextInput");
+      const contactEl = document.getElementById("feedbackContactInput");
+      const countEl = document.getElementById("feedbackCharCount");
+      if (textEl) textEl.value = "";
+      if (contactEl) contactEl.value = "";
+      if (countEl) countEl.textContent = "0 / 500";
+      const submitBtn = document.getElementById("btnSubmitFeedback");
+      if (submitBtn) submitBtn.disabled = false;
+      document.getElementById("feedbackModal").classList.remove("hidden");
+    }
+
+    function closeFeedbackModal() {
+      document.getElementById("feedbackModal").classList.add("hidden");
+    }
+
+    function submitFeedbackModal() {
+      const validTypes = new Set(["complaint", "suggestion", "bug"]);
+      const type = validTypes.has(state.selectedFeedbackType) ? state.selectedFeedbackType : "suggestion";
+      const textEl = document.getElementById("feedbackTextInput");
+      const contactEl = document.getElementById("feedbackContactInput");
+      const text = textEl ? textEl.value.trim() : "";
+      const contact = contactEl ? contactEl.value.trim() : "";
+
+      if (text.length < 3 || text.length > 500) {
+        showToast("اكتب نصاً من 3 إلى 500 حرف");
+        return;
+      }
+      if (contact) {
+        if (contact.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) {
+          showToast("أدخل بريداً إلكترونياً صحيحاً أو اتركه فارغاً");
+          return;
+        }
+      }
+
+      const submitBtn = document.getElementById("btnSubmitFeedback");
+      if (submitBtn) submitBtn.disabled = true;
+
+      if (window.AndroidBridge && typeof window.AndroidBridge.submitFeedback === "function") {
+        window.AndroidBridge.submitFeedback(type, text, contact);
+      } else {
+        if (submitBtn) submitBtn.disabled = false;
+        showToast("خدمة إرسال الرسائل غير متاحة حالياً");
       }
     }
 
-    function normalizeAdminReportItem(r) {
-      let qId = String((r && r.questionId) || "").trim();
-      let qLetter = String((r && r.questionLetter) || "").trim();
-      let qText = String((r && r.questionText) || "").trim();
-      let reasonLabel = String((r && r.reasonLabel) || "").trim();
-
-      if (qId.startsWith("{")) {
-        let parsed = null;
-        try { parsed = JSON.parse(qId); } catch (_) { parsed = null; }
-        if (parsed && typeof parsed === "object") {
-          qId = String(parsed.questionId || qId).trim();
-          if (parsed.questionLetter && (!qLetter || qLetter === "؟")) qLetter = String(parsed.questionLetter).trim();
-          if (parsed.questionText && (!qText || qText === "سؤال غير محدد")) qText = String(parsed.questionText).trim();
-          if (parsed.reasonLabel && (!reasonLabel || reasonLabel === "سبب آخر")) reasonLabel = String(parsed.reasonLabel).trim();
-        } else {
-          const idMatch = qId.match(/"questionId"\s*:\s*"([^"]+)"/);
-          const letterMatch = qId.match(/"questionLetter"\s*:\s*"([^"]+)"/);
-          const textMatch = qId.match(/"questionText"\s*:\s*"([^"]*)/);
-          if (idMatch) qId = idMatch[1].trim();
-          if (letterMatch && (!qLetter || qLetter === "؟")) qLetter = letterMatch[1].trim();
-          if (textMatch && textMatch[1] && (!qText || qText === "سؤال غير محدد")) qText = textMatch[1].trim();
-        }
+    window.onAndroidFeedbackResult = (res) => {
+      const submitBtn = document.getElementById("btnSubmitFeedback");
+      if (submitBtn) submitBtn.disabled = false;
+      if (res && res.ok) {
+        closeFeedbackModal();
+        showToast("شكراً لتواصلك، تم استلام رسالتك");
+      } else {
+        showToast((res && (res.message || res.error)) || "تعذر إرسال الرسالة");
       }
-
-      if (qId) {
-        const found =
-          (state.allQuestions || []).find((q) => String(q.id) === qId) ||
-          (state.customQuestions || []).find((q) => String(q.id) === qId);
-        if (found) {
-          if (!qLetter || qLetter === "؟" || qLetter === "-") qLetter = found.letter || qLetter;
-          if (!qText || qText === "سؤال غير محدد" || found.question.startsWith(qText)) qText = found.question;
-        }
-      }
-
-      return {
-        ...r,
-        questionId: qId,
-        questionLetter: qLetter || "-",
-        questionText: qText || "سؤال غير محدد",
-        reasonLabel: reasonLabel || (r && r.reason) || "سبب آخر"
-      };
-    }
-
-    window.onAndroidAdminReportsLoaded = (payload) => {
-      const summaryEl = document.getElementById("adminReportsSummary");
-      const listEl = document.getElementById("adminReportsList");
-      if (!listEl) return;
-      if (!payload || !payload.ok) {
-        if (summaryEl) summaryEl.textContent = (payload && payload.error) || "تعذر تحميل البلاغات";
-        return;
-      }
-      const rawReports = Array.isArray(payload.reports) ? payload.reports : [];
-      const reports = rawReports.map(normalizeAdminReportItem);
-      state.adminReports = reports;
-      listEl.innerHTML = "";
-      if (reports.length === 0) {
-        if (summaryEl) summaryEl.textContent = "لا توجد بلاغات مسجلة حالياً.";
-        return;
-      }
-
-      const grouped = {};
-      reports.forEach(r => {
-        const key = r.questionId || r.questionText || r.id;
-        if (!grouped[key]) {
-          grouped[key] = {
-            questionId: r.questionId || "",
-            questionLetter: r.questionLetter || "-",
-            questionText: r.questionText || "",
-            total: 0,
-            unreviewed: 0,
-            reasons: new Set(),
-            items: []
-          };
-        }
-        grouped[key].total += 1;
-        if (!r.reviewed) grouped[key].unreviewed += 1;
-        if (r.reasonLabel || r.reason) grouped[key].reasons.add(r.reasonLabel || r.reason);
-        grouped[key].items.push(r);
-      });
-
-      const sortedGroups = Object.values(grouped).sort((a, b) => b.unreviewed - a.unreviewed || b.total - a.total);
-      const pendingTotal = reports.filter(r => !r.reviewed).length;
-      if (summaryEl) {
-        summaryEl.textContent = `إجمالي البلاغات: ${reports.length} (قيد المراجعة: ${pendingTotal}) — مرتبة حسب الأكثر بلاغاً`;
-      }
-
-      sortedGroups.slice(0, 20).forEach(group => {
-        const card = document.createElement("div");
-        card.className = "admin-report-item";
-
-        const head = document.createElement("div");
-        head.className = "admin-report-head";
-        const titleSpan = document.createElement("strong");
-        titleSpan.textContent = `حرف ${group.questionLetter} • رقم ${group.questionId || "-"} • ${group.total} بلاغ (${group.unreviewed} جديد)`;
-        const reasonsBadge = document.createElement("span");
-        reasonsBadge.className = "badge";
-        reasonsBadge.textContent = Array.from(group.reasons).join("، ");
-        head.appendChild(titleSpan);
-        head.appendChild(reasonsBadge);
-
-        const qDiv = document.createElement("div");
-        qDiv.style.fontSize = "14px";
-        qDiv.style.fontWeight = "700";
-        qDiv.textContent = group.questionText;
-
-        const latest = group.items[0];
-        const actions = document.createElement("div");
-        actions.className = "admin-report-actions";
-
-        if (latest && !latest.reviewed) {
-          const revBtn = document.createElement("button");
-          revBtn.type = "button";
-          revBtn.className = "btn btn-sm btn-success";
-          revBtn.textContent = "تمت المراجعة";
-          revBtn.addEventListener("click", () => {
-            if (window.AndroidBridge && typeof window.AndroidBridge.markQuestionReportReviewed === "function") {
-              group.items.filter(it => !it.reviewed).forEach(it => {
-                window.AndroidBridge.markQuestionReportReviewed(it.id, true);
-              });
-              setTimeout(loadAdminReports, 350);
-            }
-          });
-          actions.appendChild(revBtn);
-        }
-        if (latest) {
-          const delBtn = document.createElement("button");
-          delBtn.type = "button";
-          delBtn.className = "btn btn-sm btn-danger";
-          delBtn.textContent = "حذف البلاغات";
-          delBtn.addEventListener("click", () => {
-            if (window.AndroidBridge && typeof window.AndroidBridge.deleteQuestionReport === "function") {
-              group.items.forEach(it => window.AndroidBridge.deleteQuestionReport(it.id));
-              setTimeout(loadAdminReports, 350);
-            }
-          });
-          actions.appendChild(delBtn);
-        }
-
-        card.appendChild(head);
-        card.appendChild(qDiv);
-        if (latest && latest.note) {
-          const noteDiv = document.createElement("div");
-          noteDiv.style.fontSize = "12px";
-          noteDiv.style.color = "var(--muted)";
-          noteDiv.textContent = `ملاحظة: ${latest.note}`;
-          card.appendChild(noteDiv);
-        }
-        card.appendChild(actions);
-        listEl.appendChild(card);
-      });
     };
 
     function shuffleBoardLetters() {
@@ -10199,13 +10276,13 @@
       });
       document.getElementById("btnBackHome").addEventListener("click", goToHome);
       document.getElementById("btnBackHomeFromGeneral").addEventListener("click", () => {
-        if (state.online.active) goToSetup(false);
+        if (state.online.active || (window.PresenterBuzzer && window.PresenterBuzzer.isSharedSetup())) goToSetup(false);
         else goToHome();
       });
       document.getElementById("btnBackHomeFromHistory").addEventListener("click", goToHome);
       document.getElementById("btnBackHomeFromOnline").addEventListener("click", goToHome);
       document.getElementById("btnSaveGeneralDone").addEventListener("click", () => {
-        if (state.online.active) goToSetup(false);
+        if (state.online.active || (window.PresenterBuzzer && window.PresenterBuzzer.isSharedSetup())) goToSetup(false);
         else goToHome();
       });
       document.getElementById("btnSetupToGeneral").addEventListener("click", goToGeneralSettings);
@@ -10364,6 +10441,10 @@
       let _onlineNameTimer = null;
       const scheduleOnlineNameSync = (slot) => {
         saveUiSession();
+        if (window.PresenterBuzzer && window.PresenterBuzzer.isSharedSetup()) {
+          window.PresenterBuzzer.onSetupNameInput(slot);
+          return;
+        }
         if (!state.online.active || state.online.applyingRemote) return;
         if (!canEditOnlineSlot(slot)) return;
         clearTimeout(_onlineNameTimer);
@@ -10451,7 +10532,7 @@
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
         const gameVisible = !document.getElementById("gameScreen").classList.contains("hidden");
-        const anyModalOpen = ["pauseModal", "winModal", "privacyModal", "deleteAccountModal", "reportQuestionModal", "bigScreenPromptModal", "presenterChoiceModal"]
+        const anyModalOpen = ["pauseModal", "winModal", "privacyModal", "deleteAccountModal", "reportQuestionModal", "feedbackModal", "bigScreenPromptModal", "presenterChoiceModal"]
           .some(id => {
             const el = document.getElementById(id);
             return el && !el.classList.contains("hidden");
@@ -10578,7 +10659,22 @@
           state.selectedReportReason = btn.dataset.reason || "other";
         });
       });
-      document.getElementById("btnRefreshAdminReports").addEventListener("click", loadAdminReports);
+      document.getElementById("btnHomeFeedback").addEventListener("click", openFeedbackModal);
+      document.getElementById("btnSettingsFeedback").addEventListener("click", openFeedbackModal);
+      document.getElementById("btnCloseFeedbackModal").addEventListener("click", closeFeedbackModal);
+      document.getElementById("btnCancelFeedback").addEventListener("click", closeFeedbackModal);
+      document.getElementById("btnSubmitFeedback").addEventListener("click", submitFeedbackModal);
+      document.querySelectorAll("#feedbackTypesGrid .feedback-type-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#feedbackTypesGrid .feedback-type-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.selectedFeedbackType = btn.dataset.type || "suggestion";
+        });
+      });
+      document.getElementById("feedbackTextInput").addEventListener("input", (e) => {
+        const countEl = document.getElementById("feedbackCharCount");
+        if (countEl) countEl.textContent = `${(e.target.value || "").trim().length} / 500`;
+      });
 
       // نافذة سياسة الخصوصية وحذف الحساب
       const privacyModal = document.getElementById("privacyModal");
@@ -10659,6 +10755,10 @@
           const pbHandled = window.PresenterBuzzer.handleBack();
           if (pbHandled) return pbHandled;
         }
+        if (!document.getElementById("feedbackModal").classList.contains("hidden")) {
+          closeFeedbackModal();
+          return "handled";
+        }
         if (!document.getElementById("reportQuestionModal").classList.contains("hidden")) {
           closeReportQuestionModal();
           return "handled";
@@ -10683,7 +10783,7 @@
           document.getElementById("winModal").classList.add("hidden");
           return "handled";
         }
-        if (state.phase === "general_settings" && state.online.active) {
+        if (state.phase === "general_settings" && (state.online.active || (window.PresenterBuzzer && window.PresenterBuzzer.isSharedSetup()))) {
           goToSetup(false);
           return "handled";
         }
@@ -10813,6 +10913,6 @@
       requestAnimationFrame(pollGamepads);
     });
   </script>
-  <script src="presenter-buzzer.js?v=15" onerror="console.info('presenter-buzzer.js غير موجود حالياً')"></script>
+  <script src="presenter-buzzer.js?v=18" onerror="console.info('presenter-buzzer.js غير موجود حالياً')"></script>
 </body>
 </html>

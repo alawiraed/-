@@ -83,6 +83,7 @@ data class PresenterRoom(
   val winnerTeam: String = "",
   val winningPath: List<String> = emptyList(),
   val matchStartedAtMs: Long = 0L,
+  val hostReady: Boolean = false,
   @ServerTimestamp val createdAt: Timestamp? = null,
   @ServerTimestamp val updatedAt: Timestamp? = null,
   val expireAt: Timestamp? = null,
@@ -112,6 +113,7 @@ data class PresenterPlayer(
   val connected: Boolean = true,
   val foulUntilMs: Long = 0L,
   val kicked: Boolean = false,
+  val ready: Boolean = false,
   @ServerTimestamp val joinedAt: Timestamp? = null,
   @ServerTimestamp val lastSeenAt: Timestamp? = null,
 )
@@ -152,7 +154,7 @@ class PresenterRoomRepository(
     private val VALID_COLORS = setOf("red", "blue", "green", "orange", "purple", "lilac", "pink", "teal", "gold")
     private val VALID_TONES = setOf("deep_horn", "classic_low", "warm_mid", "chime_dual", "arcade_sharp", "crystal_bell")
     private val VALID_BOARD_SIZES = setOf(3, 4, 5, 7)
-    private val VALID_STATUSES = setOf("lobby", "playing", "paused", "closed")
+    private val VALID_STATUSES = setOf("lobby", "setup", "playing", "paused", "closed")
     private val VALID_PRESENCE_MODES = setOf("present", "absent")
     private val VALID_QUESTION_STATES = setOf("pick_cell", "reading", "buzz_open", "answering", "resolved", "win")
     private val VALID_DIFFICULTY = setOf("1", "2", "3", "progressive")
@@ -456,6 +458,7 @@ class PresenterRoomRepository(
         "winnerTeam" to "",
         "winningPath" to emptyList<String>(),
         "matchStartedAtMs" to 0L,
+        "hostReady" to false,
         "createdAt" to FieldValue.serverTimestamp(),
         "updatedAt" to FieldValue.serverTimestamp(),
         "expireAt" to Timestamp(Date(System.currentTimeMillis() + ROOM_TTL_MS)),
@@ -538,6 +541,7 @@ class PresenterRoomRepository(
                     "connected" to true,
                     "foulUntilMs" to 0L,
                     "kicked" to false,
+                    "ready" to false,
                     "joinedAt" to FieldValue.serverTimestamp(),
                     "lastSeenAt" to FieldValue.serverTimestamp(),
                   )
@@ -589,6 +593,7 @@ class PresenterRoomRepository(
             "connected" to true,
             "foulUntilMs" to 0L,
             "kicked" to false,
+            "ready" to false,
             "joinedAt" to FieldValue.serverTimestamp(),
             "lastSeenAt" to FieldValue.serverTimestamp(),
           ),
@@ -684,6 +689,7 @@ class PresenterRoomRepository(
         ?.filter { Regex("^\\d{1,2},\\d{1,2}$").matches(it) }
         ?.let { payload["winningPath"] = it }
       if (json.has("matchStartedAtMs")) payload["matchStartedAtMs"] = maxOf(0L, json.getLong("matchStartedAtMs"))
+      if (json.has("hostReady")) payload["hostReady"] = json.getBoolean("hostReady")
 
       if (payload.isEmpty()) return Result.success(Unit)
       payload["updatedAt"] = FieldValue.serverTimestamp()
@@ -920,6 +926,97 @@ class PresenterRoomRepository(
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
+      Result.failure(e)
+    }
+  }
+
+  suspend fun updatePlayerReady(roomCode: String, ready: Boolean): Result<Unit> {
+    val code = extractPresenterRoomCode(roomCode) ?: return Result.success(Unit)
+    val uid = auth.currentUser?.uid ?: return Result.success(Unit)
+    val playerRef = db.collection("presenter_rooms").document(code).collection("players").document(uid)
+    return try {
+      playerRef.update(
+        mapOf(
+          "ready" to ready,
+          "lastSeenAt" to FieldValue.serverTimestamp(),
+        )
+      ).await()
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.UPDATE, playerRef.path)
+      Result.failure(e)
+    }
+  }
+
+  suspend fun resetAllPlayersReady(roomCode: String): Result<Unit> {
+    val code = extractPresenterRoomCode(roomCode) ?: return Result.success(Unit)
+    val colRef = db.collection("presenter_rooms").document(code).collection("players")
+    return try {
+      requireUid()
+      val snap = colRef.get().await()
+      if (snap.documents.isEmpty()) return Result.success(Unit)
+      val batch = db.batch()
+      for (doc in snap.documents) {
+        batch.update(
+          doc.reference,
+          mapOf(
+            "ready" to false,
+            "lastSeenAt" to FieldValue.serverTimestamp(),
+          ),
+        )
+      }
+      batch.commit().await()
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.UPDATE, colRef.path)
+      Result.failure(e)
+    }
+  }
+
+  suspend fun syncPlayerTeamSetup(
+    roomCode: String,
+    team: String,
+    name: String,
+    color: String,
+    tone: String,
+  ): Result<Unit> {
+    val code = extractPresenterRoomCode(roomCode)
+      ?: return Result.failure(IllegalArgumentException("Invalid presenter roomCode"))
+    val docRef = db.collection("presenter_rooms").document(code)
+    return try {
+      requireUid()
+      val safeTeam = if (team == "blue") "blue" else "red"
+      val safeColor = color.takeIf { it in VALID_COLORS } ?: return Result.success(Unit)
+      val safeTone = tone.takeIf { it in VALID_TONES } ?: return Result.success(Unit)
+      val safeName = name.trim().take(60).ifEmpty {
+        if (safeTeam == "blue") "الفريق الثاني" else "الفريق الأول"
+      }
+      val payload =
+        if (safeTeam == "blue") {
+          mapOf(
+            "blueName" to safeName,
+            "blueColor" to safeColor,
+            "blueTone" to safeTone,
+            "updatedAt" to FieldValue.serverTimestamp(),
+          )
+        } else {
+          mapOf(
+            "redName" to safeName,
+            "redColor" to safeColor,
+            "redTone" to safeTone,
+            "updatedAt" to FieldValue.serverTimestamp(),
+          )
+        }
+      docRef.update(payload).await()
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.UPDATE, docRef.path)
       Result.failure(e)
     }
   }

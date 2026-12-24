@@ -1195,5 +1195,409 @@ test("Presenter rooms (/presenter_rooms/{roomCode}): host-only create, atomic jo
   await assertSucceeds(presentRef.delete());
 });
 
+test("Admin list access: verified lwyrayd77@gmail.com can list users, rooms, and presenter_rooms; non-admins/unverified fail", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const unverifiedAdminDb = testEnv.authenticatedContext("admin_unverified", {
+    email: "lwyrayd77@gmail.com",
+    email_verified: false,
+  }).firestore();
+  const adminDb = testEnv.authenticatedContext("admin_uid", {
+    email: "lwyrayd77@gmail.com",
+    email_verified: true,
+  }).firestore();
 
+  await assertSucceeds(adminDb.collection("users").get());
+  await assertSucceeds(adminDb.collection("rooms").where("status", "in", ["waiting", "ready", "playing"]).get());
+  await assertSucceeds(adminDb.collection("presenter_rooms").where("status", "in", ["lobby", "playing", "paused"]).get());
 
+  await assertFails(unverifiedAdminDb.collection("users").get());
+  await assertFails(unverifiedAdminDb.collection("rooms").where("status", "in", ["waiting", "ready", "playing"]).get());
+  await assertFails(unverifiedAdminDb.collection("presenter_rooms").where("status", "in", ["lobby", "playing", "paused"]).get());
+
+  await assertFails(aliceDb.collection("users").get());
+  await assertFails(aliceDb.collection("rooms").where("status", "in", ["waiting", "ready", "playing"]).get());
+  await assertFails(aliceDb.collection("presenter_rooms").where("status", "in", ["lobby", "playing", "paused"]).get());
+
+  await assertFails(unauthDb.collection("users").get());
+  await assertFails(unauthDb.collection("rooms").get());
+  await assertFails(unauthDb.collection("presenter_rooms").get());
+});
+
+test("Feedback (/feedback): players can create valid entries; only verified admin can read/update/delete", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const unverifiedAdminDb = testEnv.authenticatedContext("admin_unverified", {
+    email: "lwyrayd77@gmail.com",
+    email_verified: false,
+  }).firestore();
+  const adminDb = testEnv.authenticatedContext("admin_uid", {
+    email: "lwyrayd77@gmail.com",
+    email_verified: true,
+  }).firestore();
+  const nowPast = new Date(Date.now() - 1000);
+
+  const validFeedback = {
+    type: "suggestion",
+    text: "اقترح إضافة تصنيف أسئلة جديدة في التاريخ",
+    contact: "player@example.com",
+    deviceId: "dev_abc12345",
+    status: "new",
+    createdAt: nowPast,
+  };
+
+  // Valid create without optional contact & with contact
+  await assertSucceeds(
+    unauthDb.collection("feedback").doc("fb_valid_1").set({
+      type: "bug",
+      text: "يوجد بطء بسيط عند فتح الشاشة",
+      deviceId: "web_12345678",
+      status: "new",
+      createdAt: nowPast,
+    })
+  );
+  await assertSucceeds(aliceDb.collection("feedback").doc("fb_valid_2").set(validFeedback));
+
+  // Invalid creates rejected
+  await assertFails(
+    unauthDb.collection("feedback").doc("fb_short").set({
+      ...validFeedback,
+      text: "ab",
+    })
+  );
+  await assertFails(
+    unauthDb.collection("feedback").doc("fb_long").set({
+      ...validFeedback,
+      text: "ح".repeat(501),
+    })
+  );
+  await assertFails(
+    unauthDb.collection("feedback").doc("fb_bad_type").set({
+      ...validFeedback,
+      type: "other",
+    })
+  );
+  await assertFails(
+    unauthDb.collection("feedback").doc("fb_bad_status").set({
+      ...validFeedback,
+      status: "done",
+    })
+  );
+  await assertFails(
+    unauthDb.collection("feedback").doc("fb_extra").set({
+      ...validFeedback,
+      extraField: "hack",
+    })
+  );
+  await assertFails(
+    unauthDb.collection("feedback").doc("fb_future").set({
+      ...validFeedback,
+      createdAt: new Date(Date.now() + 60000),
+    })
+  );
+
+  // Non-admins and unverified admin cannot get, list, update, or delete
+  await assertFails(unauthDb.collection("feedback").get());
+  await assertFails(unauthDb.collection("feedback").doc("fb_valid_1").get());
+  await assertFails(aliceDb.collection("feedback").get());
+  await assertFails(aliceDb.collection("feedback").doc("fb_valid_1").update({ status: "done", updatedAt: nowPast }));
+  await assertFails(aliceDb.collection("feedback").doc("fb_valid_1").delete());
+  await assertFails(unverifiedAdminDb.collection("feedback").get());
+
+  // Verified admin can list, get, update status+updatedAt only, and delete
+  await assertSucceeds(adminDb.collection("feedback").orderBy("createdAt", "desc").limit(200).get());
+  await assertSucceeds(adminDb.collection("feedback").doc("fb_valid_1").get());
+  await assertSucceeds(
+    adminDb.collection("feedback").doc("fb_valid_1").update({
+      status: "in_review",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  // Admin cannot mutate text or use invalid status
+  await assertFails(
+    adminDb.collection("feedback").doc("fb_valid_1").update({
+      text: "تم التعديل",
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+  await assertFails(
+    adminDb.collection("feedback").doc("fb_valid_1").update({
+      status: "deleted",
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+  await assertSucceeds(adminDb.collection("feedback").doc("fb_valid_1").delete());
+});
+
+test("Client errors (/client_errors): anonymous/auth error logging allowed; only verified admin can read/delete", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const adminDb = testEnv.authenticatedContext("admin_uid", {
+    email: "lwyrayd77@gmail.com",
+    email_verified: true,
+  }).firestore();
+  const nowPast = new Date(Date.now() - 1000);
+
+  const validErr = {
+    type: "TypeError",
+    message: "Cannot read properties of null",
+    page: "playing",
+    deviceId: "web_err_123456",
+    createdAt: nowPast,
+  };
+
+  await assertSucceeds(unauthDb.collection("client_errors").doc("err_1").set(validErr));
+  await assertSucceeds(aliceDb.collection("client_errors").doc("err_2").set(validErr));
+
+  // Validation rejects oversized message, missing field, extra field, future timestamp
+  await assertFails(
+    unauthDb.collection("client_errors").doc("err_big").set({
+      ...validErr,
+      message: "x".repeat(301),
+    })
+  );
+  await assertFails(
+    unauthDb.collection("client_errors").doc("err_missing").set({
+      type: "Error",
+      message: "oops",
+      deviceId: "web_err_123456",
+      createdAt: nowPast,
+    })
+  );
+  await assertFails(
+    unauthDb.collection("client_errors").doc("err_extra").set({
+      ...validErr,
+      email: "leak@example.com",
+    })
+  );
+  await assertFails(
+    unauthDb.collection("client_errors").doc("err_future").set({
+      ...validErr,
+      createdAt: new Date(Date.now() + 60000),
+    })
+  );
+
+  // Non-admin cannot read or delete; nobody can update
+  await assertFails(unauthDb.collection("client_errors").get());
+  await assertFails(aliceDb.collection("client_errors").get());
+  await assertFails(aliceDb.collection("client_errors").doc("err_1").delete());
+  await assertFails(adminDb.collection("client_errors").doc("err_1").update({ message: "edited" }));
+
+  // Verified admin can list, get, and delete
+  await assertSucceeds(adminDb.collection("client_errors").orderBy("createdAt", "desc").limit(200).get());
+  await assertSucceeds(adminDb.collection("client_errors").doc("err_1").get());
+  await assertSucceeds(adminDb.collection("client_errors").doc("err_1").delete());
+});
+
+test("Presenter rooms shared setup: status setup, role-scoped team setup edits, hostReady and player ready", async () => {
+  const hostDb = testEnv.authenticatedContext(ALICE_UID, {
+    firebase: { sign_in_provider: "google.com" },
+  }).firestore();
+  const redDb = testEnv.authenticatedContext("setup_red_1", {
+    firebase: { sign_in_provider: "anonymous" },
+  }).firestore();
+  const blueDb = testEnv.authenticatedContext("setup_blue_1", {
+    firebase: { sign_in_provider: "anonymous" },
+  }).firestore();
+
+  const CODE = "S7P2Q9";
+  const nowPast = new Date(Date.now() - 2000);
+  const hostRoomRef = hostDb.collection("presenter_rooms").doc(CODE);
+
+  // Host creates lobby with hostReady: false
+  await assertSucceeds(
+    hostRoomRef.set({
+      roomCode: CODE,
+      hostUid: ALICE_UID,
+      hostName: "المقدم",
+      status: "lobby",
+      presenceMode: "present",
+      foulPenaltyEnabled: true,
+      autoOpenBuzzer: true,
+      allowMidGameJoin: false,
+      memberUids: [ALICE_UID],
+      redPlayerUids: [],
+      bluePlayerUids: [],
+      playerNames: [],
+      kickedUids: [],
+      redName: "الفريق الأول",
+      blueName: "الفريق الثاني",
+      redColor: "purple",
+      blueColor: "lilac",
+      redTone: "classic_low",
+      blueTone: "crystal_bell",
+      boardSize: 5,
+      difficultyMode: "progressive",
+      totalRounds: 1,
+      currentRound: 1,
+      redRoundWins: 0,
+      blueRoundWins: 0,
+      turn: "red",
+      boardLetters: [],
+      boardOwners: [],
+      selectedR: -1,
+      selectedC: -1,
+      questionState: "pick_cell",
+      buzzToken: "",
+      questionLetter: "",
+      questionType: "",
+      publicQuestionText: "",
+      revealedAnswer: "",
+      revealedSubmittedAnswer: "",
+      revealedSubmittedName: "",
+      firstBuzzUid: "",
+      firstBuzzName: "",
+      firstBuzzTeam: "",
+      firstBuzzAtMs: 0,
+      buzzOpenedAtMs: 0,
+      answerDeadlineMs: 0,
+      lockedRed: false,
+      lockedBlue: false,
+      redCorrect: 0,
+      blueCorrect: 0,
+      winnerTeam: "",
+      winningPath: [],
+      matchStartedAtMs: 0,
+      hostReady: false,
+      createdAt: nowPast,
+      updatedAt: nowPast,
+      expireAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    })
+  );
+
+  // Red and Blue players join lobby with ready: false
+  const redBatch = redDb.batch();
+  redBatch.update(redDb.collection("presenter_rooms").doc(CODE), {
+    memberUids: [ALICE_UID, "setup_red_1"],
+    redPlayerUids: ["setup_red_1"],
+    bluePlayerUids: [],
+    playerNames: ["سالم"],
+    updatedAt: nowPast,
+  });
+  redBatch.set(redDb.collection("presenter_rooms").doc(CODE).collection("players").doc("setup_red_1"), {
+    uid: "setup_red_1",
+    name: "سالم",
+    team: "red",
+    connected: true,
+    foulUntilMs: 0,
+    kicked: false,
+    ready: false,
+    joinedAt: nowPast,
+    lastSeenAt: nowPast,
+  });
+  await assertSucceeds(redBatch.commit());
+
+  const blueBatch = blueDb.batch();
+  blueBatch.update(blueDb.collection("presenter_rooms").doc(CODE), {
+    memberUids: [ALICE_UID, "setup_red_1", "setup_blue_1"],
+    redPlayerUids: ["setup_red_1"],
+    bluePlayerUids: ["setup_blue_1"],
+    playerNames: ["سالم", "نورة"],
+    updatedAt: nowPast,
+  });
+  blueBatch.set(blueDb.collection("presenter_rooms").doc(CODE).collection("players").doc("setup_blue_1"), {
+    uid: "setup_blue_1",
+    name: "نورة",
+    team: "blue",
+    connected: true,
+    foulUntilMs: 0,
+    kicked: false,
+    ready: false,
+    joinedAt: nowPast,
+    lastSeenAt: nowPast,
+  });
+  await assertSucceeds(blueBatch.commit());
+
+  // Host transitions room lobby -> setup
+  await assertSucceeds(hostRoomRef.update({ status: "setup", hostReady: false, updatedAt: nowPast }));
+
+  // Host can update presenceMode during setup
+  await assertSucceeds(hostRoomRef.update({ presenceMode: "absent", updatedAt: nowPast }));
+  await assertSucceeds(hostRoomRef.update({ presenceMode: "present", updatedAt: nowPast }));
+
+  // Red player can update ONLY red team setup fields; cannot steal blue color or edit global/blue settings
+  await assertSucceeds(
+    redDb.collection("presenter_rooms").doc(CODE).update({
+      redName: "الصقور",
+      redColor: "orange",
+      redTone: "deep_horn",
+      updatedAt: nowPast,
+    })
+  );
+  await assertFails(
+    redDb.collection("presenter_rooms").doc(CODE).update({
+      redColor: "lilac", // blue's current color
+      updatedAt: nowPast,
+    })
+  );
+  await assertFails(
+    redDb.collection("presenter_rooms").doc(CODE).update({
+      blueName: "قرصنة",
+      updatedAt: nowPast,
+    })
+  );
+  await assertFails(
+    redDb.collection("presenter_rooms").doc(CODE).update({
+      boardSize: 7,
+      updatedAt: nowPast,
+    })
+  );
+
+  // Blue player can update blue team setup fields
+  await assertSucceeds(
+    blueDb.collection("presenter_rooms").doc(CODE).update({
+      blueName: "النسور",
+      blueColor: "teal",
+      blueTone: "chime_dual",
+      updatedAt: nowPast,
+    })
+  );
+
+  // Players and host can toggle their own ready flags; player cannot toggle other player's ready
+  await assertSucceeds(
+    redDb.collection("presenter_rooms").doc(CODE).collection("players").doc("setup_red_1").update({
+      ready: true,
+      lastSeenAt: nowPast,
+    })
+  );
+  await assertFails(
+    redDb.collection("presenter_rooms").doc(CODE).collection("players").doc("setup_blue_1").update({
+      ready: true,
+      lastSeenAt: nowPast,
+    })
+  );
+  await assertSucceeds(
+    blueDb.collection("presenter_rooms").doc(CODE).collection("players").doc("setup_blue_1").update({
+      ready: true,
+      lastSeenAt: nowPast,
+    })
+  );
+  await assertSucceeds(hostRoomRef.update({ hostReady: true, updatedAt: nowPast }));
+
+  // Host can reset player ready flag
+  await assertSucceeds(
+    hostRoomRef.collection("players").doc("setup_red_1").update({
+      ready: false,
+      lastSeenAt: nowPast,
+    })
+  );
+
+  // Host starts match -> presenceMode is now locked
+  await assertSucceeds(hostRoomRef.update({ status: "playing", hostReady: false, updatedAt: nowPast }));
+  await assertFails(hostRoomRef.update({ presenceMode: "absent", updatedAt: nowPast }));
+  await assertFails(
+    redDb.collection("presenter_rooms").doc(CODE).update({
+      redName: "تعديل ممنوع أثناء اللعب",
+      updatedAt: nowPast,
+    })
+  );
+});
